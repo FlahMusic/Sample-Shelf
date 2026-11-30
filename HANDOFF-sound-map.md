@@ -354,3 +354,18 @@ flah: "make a mac compatible version of the latest version, keep them both maint
 - tested in a 9.8k-sample copy of his shelf: no page errors; guide steps + ring placement; bar label/%; solo on matches (C# min bass: 0s first, then 5ths, then ±1), similar, key lock (all within the shift), any key, a one-shot by note, leaving solo restores 9,654.
 - not tested: a real first scan from empty with the guide; the bar's time left over a real long scan (math only); anything on a mac.
 
+### round 13: colours, output (format + bit depth), home button
+- colours: the map painted every loop "loop green", the list by sound, so they disagreed (and loop green ~ keys teal). now colour = the sound everywhere; loops are rings (shader `ring` attribute, overlay dot2(), side list .dot.ring). legend lost "loops", got "ring = loop".
+- output popover (header): copies go to (pick / open), wav | aiff (default aiff on a mac), bit depth same as source | 16 | 24 | 32 float. db.out, ipc set-out / open-lib. only new copies; old ones stay.
+- worker: OUT, codecFor() (le for wav, be for aiff), copies .aif when aiff, pcm aiff sources used as is when copies are aiff, the pre-scan size check uses the chosen depth.
+- reading aiff: lib/peaks.js parseWav handles FORM/AIFF/AIFC (none/twos/sowt/fl32/fl64), so waveforms + high/low work. the player can't decode aiff: read-audio hands an aiff over as a float wav (floatWav in main, shared with processed copies).
+- scan with no copy folder opens output instead of a bare folder dialog. guide got a step for it (6 cards).
+- home button (house icon) = loadSetup(null). the setups button now says "setups" or the setup's name.
+- tested: ffmpeg aiff s16/s24/s32/f32be; parse of aiff = wav at every depth (rate, frames, samples, peaks, brightness); processFile mp3 -> 16-bit aiff / 24-bit aiff / 32 float wav; aiff kept as is on aiff; an aiff record plays (decoded 1.000 s, 48k); output buttons save; home clears filters; guide step rings output then pick.
+- not tested: a full real scan with aiff copies; dragging an .aif into studio pro / logic.
+
+### round 14: home keeps your ticks, show all
+- flah: home shouldn't tick every folder on its own; add a "show all" box that bypasses the ticked folders.
+- home = loadSetup(null) without setHidden([]): clears setup, filters, search, tree picks; ticks stay.
+- show all (header box, pref showAll): hiddenTest() returns null, so list, tree, map and the count ignore unticks. ticking/unticking a folder or loading a setup turns it off; saving a setup while it's on saves no unticks (what you see).
+- tested in the 9.8k copy: untick a folder -> 9,623; filter + home -> 9,623, search cleared, untick kept; show all -> 9,654 list + map, pref saved; ticking a folder turns it off; a setup turns it off.
