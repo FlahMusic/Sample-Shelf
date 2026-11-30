@@ -17,6 +17,7 @@ The first start installs packages and downloads Electron (a few minutes, needs i
 - tick **bpm sync** and **key lock**, then drag a loop out: is it in the new tempo and key?
 - **map** view: do the dots show? two-finger drag (or option + drag) turns it, scroll zooms
 - cmd-click picks more than one (where windows uses ctrl)
+- **output** (top): copies should default to **aiff**. does a scan make .aif files, and do they play and drag into Logic?
 - the guide on first start: does the ring land on folders, then scan? is the orange bar at the bottom filling?
 - map: click a star, then **solo**: do the others fade out and a star chart form round it?
 

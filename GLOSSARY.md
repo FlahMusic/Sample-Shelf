@@ -47,8 +47,15 @@ The folders on the left. Picking one shows only what is in it and the folders in
 _Avoid_: browser, explorer
 
 **Library folder**:
-Where the app writes wav copies and processed copies.
+Where the app writes its copies and processed copies. Picked under **output** (shown to the user as "copies go to").
 _Avoid_: output folder
+
+**Output**:
+The header popover for the copies: where they go, the format (wav or aiff; aiff by default on a mac) and the bit depth (same as source, 16, 24 or 32 float). Applies to sounds scanned from then on.
+
+**Copy**:
+What scan writes for a sound that isn't already in a format the app reads where it is (a pcm wav, or a pcm aiff when copies are aiff). Originals are never touched.
+_Avoid_: export, render
 
 **Remove**:
 Take samples off the shelf. Their wav copies are deleted; originals never are.
@@ -184,8 +191,12 @@ The samples played so far, in order, to step back and forward through.
 Folders (ticked scan folders and folders picked in the tree), filters, search, bpm sync and key lock saved under a name, loaded from the top left. One with fewer folders gets its own map, laid out over just its samples.
 _Avoid_: preset, profile, workspace
 
-**Whole shelf**:
-No setup: every scan folder ticked, nothing picked or filtered.
+**Home**:
+The house button: no setup, nothing picked or filtered. Ticked scan folders stay as they are.
+_Avoid_: whole shelf, reset
+
+**Show all**:
+The box next to home: unticked scan folders show too. Ticking or unticking a folder, or loading a setup, turns it off.
 
 ## First run
 

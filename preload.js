@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('shelf', {
   clear: call('clear'),
   contextMenu: call('context-menu'),
   readAudio: call('read-audio'),
+  setOut: call('set-out'),
+  openLib: call('open-lib'),
   rebuildMap: call('rebuild-map'),
   setupSave: call('setup-save'),
   setupDelete: call('setup-delete'),

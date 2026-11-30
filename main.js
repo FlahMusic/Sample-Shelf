@@ -5,13 +5,15 @@ const { Worker } = require('worker_threads');
 const K = require('./lib/keys');
 const { kindOf, statedKind } = require('./lib/classify');
 const crypto = require('crypto');
-const { peaksOfFile } = require('./lib/peaks');
+const { peaksOfFile, parseWav } = require('./lib/peaks');
 const { VERSION: ANA, MODEL } = require('./lib/clap');
 
 const DB_FILE = path.join(app.getPath('userData'), 'shelf.json');
 // hidden = scan folders that are unticked: their files stay on the shelf but don't show, and scans skip them
 // skip = folders inside scan folders that you unticked before a scan: never scanned, nothing copied
 let db = { libDir: null, roots: [], hidden: [], skip: [], prefs: { autoplay: true, sync: false, syncBpm: 120 }, setups: {}, files: {} };
+// copies: wav or aiff (aiff by default on a mac), bit depth "source" / 16 / 24 / 32
+const outOf = () => ({ format: process.platform === 'darwin' ? 'aiff' : 'wav', depth: 'source', ...(db.out || {}) });
 let win = null;
 let worker = null;
 let mapper = null; // map layout worker
@@ -134,7 +136,7 @@ const under = (p, root) => {
 
 async function pickLib() {
   const r = await dialog.showOpenDialog(win, {
-    title: 'pick a library folder (wav copies go here)',
+    title: 'pick a folder for the copies',
     defaultPath: db.libDir || path.join(app.getPath('music'), 'Sample Shelf'),
     properties: ['openDirectory', 'createDirectory'],
   });
@@ -165,10 +167,17 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 }
 
-const settings = () => ({ libDir: db.libDir, roots: db.roots, hidden: db.hidden, prefs: db.prefs, setups: db.setups });
+const settings = () => ({ libDir: db.libDir, out: outOf(), roots: db.roots, hidden: db.hidden, prefs: db.prefs, setups: db.setups });
 
 ipcMain.handle('init', () => ({ ...settings(), records: Object.values(db.files), scanning: !!worker, mapping: !!(mapper || setupMapper) }));
 ipcMain.handle('pick-lib', () => pickLib());
+ipcMain.handle('set-out', (_e, o) => {
+  const cur = outOf();
+  db.out = { format: o.format === 'aiff' ? 'aiff' : o.format === 'wav' ? 'wav' : cur.format, depth: ['source', 16, 24, 32].includes(o.depth) ? o.depth : cur.depth };
+  save(true);
+  return outOf();
+});
+ipcMain.handle('open-lib', () => { if (!db.libDir) return false; fs.mkdirSync(db.libDir, { recursive: true }); shell.openPath(db.libDir); return true; });
 ipcMain.handle('set-prefs', (_e, prefs) => { db.prefs = { ...db.prefs, ...prefs }; save(); return db.prefs; });
 
 ipcMain.handle('add-root', async () => {
@@ -222,7 +231,7 @@ ipcMain.handle('scan-check', async () => {
       else resolve(m);
     });
     surveyor.on('error', (err) => resolve({ type: 'fatal', error: String(err) }));
-    surveyor.postMessage({ type: 'survey', libDir: db.libDir, known: knownFiles(true).known, roots, wavs });
+    surveyor.postMessage({ type: 'survey', libDir: db.libDir, known: knownFiles(true).known, roots, wavs, out: outOf() });
   });
   if (surveyor) surveyor.terminate();
   surveyor = null;
@@ -314,7 +323,7 @@ ipcMain.handle('scan', async (_e, opts = {}) => {
     }
   });
   worker.on('error', (err) => { send('scan:done', { type: 'fatal', error: String(err) }); worker = null; });
-  worker.postMessage({ type: 'scan', libDir: db.libDir, known, roots, hashList, skip: db.skip, model });
+  worker.postMessage({ type: 'scan', libDir: db.libDir, known, roots, hashList, skip: db.skip, model, out: outOf() });
   return { ok: true };
 });
 
@@ -490,10 +499,9 @@ const procFile = (id, sig, label) => {
 };
 ipcMain.handle('processed-path', (_e, id, sig, label) => { const f = procFile(id, sig, label); return fs.existsSync(f) ? f : null; });
 // written when it's dragged (a few ms for a loop), reused after that
-function writeProcessed({ id, sig, label, rate, chans }) {
-  const f = procFile(id, sig, label);
-  if (fs.existsSync(f)) return f;
-  const ch = chans.length, frames = chans[0].length;
+// a 32-bit float wav: header + interleaved samples
+function floatWav(rate, ch, data) {
+  const frames = data.length / ch;
   const head = Buffer.alloc(58);
   head.write('RIFF', 0); head.writeUInt32LE(50 + frames * ch * 4, 4); head.write('WAVE', 8);
   head.write('fmt ', 12); head.writeUInt32LE(18, 16);
@@ -501,18 +509,31 @@ function writeProcessed({ id, sig, label, rate, chans }) {
   head.writeUInt32LE(rate * ch * 4, 28); head.writeUInt16LE(ch * 4, 32); head.writeUInt16LE(32, 34); head.writeUInt16LE(0, 36);
   head.write('fact', 38); head.writeUInt32LE(4, 42); head.writeUInt32LE(frames, 46);
   head.write('data', 50); head.writeUInt32LE(frames * ch * 4, 54);
+  return Buffer.concat([head, Buffer.from(data.buffer, data.byteOffset, data.byteLength)]);
+}
+function writeProcessed({ id, sig, label, rate, chans }) {
+  const f = procFile(id, sig, label);
+  if (fs.existsSync(f)) return f;
+  const ch = chans.length, frames = chans[0].length;
   const data = new Float32Array(frames * ch);
   for (let i = 0; i < frames; i++) for (let c = 0; c < ch; c++) data[i * ch + c] = chans[c][i];
   fs.mkdirSync(path.dirname(f), { recursive: true });
-  fs.writeFileSync(f + '.tmp', Buffer.concat([head, Buffer.from(data.buffer)]));
+  fs.writeFileSync(f + '.tmp', floatWav(rate, ch, data));
   fs.renameSync(f + '.tmp', f);
   return f;
 }
 
 // preview bytes for the audio engine. only wavs that are on the shelf
-ipcMain.handle('read-audio', (_e, file) => {
+// the player can't decode aiff, so an aiff gets handed over as a float wav
+ipcMain.handle('read-audio', async (_e, file) => {
   if (!Object.values(db.files).some((r) => r.wav === file)) throw new Error('not on the shelf');
-  return fs.promises.readFile(file);
+  const buf = await fs.promises.readFile(file);
+  if (buf.toString('ascii', 0, 4) !== 'FORM') return buf;
+  const w = parseWav(buf);
+  if (!w) throw new Error('can\'t read this aiff');
+  const data = new Float32Array(w.frames * w.ch);
+  for (let i = 0; i < w.frames; i++) for (let c = 0; c < w.ch; c++) data[i * w.ch + c] = w.read(i, c);
+  return floatWav(w.rate, w.ch, data);
 });
 
 app.whenReady().then(() => { load(); createWindow(); win.webContents.once('did-finish-load', () => layout(false)); });
