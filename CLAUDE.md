@@ -16,15 +16,24 @@ current task: read `HANDOFF-sound-map.md` first. it has the plan, the open quest
 - end every pass with a plain list: files to upload to github / files to delete.
 - talk to him casual and short.
 
+## mac copy
+- `../sample shelf mac` is the mac version. edit only here; keep code working on both (`process.platform` in main, `MAC` / `SEP` / `addKey` in renderer/app.js), then run `node sync-mac.js` at the end of every pass. always, without being asked (flah's standing rule).
+- mac-only files live only there (`start.command`, `MAC.md`, its own `CLAUDE.md`, `.gitattributes`); windows-only ones stay here (`start.bat`, `sync-mac.js`, this file).
+- nobody has run the mac build yet. flah has no mac, a friend tests it. flag anything mac-specific as untested.
+- the end-of-pass list covers both folders.
+
 ## run
 - `start.bat` (npm install on first run, then downloads electron.exe — electron 44 doesn't fetch it during npm install)
 - dev: `npm start`
+- installer: `npm run dist` (electron-builder, nsis wizard, pages in `build/installer.nsh`, config in package.json `build`) -> `dist\sample shelf Setup <version>.exe`. build it yourself when the app changed, never tell flah to. unsigned. win x64 only: mac/linux/arm binaries of onnxruntime-node and ffprobe-static are left out. ffmpeg, ffprobe, onnxruntime sit in app.asar.unpacked (worker.js `fix`)
 - db: `%APPDATA%\sample-shelf\shelf.json`
 
 ## layout
 - `main.js`: window, db, ipc, cleanup, drag (`webContents.startDrag`)
 - `preload.js`: `window.shelf` api
-- `lib/worker.js`: scan / convert (ffmpeg-static) / tags / detect (essentia.js)
+- `lib/worker.js`: scan / convert (ffmpeg-static) / tags / detect (essentia.js). its own process, starts threads + `lib/model.js` (sound model, gpu or cpu)
+- `lib/hear.js`: audio for measuring. `lib/decode.js`: any file as wav bytes. `lib/stretch.js`: renders (rubber band)
 - `lib/keys.js`, `lib/classify.js`: shared helpers (node + window)
-- `renderer/`: ui
+- `lib/beats.js` (beat model input + onnx), `lib/tempo.js` (bpm from its beats): tempo detection
+- `renderer/`: ui. flat graphite, one orange, no boxes / glows / hint text. options go in the settings panel
 - `docs/`: map visual target + sound-map prototype

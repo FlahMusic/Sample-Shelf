@@ -1,17 +1,24 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, nativeImage, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const { Worker } = require('worker_threads');
+const { fork } = require('child_process');
 const K = require('./lib/keys');
 const { kindOf, statedKind } = require('./lib/classify');
 const crypto = require('crypto');
-const { peaksOfFile } = require('./lib/peaks');
+const { wavPeaks, parseWav } = require('./lib/peaks');
+const { wavBytes } = require('./lib/decode');
 const { VERSION: ANA, MODEL } = require('./lib/clap');
+const { MODEL: BEATS } = require('./lib/beats');
+const { VERSION: TEMPO } = require('./lib/tempo');
 
 const DB_FILE = path.join(app.getPath('userData'), 'shelf.json');
 // hidden = scan folders that are unticked: their files stay on the shelf but don't show, and scans skip them
 // skip = folders inside scan folders that you unticked before a scan: never scanned, nothing copied
-let db = { libDir: null, roots: [], hidden: [], skip: [], prefs: { autoplay: true, sync: false, syncBpm: 120 }, files: {} };
+let db = { libDir: null, roots: [], hidden: [], skip: [], prefs: { autoplay: true, sync: false, syncBpm: 120 }, setups: {}, files: {} };
+// copies of non-wavs: only when convert is on. wav or aiff (aiff by default on a mac), bit depth "source" / 16 / 24 / 32
+const outOf = () => ({ format: process.platform === 'darwin' ? 'aiff' : 'wav', depth: 'source', convert: false, ...(db.out || {}) });
 let win = null;
 let worker = null;
 let mapper = null; // map layout worker
@@ -117,6 +124,7 @@ function drop(ids) {
         if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
       } catch {}
     }
+    try { fs.rmSync(path.join(procDir(), hashOf(id)), { recursive: true, force: true }); } catch {}
     delete db.files[id];
   }
   save(true);
@@ -131,14 +139,21 @@ const under = (p, root) => {
   return rel && !rel.startsWith('..') && !path.isAbsolute(rel);
 };
 
+// where the copies go until he picks somewhere else
+// (scans skip that folder, so if it holds a scan folder the copies get their own folder inside it)
+function libOf() {
+  const lib = db.libDir || path.join(app.getPath('music'), 'Sample Shelf');
+  return db.roots.some((r) => r.toLowerCase() === lib.toLowerCase() || under(r, lib)) ? path.join(lib, 'sample shelf copies') : lib;
+}
 async function pickLib() {
   const r = await dialog.showOpenDialog(win, {
-    title: 'pick a library folder (wav copies go here)',
-    defaultPath: db.libDir || path.join(app.getPath('music'), 'Sample Shelf'),
+    title: 'pick a folder for the copies',
+    defaultPath: libOf(),
     properties: ['openDirectory', 'createDirectory'],
   });
   if (r.canceled || !r.filePaths[0]) return null;
   db.libDir = r.filePaths[0];
+  db.libDir = libOf();
   save(true);
   return db.libDir;
 }
@@ -151,38 +166,54 @@ async function confirm(message, detail, okLabel) {
 function createWindow() {
   win = new BrowserWindow({
     width: 1320, height: 820, minWidth: 900, minHeight: 460,
-    backgroundColor: '#050c1f',
+    backgroundColor: '#121314',
     title: 'Sample Shelf',
-    // the header is the title bar: windows draws its buttons on top, in the header's colours
-    titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#081733', symbolColor: '#8fb6e0', height: 40 },
+    // the header is the title bar. windows draws its buttons on top at the right, in the header's colours;
+    // a mac keeps its three buttons at the left, inside the header
+    ...(process.platform === 'darwin'
+      ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 17 } }
+      : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#121314', symbolColor: '#959b9d', height: 48 } }),
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 }
 
-const settings = () => ({ libDir: db.libDir, roots: db.roots, hidden: db.hidden, prefs: db.prefs });
+const settings = () => ({ libDir: libOf(), out: outOf(), roots: db.roots, hidden: db.hidden, prefs: db.prefs, setups: db.setups });
 
-ipcMain.handle('init', () => ({ ...settings(), records: Object.values(db.files), scanning: !!worker, mapping: !!mapper }));
+ipcMain.handle('init', () => ({ ...settings(), records: Object.values(db.files), scanning: !!worker, mapping: !!(mapper || setupMapper) }));
 ipcMain.handle('pick-lib', () => pickLib());
+ipcMain.handle('set-out', (_e, o) => {
+  const cur = outOf();
+  db.out = { format: o.format === 'aiff' ? 'aiff' : o.format === 'wav' ? 'wav' : cur.format, depth: ['source', 16, 24, 32].includes(o.depth) ? o.depth : cur.depth, convert: 'convert' in o ? !!o.convert : cur.convert };
+  save(true);
+  return outOf();
+});
+ipcMain.handle('open-lib', () => { fs.mkdirSync(libOf(), { recursive: true }); shell.openPath(libOf()); return true; });
+ipcMain.handle('open-folder', (_e, p) => (db.roots.includes(p) ? shell.openPath(p) : false));
 ipcMain.handle('set-prefs', (_e, prefs) => { db.prefs = { ...db.prefs, ...prefs }; save(); return db.prefs; });
 
 ipcMain.handle('add-root', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'add a folder to scan', properties: ['openDirectory', 'multiSelections'] });
-  if (!r.canceled) for (const f of r.filePaths) {
+  return addRoots(r.canceled ? [] : r.filePaths);
+});
+function addRoots(dirs) {
+  for (const f of dirs) {
     if (!db.roots.includes(f)) db.roots.push(f);
     db.hidden = db.hidden.filter((x) => x !== f);
   }
   save(true);
   return settings();
-});
+}
+// folders dropped on the window
+ipcMain.handle('add-roots', (_e, dirs) => addRoots(dirs.filter((d) => { try { return path.isAbsolute(d) && fs.statSync(d).isDirectory(); } catch { return false; } })));
+ipcMain.handle('licenses', () => shell.openPath(path.join(app.isPackaged ? path.dirname(process.execPath) : __dirname, 'THIRD-PARTY.txt')));
 // removing a folder takes its files off the shelf too (unless another folder still holds them)
 ipcMain.handle('remove-root', async (_e, root) => {
   const rest = db.roots.filter((x) => x !== root);
   const ids = Object.values(db.files).filter((r) => under(r.path, root) && !rest.some((o) => under(r.path, o))).map((r) => r.id);
   const n = samples(ids);
-  if (ids.length && !(await confirm(`remove ${root} and its ${n.toLocaleString()} sample${n === 1 ? '' : 's'} from the shelf?`, 'the wav copies made for them get deleted too. your original files stay where they are.', 'remove'))) return null;
+  if (ids.length && !(await confirm(`remove ${root} and its ${n.toLocaleString()} sample${n === 1 ? '' : 's'} from the shelf?`, 'any wav copies made for them get deleted too. your original files stay where they are.', 'remove'))) return null;
   db.roots = rest;
   db.hidden = db.hidden.filter((x) => x !== root);
   let res = { removed: [], deleted: 0 };
@@ -206,42 +237,61 @@ ipcMain.handle('scan-check', async () => {
   if (worker || surveyor) return { ok: false, why: 'already scanning' };
   const roots = scanRoots();
   if (!roots.length) return { ok: false, why: db.roots.length ? 'tick a folder to scan' : 'pick a folder to scan first', needRoots: true };
-  const lib = db.libDir || path.join(app.getPath('music'), 'Sample Shelf');
+  const lib = libOf();
   let free = null;
   for (let d = lib; d; d = path.dirname(d) === d ? null : path.dirname(d)) {
     try { const st = await fs.promises.statfs(d); free = st.bavail * st.bsize; break; } catch {}
   }
   const wavs = [...new Set(Object.values(db.files).filter((r) => r.wav && r.wav !== r.path && outside(r)).map((r) => r.wav))];
-  surveyor = new Worker(path.join(__dirname, 'lib', 'worker.js'));
+  surveyor = startWorker();
   const res = await new Promise((resolve) => {
+    surveyor.stopped = () => resolve({ type: 'stopped' });
     surveyor.on('message', (m) => {
       if (m.type === 'progress') send('scan:progress', { stats: { seen: m.seen }, checking: true });
       else resolve(m);
     });
     surveyor.on('error', (err) => resolve({ type: 'fatal', error: String(err) }));
-    surveyor.postMessage({ type: 'survey', libDir: db.libDir, known: knownFiles(true).known, roots, wavs });
+    surveyor.postMessage({ type: 'survey', libDir: libOf(), known: knownFiles(true).known, roots, wavs, out: outOf() });
   });
   if (surveyor) surveyor.terminate();
   surveyor = null;
+  if (res.type === 'stopped') return { ok: false };
   if (res.type === 'fatal') return { ok: false, why: 'check broke: ' + res.error.split('\n')[0] };
   for (const g of res.groups) g.skipped = underSkip(g.path);
   // already on the shelf, not measured with the sound model yet: the scan does them after the folders
   const measure = Object.values(db.files).filter((r) => r.ana !== ANA && r.wav && !r.error).length;
   return { ok: true, ...res, free, drive: path.parse(lib).root, skip: db.skip, model: haveModel() ? 0 : MODEL.size, measure, ana: ANA };
 });
-ipcMain.handle('stop-check', () => { if (surveyor) { surveyor.terminate(); surveyor = null; } return true; });
+// lib/worker.js runs as a process of its own: stopping one is clean whatever it's in the middle of, and if a sound or a
+// model breaks it, the app stays up. (stopping threads that were inside a model took the whole app down)
+function startWorker() {
+  const ps = fork(path.join(__dirname, 'lib', 'worker.js'), [], { serialization: 'advanced', windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
+  let ended = false;
+  const failed = [];
+  const fail = (err) => { if (ended) return; ended = true; for (const fn of failed) fn(err); };
+  ps.on('error', fail);
+  ps.on('exit', (code) => fail(new Error('the scanner stopped (' + code + ')')));
+  return {
+    on: (ev, fn) => { if (ev === 'error') failed.push(fn); else ps.on(ev, (m) => { if (!ended) fn(m); }); },
+    postMessage: (m) => ps.send(m),
+    terminate: async () => { ended = true; ps.kill(); },
+  };
+}
 
-// the sound model for the map, downloaded once into the app's folder (not the library folder)
-const modelFile = () => path.join(app.getPath('userData'), 'models', MODEL.file);
-const haveModel = () => { try { return fs.statSync(modelFile()).size === MODEL.size; } catch { return false; } };
-let downloading = false;
-async function getModel() {
-  if (haveModel()) return true;
-  downloading = true;
-  const part = modelFile() + '.part';
+ipcMain.handle('stop-check', () => { if (surveyor) surveyor.stopped(); return true; });
+
+// models, downloaded once into the app's folder (not the library folder), checked against their sha256:
+// the sound model for the map (MODEL, 118 mb, at the first scan) and the beat model for tempo (BEATS, 10 mb,
+// quietly in the background on start)
+const fileOf = (m) => path.join(app.getPath('userData'), 'models', m.file);
+const have = (m) => { try { return fs.statSync(fileOf(m)).size === m.size; } catch { return false; } };
+const modelFile = () => fileOf(MODEL);
+const haveModel = () => have(MODEL);
+async function download(m, onPct) {
+  const part = fileOf(m) + '.part';
   try {
     fs.mkdirSync(path.dirname(part), { recursive: true });
-    const res = await fetch(MODEL.url);
+    const res = await fetch(m.url);
     if (!res.ok) throw new Error('http ' + res.status);
     const hash = crypto.createHash('sha256');
     const out = fs.createWriteStream(part);
@@ -250,17 +300,85 @@ async function getModel() {
       hash.update(chunk);
       if (!out.write(chunk)) await new Promise((r) => out.once('drain', r));
       got += chunk.length;
-      if (Date.now() - last > 300) { last = Date.now(); send('scan:progress', { model: Math.round((100 * got) / MODEL.size) }); }
+      if (onPct && Date.now() - last > 300) { last = Date.now(); onPct(Math.round((100 * got) / m.size)); }
     }
     await new Promise((r, j) => out.end((e) => (e ? j(e) : r())));
-    if (hash.digest('hex') !== MODEL.sha256) throw new Error('download came out wrong');
-    fs.renameSync(part, modelFile());
-    return true;
+    if (hash.digest('hex') !== m.sha256) throw new Error('download came out wrong');
+    fs.renameSync(part, fileOf(m));
+    return null;
   } catch (err) {
     fs.rmSync(part, { force: true });
-    send('scan:progress', { modelError: String(err.message || err) });
-    return false;
-  } finally { downloading = false; }
+    return String(err.message || err);
+  }
+}
+let downloading = false;
+async function getModel() {
+  if (haveModel()) return true;
+  downloading = true;
+  const err = await download(MODEL, (pct) => send('scan:progress', { model: pct }));
+  downloading = false;
+  if (err) send('scan:progress', { modelError: err });
+  return !err;
+}
+
+// ---------- tempo pass: samples whose tempo the old detector guessed (or didn't find) get the beat model ----------
+// runs on its own after start and after each scan, a few workers side by side, and pauses while a scan runs.
+// a tempo from the name, tags, a loop file or you is never touched
+const guessedTempo = (r) => !r.bpmSrc || r.bpmSrc === 'auto';
+function tempoJobs() {
+  const jobs = [];
+  for (const r of Object.values(db.files)) {
+    if (r.error || !r.wav || r.tempo === TEMPO || !guessedTempo(r) || r.acidOneShot || r.kindUser === 'oneshot' || !(r.duration >= 2)) continue;
+    const said = statedKind(r);
+    if (said === 'oneshot') continue;
+    jobs.push({ id: r.id, wav: r.wav, duration: r.duration, phrase: said !== 'loop' && r.kindUser !== 'loop', rec: { name: r.name, folder: r.folder, ext: r.ext, duration: r.duration, bpm: r.bpm, bpmSrc: r.bpmSrc, acidOneShot: r.acidOneShot, kindUser: r.kindUser, key: r.key, scale: r.scale, keySrc: r.keySrc } });
+  }
+  return jobs;
+}
+let tempoers = [];
+function stopTempo() { for (const w of tempoers) w.terminate(); tempoers = []; }
+async function tempoPass() {
+  if (tempoers.length || worker || surveyor) return;
+  if (!have(BEATS)) {
+    if (tempoPass.trying) return;
+    tempoPass.trying = true;
+    const err = await download(BEATS);
+    tempoPass.trying = false;
+    if (err) { console.warn('beat model:', err); return; } // offline: old tempos stay, tried again next start
+    if (worker || surveyor) return;
+  }
+  const jobs = tempoJobs();
+  if (!jobs.length) return;
+  const total = jobs.length;
+  let done = 0, last = 0;
+  const n = Math.max(1, Math.min(6, Math.floor(os.cpus().length / 3)));
+  const parts = Array.from({ length: n }, (_, i) => jobs.filter((_, k) => k % n === i));
+  send('tempo:progress', { done, total });
+  for (const part of parts) {
+    const w = startWorker();
+    tempoers.push(w);
+    w.on('message', (m) => {
+      if (m.type === 'patch') {
+        const r = db.files[m.id];
+        // only if it's still a guess (you may have set it meanwhile)
+        if (r && guessedTempo(r)) {
+          // a key you set (or one from the name) meanwhile stays
+          if ('keySrc' in m.patch && ['tag', 'name', 'user'].includes(r.keySrc)) { delete m.patch.key; delete m.patch.scale; delete m.patch.keySrc; }
+          Object.assign(r, m.patch);
+          send('scan:record', { id: r.id, wav: r.wav, mtime: r.mtime, bpm: r.bpm, bpmSrc: r.bpmSrc, bpmSure: r.bpmSure, onsets: r.onsets, tempo: r.tempo, key: r.key, scale: r.scale, keySrc: r.keySrc });
+        }
+        done++;
+        if (Date.now() - last > 500) { last = Date.now(); save(); send('tempo:progress', { done, total }); }
+      } else if (m.type === 'done' || m.type === 'fatal') {
+        if (m.type === 'fatal') console.warn('tempo pass:', m.error);
+        w.terminate();
+        tempoers = tempoers.filter((x) => x !== w);
+        if (!tempoers.length) { save(true); send('tempo:progress', { done: total, total, end: true }); layout(false); }
+      }
+    });
+    w.on('error', (err) => { console.warn('tempo pass:', err); tempoers = tempoers.filter((x) => x !== w); });
+    w.postMessage({ type: 'tempo', jobs: part, beats: fileOf(BEATS) });
+  }
 }
 
 // what the worker needs to know about the shelf: unchanged files get skipped, copies get reused
@@ -287,74 +405,130 @@ ipcMain.handle('scan', async (_e, opts = {}) => {
   if (worker || downloading) return { ok: false, why: 'already scanning' };
   const roots = scanRoots();
   if (!roots.length) return { ok: false, why: db.roots.length ? 'tick a folder to scan' : 'pick a folder to scan first', needRoots: true };
-  if (!db.libDir && !(await pickLib())) return { ok: false, why: 'no library folder' };
+  db.libDir = libOf();
+  save(true);
   const low = (a) => (a || []).map((x) => x.toLowerCase());
   const unskip = low(opts.unskip);
   db.skip = [...new Set([...db.skip.filter((x) => !unskip.includes(x.toLowerCase())), ...(opts.skip || [])])];
   save(true);
   // no model (offline?): scan anyway, the map numbers come next scan
   const model = (await getModel()) ? modelFile() : null;
+  if (tempoers.length) { stopTempo(); send('tempo:progress', { paused: true }); }
   const { known, hashList } = knownFiles();
-  worker = new Worker(path.join(__dirname, 'lib', 'worker.js'));
+  onMap = Object.values(db.files).filter((r) => r.mx != null).length;
+  sinceMap = 0;
+  firstMap = !onMap;
+  worker = startWorker();
   worker.on('message', (m) => {
-    if (m.type === 'record') { send('scan:record', merge(m.rec)); save(); }
+    if (m.type === 'record') { send('scan:record', merge(m.rec)); save(); if (m.rec.feat) liveMap(); }
     else if (m.type === 'patch') {
       const r = db.files[m.id];
-      if (r) { Object.assign(r, m.patch); send('scan:record', r); save(); }
+      if (r) { Object.assign(r, m.patch); send('scan:record', r); save(); if (m.patch.feat) liveMap(); }
     }
     else if (m.type === 'progress') send('scan:progress', m);
     else if (m.type === 'done' || m.type === 'fatal') {
       save(true);
       send('scan:done', m);
       worker.terminate(); worker = null;
-      layout(false);
+      endMap();
+      tempoPass();
     }
   });
   worker.on('error', (err) => { send('scan:done', { type: 'fatal', error: String(err) }); worker = null; });
-  worker.postMessage({ type: 'scan', libDir: db.libDir, known, roots, hashList, skip: db.skip, model });
+  worker.postMessage({ type: 'scan', libDir: db.libDir, known, roots, hashList, skip: db.skip, model, beats: have(BEATS) ? fileOf(BEATS) : null, out: outOf() });
   return { ok: true };
 });
 
 ipcMain.handle('stop-scan', async () => {
-  if (worker) { await worker.terminate(); worker = null; save(true); layout(false); }
+  if (worker) { await worker.terminate(); worker = null; save(true); endMap(); tempoPass(); }
   return true;
 });
 
-// map positions. rebuild = lay everything out again; otherwise only samples without a spot get one
+// while a scan runs the map gets laid out as it goes: at the first 12 sounds, then every time it's grown by a
+// quarter. a first scan ends with one full layout over everything
+let onMap = 0, sinceMap = 0, firstMap = false, layoutAfter = null;
+function liveMap() {
+  if (++sinceMap < Math.max(12, onMap / 4) || mapper) return;
+  onMap += sinceMap;
+  sinceMap = 0;
+  layout(false);
+}
+function endMap() { if (mapper) layoutAfter = firstMap; else layout(firstMap); firstMap = false; }
+
+// map positions. rebuild = lay everything out again; otherwise only samples without a spot get one.
+// the worker also measures high / low (rec.br) for samples that don't have it yet
+const slim = (r, pos) => ({ id: r.id, feat: r.feat, wav: r.wav, br: r.br, mx: pos ? pos[0] : null, my: pos ? pos[1] : null, name: r.name, folder: r.folder, ext: r.ext, duration: r.duration, bpm: r.bpm, bpmSrc: r.bpmSrc, acidOneShot: r.acidOneShot, kindUser: r.kindUser });
+function runLayout(items, rebuild, guess, done) {
+  const w = new Worker(path.join(__dirname, 'lib', 'layout.js'), { workerData: { items, rebuild, guess } });
+  w.on('message', (m) => {
+    if (m.type === 'progress') { send('map:progress', m); return; }
+    for (const [id, v] of Object.entries(m.br)) if (db.files[id]) db.files[id].br = v;
+    if (m.type === 'br') { save(false); send('map:br', m.br); return; }
+    done(m);
+  });
+  w.on('error', (err) => send('map:progress', { what: 'map broke: ' + String(err.message || err) }));
+  return w;
+}
 function layout(rebuild) {
   if (mapper) return false;
   const items = Object.values(db.files).filter((r) => r.feat && !r.error);
-  if (!items.length || (!rebuild && items.every((r) => r.mx != null))) return false;
-  const slim = items.map((r) => ({ id: r.id, feat: r.feat, mx: rebuild ? null : r.mx, my: r.my, name: r.name, folder: r.folder, ext: r.ext, duration: r.duration, bpm: r.bpm, bpmSrc: r.bpmSrc, acidOneShot: r.acidOneShot, kindUser: r.kindUser }));
-  mapper = new Worker(path.join(__dirname, 'lib', 'layout.js'), { workerData: { items: slim, rebuild } });
-  mapper.on('message', (m) => {
-    if (m.type === 'progress') { send('map:progress', m); return; }
+  if (!items.length || (!rebuild && items.every((r) => r.mx != null && r.br !== undefined))) return false;
+  mapper = runLayout(items.map((r) => slim(r, rebuild || r.mx == null ? null : [r.mx, r.my])), rebuild, true, (m) => {
     for (const [id, [x, y]] of Object.entries(m.pos)) { const r = db.files[id]; if (r) { r.mx = x; r.my = y; } }
     for (const r of Object.values(db.files)) { if (m.sound[r.id]) r.soundGuess = m.sound[r.id]; else delete r.soundGuess; }
     save(true);
-    send('map:done', { pos: m.pos, sound: m.sound });
+    send('map:done', { pos: m.pos, sound: m.sound, br: m.br });
   });
-  const end = () => { mapper = null; };
-  mapper.on('error', (err) => { end(); send('map:progress', { what: 'map broke: ' + String(err.message || err) }); });
-  mapper.on('exit', end);
+  mapper.on('exit', () => {
+    mapper = null;
+    if (layoutAfter !== null) { const full = layoutAfter; layoutAfter = null; layout(full); }
+  });
   return true;
 }
+
+// setups: saved folders, filters, search, bpm sync / key lock, and their own map (laid out over just their
+// samples, so a few packs fill the whole map)
+let setupMapper = null;
+ipcMain.handle('setup-save', (_e, setup) => {
+  const old = db.setups[setup.name];
+  db.setups[setup.name] = { ...setup, pos: old && old.pos ? old.pos : null };
+  save(true);
+  return db.setups;
+});
+ipcMain.handle('setup-delete', (_e, name) => { delete db.setups[name]; save(true); return db.setups; });
+// ids = the samples in the setup's folders. keeps spots it has, places new samples next to their neighbours
+ipcMain.handle('setup-layout', (_e, name, ids, rebuild) => {
+  const st = db.setups[name];
+  if (!st || setupMapper) return false;
+  const pos = (!rebuild && st.pos) || {};
+  const items = ids.map((id) => db.files[id]).filter((r) => r && r.feat && !r.error);
+  if (!items.length) { st.pos = {}; save(true); send('map:done', { setup: name, pos: {}, br: {} }); return true; }
+  if (!rebuild && items.every((r) => pos[r.id] && r.br !== undefined)) return false;
+  setupMapper = runLayout(items.map((r) => slim(r, pos[r.id])), rebuild, false, (m) => {
+    st.pos = m.pos;
+    save(true);
+    send('map:done', { setup: name, pos: m.pos, br: m.br });
+  });
+  setupMapper.on('exit', () => { setupMapper = null; });
+  return true;
+});
+
 ipcMain.handle('rebuild-map', () => layout(true));
 
 // row waveforms: worked out the first time a row shows, kept with the sample until its wav changes
 ipcMain.handle('peaks', async (_e, ids) => {
   const out = {};
   let changed = false;
-  for (const id of ids) {
+  await Promise.all(ids.map(async (id) => {
     const r = db.files[id];
-    if (!r || !r.wav) continue;
+    if (!r || !r.wav) return;
     const tag = r.wav + ':' + r.mtime;
-    if (r.pk !== undefined && r.pkw === tag) { out[id] = r.pk; continue; }
-    try { r.pk = await peaksOfFile(r.wav); } catch { r.pk = null; }
+    if (r.pk !== undefined && r.pkw === tag) { out[id] = r.pk; return; }
+    try { r.pk = wavPeaks(await wavBytes(r.wav)); } catch { r.pk = null; }
     r.pkw = tag;
     changed = true;
     out[id] = r.pk;
-  }
+  }));
   if (changed) save();
   return out;
 });
@@ -383,7 +557,7 @@ ipcMain.handle('update', (_e, ids, patch) => {
 ipcMain.handle('remove', async (_e, ids) => {
   if (!ids.length) return null;
   const n = samples(ids);
-  const ok = await confirm(`remove ${n} sample${n === 1 ? '' : 's'} from the shelf?`, 'the wav copies made for them get deleted too. your original files stay where they are. if they sit inside a scan folder they come back next scan.', 'remove');
+  const ok = await confirm(`remove ${n} sample${n === 1 ? '' : 's'} from the shelf?`, 'any wav copies made for them get deleted too. your original files stay where they are. if they sit inside a scan folder they come back next scan.', 'remove');
   return ok ? drop(ids) : null;
 });
 
@@ -392,7 +566,7 @@ ipcMain.handle('prune', async () => {
   const ids = Object.values(db.files).filter(outside).map((r) => r.id);
   if (!ids.length) return { removed: [], deleted: 0 };
   const n = samples(ids);
-  const ok = await confirm(`remove ${n} sample${n === 1 ? '' : 's'} that aren't in your scan folders?`, 'that counts folders you skipped. their wav copies get deleted too. originals stay where they are.', 'remove');
+  const ok = await confirm(`remove ${n} sample${n === 1 ? '' : 's'} that aren't in your scan folders?`, 'that counts folders you skipped. any wav copies of them get deleted too. originals stay where they are.', 'remove');
   return ok ? drop(ids) : null;
 });
 
@@ -419,9 +593,14 @@ ipcMain.handle('context-menu', (_e, info) => new Promise((resolve) => {
     { label: 'set major', click: pick('major'), enabled: !!info.hasRoot },
     { label: 'set minor', click: pick('minor'), enabled: !!info.hasRoot },
     { type: 'separator' },
-    { label: 'transpose with the key lock', click: pick('xposeOn') },
-    { label: 'never transpose', click: pick('xposeOff') },
-    { label: 'let the app decide transposing', click: pick('xposeAuto') },
+    { label: 'half bpm', click: pick('half'), enabled: !!info.hasBpm },
+    { label: 'double bpm', click: pick('double'), enabled: !!info.hasBpm },
+    { type: 'separator' },
+    { label: 'key lock', submenu: [
+      { label: 'always moves it', click: pick('xposeOn') },
+      { label: 'never moves it', click: pick('xposeOff') },
+      { label: 'auto (not drums)', click: pick('xposeAuto') },
+    ] },
     { type: 'separator' },
     { label: n > 1 ? `remove ${n} from shelf` : 'remove from shelf', click: pick('remove') },
   ]);
@@ -429,7 +608,9 @@ ipcMain.handle('context-menu', (_e, info) => new Promise((resolve) => {
 }));
 
 const dragIcon = nativeImage.createFromPath(path.join(__dirname, 'renderer', 'drag.png'));
-ipcMain.on('drag', (e, files) => {
+// items: file paths, or processed renders to write first ({ id, sig, label, rate, chans })
+ipcMain.on('drag', (e, items) => {
+  const files = items.map((f) => { if (typeof f === 'string') return f; try { return writeProcessed(f); } catch { return null; } });
   const ok = files.filter((f) => f && fs.existsSync(f));
   if (!ok.length) return;
   e.sender.startDrag({ file: ok[0], files: ok, icon: dragIcon });
@@ -437,12 +618,94 @@ ipcMain.on('drag', (e, files) => {
 
 ipcMain.on('reveal', (_e, file) => shell.showItemInFolder(file));
 
+// processed copies: a loop rendered in the bpm sync / key lock settings, for "drag processed".
+// 32-bit float (a stretched loop can go a little past full scale). <library>/_processed/<sample>/<settings>/<name> [E min 128bpm].wav
+const procDir = () => path.join(db.libDir || app.getPath('userData'), '_processed');
+const hashOf = (s) => crypto.createHash('md5').update(s).digest('hex').slice(0, 10);
+const procFile = (id, sig, label) => {
+  const r = db.files[id];
+  if (!r) throw new Error('not on the shelf');
+  const name = r.name.replace(/\.[^.]+$/, '') + ` [${label.replace(/[^\w #.-]/g, '')}].wav`;
+  return path.join(procDir(), hashOf(id), hashOf(sig), name);
+};
+// written when it's dragged (a few ms for a loop), reused after that
+// a 32-bit float wav: header + interleaved samples
+function floatWav(rate, ch, data) {
+  const frames = data.length / ch;
+  const head = Buffer.alloc(58);
+  head.write('RIFF', 0); head.writeUInt32LE(50 + frames * ch * 4, 4); head.write('WAVE', 8);
+  head.write('fmt ', 12); head.writeUInt32LE(18, 16);
+  head.writeUInt16LE(3, 20); head.writeUInt16LE(ch, 22); head.writeUInt32LE(rate, 24);
+  head.writeUInt32LE(rate * ch * 4, 28); head.writeUInt16LE(ch * 4, 32); head.writeUInt16LE(32, 34); head.writeUInt16LE(0, 36);
+  head.write('fact', 38); head.writeUInt32LE(4, 42); head.writeUInt32LE(frames, 46);
+  head.write('data', 50); head.writeUInt32LE(frames * ch * 4, 54);
+  return Buffer.concat([head, Buffer.from(data.buffer, data.byteOffset, data.byteLength)]);
+}
+function writeProcessed({ id, sig, label, rate, chans }) {
+  const f = procFile(id, sig, label);
+  if (fs.existsSync(f)) return f;
+  const ch = chans.length, frames = chans[0].length;
+  const data = new Float32Array(frames * ch);
+  for (let i = 0; i < frames; i++) for (let c = 0; c < ch; c++) data[i * ch + c] = chans[c][i];
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f + '.tmp', floatWav(rate, ch, data));
+  fs.renameSync(f + '.tmp', f);
+  return f;
+}
+
+// stretch + transpose renders (lib/stretch.js), up to 3 at a time. the newest ask goes first; asks nobody
+// needs any more get dropped, also halfway through
+const renderers = [];
+let renderJobs = [];
+let renderNo = 0;
+ipcMain.handle('render', (_e, id, sig, opts) => new Promise((resolve, reject) => {
+  const r = db.files[id];
+  if (!r || !r.wav) { reject(new Error('not on the shelf')); return; }
+  renderJobs.push({ job: ++renderNo, id, sig, file: r.wav, opts, resolve, reject });
+  nextRender();
+}));
+ipcMain.on('render-keep', (_e, keep) => {
+  const want = new Set(keep);
+  renderJobs = renderJobs.filter((j) => { if (want.has(j.id + '|' + j.sig)) return true; j.resolve(null); return false; });
+  for (const w of [...renderers]) {
+    const j = w.now;
+    if (!j || want.has(j.id + '|' + j.sig)) continue;
+    renderers.splice(renderers.indexOf(w), 1);
+    w.now = null;
+    w.th.terminate();
+    j.resolve(null);
+  }
+  nextRender();
+});
+function nextRender() {
+  while (renderJobs.length) {
+    let w = renderers.find((x) => !x.now);
+    if (!w) {
+      if (renderers.length >= Math.max(1, Math.min(3, os.cpus().length - 2))) return;
+      w = { now: null, th: new Worker(path.join(__dirname, 'lib', 'stretch.js')) };
+      const done = (fn) => { const j = w.now; w.now = null; if (j) fn(j); nextRender(); };
+      w.th.on('message', (m) => done((j) => (m.error ? j.reject(new Error(m.error)) : j.resolve({ rate: m.rate, chans: m.chans }))));
+      w.th.on('error', (err) => { if (renderers.includes(w)) renderers.splice(renderers.indexOf(w), 1); done((j) => j.reject(err)); });
+      renderers.push(w);
+    }
+    w.now = renderJobs.pop();
+    w.th.postMessage({ job: w.now.job, file: w.now.file, opts: w.now.opts });
+  }
+}
+
 // preview bytes for the audio engine. only wavs that are on the shelf
-ipcMain.handle('read-audio', (_e, file) => {
+// the player can't decode aiff, so an aiff gets handed over as a float wav
+ipcMain.handle('read-audio', async (_e, file) => {
   if (!Object.values(db.files).some((r) => r.wav === file)) throw new Error('not on the shelf');
-  return fs.promises.readFile(file);
+  const buf = await wavBytes(file);
+  if (buf.toString('ascii', 0, 4) !== 'FORM') return buf;
+  const w = parseWav(buf);
+  if (!w) throw new Error('can\'t read this aiff');
+  const data = new Float32Array(w.frames * w.ch);
+  for (let i = 0; i < w.frames; i++) for (let c = 0; c < w.ch; c++) data[i * w.ch + c] = w.read(i, c);
+  return floatWav(w.rate, w.ch, data);
 });
 
-app.whenReady().then(() => { load(); createWindow(); win.webContents.once('did-finish-load', () => layout(false)); });
+app.whenReady().then(() => { load(); createWindow(); win.webContents.once('did-finish-load', () => { layout(false); setTimeout(tempoPass, 3000); }); });
 app.on('window-all-closed', () => app.quit());
-app.on('before-quit', () => { if (worker) worker.terminate(); if (mapper) mapper.terminate(); save(true); });
+app.on('before-quit', () => { stopTempo(); for (const w of renderers) w.th.terminate(); if (worker) worker.terminate(); if (mapper) mapper.terminate(); if (setupMapper) setupMapper.terminate(); save(true); });
