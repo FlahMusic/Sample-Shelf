@@ -429,3 +429,6 @@ flah: "make a mac compatible version of the latest version, keep them both maint
 - **scan**: `lib/worker.js` is a process now (`startWorker` in main), it starts up to 8 hands (threads) and `lib/model.js` (a process, webgpu or cpu). `lib/hear.js` reads wavs without ffmpeg / ffprobe and resamples. never terminate a thread that may be inside onnx: that crashed the app on stop. directml gave wrong numbers on the intel gpu, which is why model.js compares with the cpu first.
 - checked on 900 of his files against the shelf: bpm same on all, key on 895, map numbers 0.9998+ alike. 60 wavs: 394 ms each before; 36 now once it's going. no gpu: 65 ms for the model.
 - not tested: a full 30k scan, a mac, real drops into studio pro.
+
+### 0.2.1 (2026-12-23): click empty space on the map to let go
+- `letGo` in map.js: clears the anchor, the selection and the picked folders. not on a drag, a shift-click, or a click that closes a menu. what's playing keeps playing, other filters stay.

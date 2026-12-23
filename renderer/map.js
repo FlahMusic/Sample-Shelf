@@ -1057,6 +1057,15 @@ function walk(d) {
   renderSide();
 }
 
+// a click on empty space: lets go of the picked sound, the selection and the folder, so every colour is back
+function letGo() {
+  const d = state.filt.dirs;
+  if (!map.anchor && !state.sel.size && !d.size) return;
+  state.sel.clear();
+  setAnchor(null);
+  if (d.size) { d.clear(); refilter(); } else render();
+}
+
 // ---------- mouse ----------
 let drag = null; // { mode: 'sweep'|'orbit'|'pan', x, y, moved, last, p }
 canvas.addEventListener('mousedown', (e) => {
@@ -1074,7 +1083,9 @@ canvas.addEventListener('mousedown', (e) => {
   if (e.button === 1 || ((e.button === 2 || (e.button === 0 && e.altKey)) && e.shiftKey)) { drag = { mode: 'pan', x, y, moved: false, p }; e.preventDefault(); return; }
   if (e.button === 2 || (e.button === 0 && e.altKey)) { drag = { mode: 'orbit', x, y, moved: false, p }; e.preventDefault(); return; }
   if (e.button !== 0) return;
-  drag = { mode: 'sweep', x, y, moved: false, last: p && p.r };
+  // a click that only closes a menu or the settings doesn't let go of anything
+  const menu = !$('#settings').hidden || [...document.querySelectorAll('.pop')].some((el) => !el.hidden);
+  drag = { mode: 'sweep', x, y, moved: false, last: p && p.r, empty: !p && !e.shiftKey && !menu };
   if (p) {
     if (e.shiftKey) { state.sel.has(p.r.id) ? state.sel.delete(p.r.id) : state.sel.add(p.r.id); drawMap(); return; }
     setAnchor(p.r);
@@ -1137,6 +1148,7 @@ window.addEventListener('mouseup', (e) => {
   const d = drag;
   drag = null;
   canvas.draggable = false;
+  if (d.empty && !d.moved) { letGo(); return; }
   // a sweep ends on the last sound it played: that's the new anchor
   if (d.mode === 'sweep' && d.moved && d.last && d.last !== map.anchor) setAnchor(d.last);
   if (d.mode === 'orbit' && d.moved && performance.now() - (d.t || 0) < 60 && Math.abs(d.vy || 0) + Math.abs(d.vp || 0) > 2e-4) { spin = { yaw: d.vy, pitch: -d.vp }; drawMap(); }
