@@ -436,3 +436,9 @@ flah: "make a mac compatible version of the latest version, keep them both maint
 ### 0.2.2 (2026-12-23): light look
 - flah on the graphite + orange look: "pitch black", steps back. asked for: sleek, minimalist, **lighter colours with seafoam teal accents**. so: soft white, navy type, teal = playing / on / changed, no orange. tokens at the top of style.css, HOT + COLORS in app.js, the map's own colours in map.js, window colours in main.js, installer art in `build/`.
 - sound colours are darker now so they show on white. keys went from teal to blue so they don't mix with the accent.
+
+### 0.3.0 (2026-12-23): neo-y2k look
+- flah on the flat white + teal look: "boring". asked for cool, sleek, futurist, pointed at the neo-y2k aesthetic (the wiki and adobe stock pages both refuse automated reads, so this was built from other write-ups, not from those pictures).
+- three floating shells on a gradient; chrome player with a ring that turns while it plays (`body.playing`); sunk screens for search, waveform and the locks; gel = on. materials are css variables at the top of style.css (`--chrome`, `--ring`, `--gel`, `--glass`, `--screen`, `--sunk`).
+- waveforms run seafoam to blue to violet (`shine` in app.js). map: bead dots, radar floor instead of the square grid. start screen: raymarched liquid chrome (`sky()`), stops when the screen closes.
+- the player's waveform went blank after a resize while stopped: redrawn by a ResizeObserver now, one frame later (drawing inside the observer didn't show).

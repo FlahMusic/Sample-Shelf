@@ -3,8 +3,10 @@ const $ = (s) => document.querySelector(s);
 const ROW = 34;
 const PITCH_IDX = Object.fromEntries(Keys.PITCHES.map((p, i) => [p, i]));
 // the map's sound colours
-const COLORS = { kick: '#c8321a', snare: '#a85500', hat: '#24485e', perc: '#776400', bass: '#5a3fd0', keys: '#0878b0', vocal: '#a12a98', fx: '#56707a', loop: '#3f7a14', none: '#6d8890' };
+const COLORS = { kick: '#f03a2e', snare: '#ee7a00', hat: '#2c5a78', perc: '#7d9a00', bass: '#6a45f0', keys: '#0a90e0', vocal: '#e0379f', fx: '#6c8796', loop: '#3f9a4a', none: '#7f98a3' };
 const HOT = '#009b86';
+// what waveforms are drawn in: seafoam to ice blue to violet, left to right
+const shine = (g, w) => { const s = g.createLinearGradient(0, 0, w, 0); s.addColorStop(0, '#00a88f'); s.addColorStop(0.55, '#0a9fe0'); s.addColorStop(1, '#7a5cf0'); return s; };
 const SOUND_NAMES = ['kick', 'snare', 'hat', 'perc', 'bass', 'keys', 'vocal', 'fx'];
 // windows paths use \, a mac's use /. the tree and folder matching build keys with this
 const MAC = window.shelf.platform === 'darwin';
@@ -416,7 +418,7 @@ function drawRowWave(cv, r, lit) {
   if (!r.pk) { g.fillStyle = 'rgba(10,38,60,.2)'; g.fillRect(0, h / 2 - 0.5, w, 1); return; }
   if (!r._pk) r._pk = Uint8Array.from(atob(r.pk), (ch) => ch.charCodeAt(0));
   const bins = r._pk.length, bw = w / bins;
-  g.fillStyle = lit ? HOT : '#8fa9ad';
+  g.fillStyle = shine(g, w); g.globalAlpha = lit ? 1 : 0.42;
   for (let b = 0; b < bins; b++) {
     const a = Math.max(0.5, (r._pk[b] / 255) * (h / 2 - 1));
     g.fillRect(b * bw, h / 2 - a, Math.max(1, bw - 0.6), a * 2);
@@ -633,7 +635,7 @@ function nowText(r) {
 function stop() {
   playToken++;
   if (live) { fadeOut(live, ctx.currentTime); live = null; idleLater(); }
-  state.playingId = null; $('#pp').textContent = '▶'; render(); drawWave();
+  state.playingId = null; $('#pp').textContent = '▶'; document.body.classList.remove('playing'); render(); drawWave();
   if (state.mode === 'map') renderSide();
 }
 // at: seconds into the file to start from (seek, or 0 = from the top, no in-time swap)
@@ -642,7 +644,7 @@ async function play(r, { toggle = true, at = null } = {}) {
   if (toggle && state.playingId === r.id) { stop(); return; }
   const token = ++playToken;
   state.playingId = r.id;
-  $('#pp').textContent = '■';
+  $('#pp').textContent = '■'; document.body.classList.add('playing');
   nowText(r);
   render();
   mapPlayed(r);
@@ -1190,7 +1192,7 @@ function waveImage(p, W, H, dpr, hot) {
   let top = 0;
   for (const v of p.pk) top = Math.max(top, v);
   const k = (mid - 2 * dpr) / (top || 1);
-  g.fillStyle = hot ? HOT : '#0a263c';
+  g.fillStyle = hot ? shine(g, W) : '#4f7d95';
   for (let x = 0; x < W; x++) {
     const a = Math.max(0.5 * dpr, p.pk[x] * k), b = Math.min(a, p.rms[x] * k * 1.25);
     g.globalAlpha = p.col[x] * 0.5; g.fillRect(x, mid - a, 1, a * 2);
@@ -1254,6 +1256,7 @@ function waveLoop() {
   };
   tick();
 }
+new ResizeObserver(() => requestAnimationFrame(drawWave)).observe(wave);
 wave.addEventListener('mousemove', (e) => { waveHover = e.offsetX; if (!live) drawWave(); });
 wave.addEventListener('mouseleave', () => { waveHover = -1; if (!live) drawWave(); });
 wave.addEventListener('mousedown', (e) => {
@@ -1762,32 +1765,80 @@ window.addEventListener('drop', async (e) => {
   refilter();
   if ($('#start').hidden) { renderFolders(); renderOut(); openSettings(); } else renderStart();
 });
-// the sky behind it: a slow turning cloud of stars in the map's colours
+// behind it: liquid chrome, slowly moving (webgl, drawn at up to 1100 px wide, and stopped once the start screen closes)
 function sky() {
-  const c = $('#startSky'), g = c.getContext('2d');
-  const cols = ['#0a263c', '#4b6772', '#35cdb0', HOT, '#8fa9ad', '#7fd8c6'];
-  const stars = Array.from({ length: 700 }, () => {
-    const k = Math.floor(Math.random() * cols.length), a = (k / cols.length) * Math.PI * 2 + (Math.random() + Math.random() - 1) * 1.1, d = 0.35 + Math.random() * 1.1;
-    return { x: Math.cos(a) * d, z: Math.sin(a) * d, y: (Math.random() + Math.random() - 1) * 0.55, c: cols[k], s: 0.6 + Math.random() * 1.7, p: Math.random() * 6 };
-  });
+  const c = $('#startSky'), g = c.getContext('webgl', { alpha: true, premultipliedAlpha: true });
+  if (!g) return;
+  const p = g.createProgram();
+  for (const [type, src] of [[g.VERTEX_SHADER, 'attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }'], [g.FRAGMENT_SHADER, `
+precision highp float; uniform vec2 r; uniform float t;
+float ball(vec3 p, float i, float s) {
+  vec3 c = vec3(sin(t * 0.31 + i * 2.1) * 2.1, cos(t * 0.23 + i * 1.7) * 0.95, sin(t * 0.27 + i) * 0.5);
+  return length(p - c) - s;
+}
+float mixd(float a, float b) { float h = clamp(0.5 + 0.5 * (b - a) / 0.75, 0.0, 1.0); return mix(b, a, h) - 0.75 * h * (1.0 - h); }
+float map(vec3 p) {
+  float d = ball(p, 0.0, 0.62);
+  d = mixd(d, ball(p, 1.0, 0.48)); d = mixd(d, ball(p, 2.0, 0.55)); d = mixd(d, ball(p, 3.0, 0.36)); d = mixd(d, ball(p, 4.4, 0.44));
+  return d;
+}
+// what the chrome mirrors: a white sky, thin dark bands at the horizon, silver below with a little seafoam and violet
+vec3 room(vec3 d) {
+  float y = d.y + 0.10 * sin(d.x * 2.6 + 0.6) + 0.05 * sin(d.x * 6.0 - d.z * 4.0);
+  vec3 c = mix(vec3(0.70, 0.82, 0.92), vec3(1.0), smoothstep(0.08, 0.5, y));
+  c = mix(c, vec3(0.55, 0.68, 0.80), smoothstep(0.10, 0.0, abs(y - 0.66)) * 0.7);
+  c = mix(c, vec3(0.10, 0.20, 0.29), smoothstep(0.13, 0.02, y));
+  c = mix(c, vec3(0.80, 0.90, 0.93), smoothstep(-0.05, -0.16, y));
+  c = mix(c, vec3(0.42, 0.88, 0.80), smoothstep(-0.16, -0.34, y) * 0.75);
+  c = mix(c, vec3(0.22, 0.36, 0.48), smoothstep(0.09, 0.0, abs(y + 0.50)) * 0.85);
+  c = mix(c, vec3(0.90, 0.95, 0.98), smoothstep(-0.55, -0.80, y));
+  c = mix(c, vec3(0.72, 0.68, 0.98), smoothstep(0.3, 0.95, abs(d.x)) * 0.35);
+  return c;
+}
+void main() {
+  vec2 u = (gl_FragCoord.xy * 2.0 - r) / r.y;
+  vec3 o = vec3(0.0, 0.0, 5.0), d = normalize(vec3(u, -2.4));
+  // near = how close the ray came, in pixels: a soft edge instead of steps
+  float z = 2.2, h = 1.0, near = 1e3, px = 2.0 / (r.y * 2.4), hit = 0.0, zn = z;
+  for (int i = 0; i < 64; i++) {
+    h = map(o + d * z);
+    float q = h / (px * z);
+    if (q < near) { near = q; zn = z; }
+    if (q < 0.4) { hit = 1.0; break; }
+    if (z > 8.0) break;
+    z += h * 0.85;
+  }
+  float a = hit > 0.5 ? 1.0 : 1.0 - smoothstep(0.4, 1.8, near);
+  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }
+  vec3 p = o + d * (hit > 0.5 ? z : zn); vec2 e = vec2(0.01, 0.0);
+  vec3 n = normalize(vec3(map(p + e.xyy) - map(p - e.xyy), map(p + e.yxy) - map(p - e.yxy), map(p + e.yyx) - map(p - e.yyx)));
+  vec3 c = room(reflect(d, n));
+  c = mix(c, vec3(0.88, 0.96, 1.0), pow(1.0 - max(dot(n, -d), 0.0), 4.0) * 0.55);
+  c += 0.8 * pow(max(dot(reflect(d, n), normalize(vec3(-0.5, 0.75, 0.6))), 0.0), 60.0);
+  c = min(c, 1.0);
+  gl_FragColor = vec4(c * a, a);
+}`]]) {
+    const s = g.createShader(type);
+    g.shaderSource(s, src); g.compileShader(s);
+    if (!g.getShaderParameter(s, g.COMPILE_STATUS)) { console.error(g.getShaderInfoLog(s)); return; }
+    g.attachShader(p, s);
+  }
+  g.linkProgram(p); g.useProgram(p);
+  g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
+  g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
+  const a = g.getAttribLocation(p, 'a');
+  g.enableVertexAttribArray(a); g.vertexAttribPointer(a, 2, g.FLOAT, false, 0, 0);
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let was = 0;
   const frame = (now) => {
     if ($('#start').hidden) return;
-    const w = c.clientWidth, h = c.clientHeight, q = devicePixelRatio;
-    if (c.width !== Math.round(w * q) || c.height !== Math.round(h * q)) { c.width = Math.round(w * q); c.height = Math.round(h * q); }
-    g.setTransform(q, 0, 0, q, 0, 0);
-    g.clearRect(0, 0, w, h);
-    g.globalCompositeOperation = 'lighter';
-    const t = still ? 0 : now / 9000, sn = Math.sin(t), cs = Math.cos(t), f = Math.max(w, h) * 0.62;
-    for (const s of stars) {
-      const x = s.x * cs - s.z * sn, z = s.x * sn + s.z * cs + 2.2, y = s.y + (z - 2.2) * 0.35;
-      const px = w / 2 + (x * f) / z * 1.5, py = h / 2 + (y * f) / z * 1.3, rad = (s.s * 2.4) / z;
-      g.globalAlpha = Math.min(1, (0.35 + 0.35 * Math.sin(now / 700 + s.p)) * (2.6 / z));
-      g.fillStyle = s.c;
-      g.beginPath(); g.arc(px, py, rad * 2.6, 0, 7); g.globalAlpha *= 0.28; g.fill();
-      g.beginPath(); g.arc(px, py, rad, 0, 7); g.globalAlpha /= 0.28; g.fill();
-    }
     if (!still) requestAnimationFrame(frame);
+    if (now - was < 30) return;
+    was = now;
+    const k = Math.min(1, 1100 / Math.max(1, c.clientWidth)), w = Math.round(c.clientWidth * k), h = Math.round(c.clientHeight * k);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; g.viewport(0, 0, w, h); }
+    g.uniform2f(g.getUniformLocation(p, 'r'), w, h); g.uniform1f(g.getUniformLocation(p, 't'), still ? 2 : 2 + now / 1000);
+    g.drawArrays(g.TRIANGLES, 0, 3);
   };
   requestAnimationFrame(frame);
 }

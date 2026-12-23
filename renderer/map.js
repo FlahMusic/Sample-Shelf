@@ -277,7 +277,7 @@ function relist() {
 const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true });
 const SPREAD = 1.5; // the floor runs -SPREAD..SPREAD both ways
 const HEIGHT = 2.2; // the cloud this tall
-const SIZE = 0.017; // a dot's size in world units
+const SIZE = 0.021; // a dot's size in world units
 const FOV = (50 * Math.PI) / 180;
 const HOME = { yaw: 0.6, pitch: 0.42, dist: 4, t: [0, 0, 0] };
 
@@ -299,15 +299,15 @@ function program(vs, fs) {
 const dotProg = program(`
 attribute vec3 pos; attribute vec3 col; attribute float mt; attribute float ring;
 uniform mat4 mvp; uniform float px;
-varying vec3 vCol; varying float vM; varying float vRing;
+varying vec3 vCol; varying float vM; varying float vRing; varying float vBig;
 void main() {
   gl_Position = mvp * vec4(pos, 1.0);
   float m = max(mt, 0.0);
   gl_PointSize = clamp(px / gl_Position.w * 0.46, 2.5, 40.0) * (mt < 0.0 ? 1.0 : mix(0.85, 1.45, m)) * mix(1.0, 1.15, ring);
-  vCol = col; vM = mt; vRing = ring;
+  vCol = col; vM = mt; vRing = ring; vBig = smoothstep(4.0, 9.0, gl_PointSize);
 }`, `
 precision mediump float;
-varying vec3 vCol; varying float vM; varying float vRing;
+varying vec3 vCol; varying float vM; varying float vRing; varying float vBig;
 void main() {
   float d = length(gl_PointCoord - 0.5) * 2.0;
   float a = (1.0 - smoothstep(0.78, 1.0, d)) * mix(1.0, smoothstep(0.42, 0.6, d), vRing);
@@ -319,6 +319,10 @@ void main() {
     hue = mix(vec3(0.55, 0.65, 0.67), vCol, smoothstep(0.0, 0.45, vM));
     hue = mix(hue, vec3(0.04, 0.15, 0.24), 0.25 * smoothstep(0.75, 1.0, vM));
   }
+  // a gel bead: darker towards the rim, a glint up left. only once it's big enough to see
+  float bead = vBig * (1.0 - vRing);
+  hue *= 1.0 - 0.28 * d * d * bead;
+  hue = mix(hue, vec3(1.0), 0.85 * bead * smoothstep(0.24, 0.05, length(gl_PointCoord - vec2(0.36, 0.3))));
   if (a < 0.004) discard;
   gl_FragColor = vec4(hue * a, a);
 }`);
@@ -335,12 +339,14 @@ const loc = {
   mvp: gl.getUniformLocation(dotProg, 'mvp'), px: gl.getUniformLocation(dotProg, 'px'),
   lpos: gl.getAttribLocation(lineProg, 'pos'), lmvp: gl.getUniformLocation(lineProg, 'mvp'), lcol: gl.getUniformLocation(lineProg, 'col'),
 };
-// the floor grid, and the low → high post in the back corner
+// the floor (a radar: rings and spokes), and the low → high post in the back corner
 const FLOOR = -HEIGHT / 2 - 0.03;
 const floorLines = [];
 {
   const S = SPREAD; // block-scoped: scripts share one global scope
-  for (let i = 0; i <= 8; i++) { const v = -S + (i / 8) * 2 * S; floorLines.push(v, FLOOR, -S, v, FLOOR, S, -S, FLOOR, v, S, FLOOR, v); }
+  const R = S * Math.SQRT2, at = (r, a) => [Math.cos(a) * r, FLOOR, Math.sin(a) * r], N = 120;
+  for (const r of [0.2, 0.4, 0.6, 0.8, 0.97, 1]) for (let i = 0; i < N; i++) floorLines.push(...at(r * R, (i / N) * 2 * Math.PI), ...at(r * R, ((i + 1) / N) * 2 * Math.PI));
+  for (let i = 0; i < 72; i++) { const a = (i / 72) * 2 * Math.PI; floorLines.push(...at((i % 6 ? 0.97 : 0.2) * R, a), ...at(R, a)); }
   floorLines.push(-S, FLOOR, -S, -S, HEIGHT / 2 + 0.03, -S);
   for (let i = 1; i <= 4; i++) { const y = FLOOR + (i / 4) * (HEIGHT + 0.06); floorLines.push(-S, y, -S, -S + 0.08, y, -S); }
 }
@@ -786,7 +792,10 @@ function paint(now = performance.now()) {
 function dot2(q, r, rad) {
   g2.beginPath(); g2.arc(q.sx, q.sy, rad, 0, Math.PI * 2);
   if (isLoop(r)) { g2.strokeStyle = colorOf(r); g2.lineWidth = Math.max(1.5, rad * 0.45); g2.stroke(); }
-  else { g2.fillStyle = colorOf(r); g2.fill(); }
+  else {
+    g2.fillStyle = colorOf(r); g2.fill();
+    if (rad > 3) { g2.fillStyle = 'rgba(255, 255, 255, .85)'; g2.beginPath(); g2.arc(q.sx - rad * 0.28, q.sy - rad * 0.38, rad * 0.26, 0, Math.PI * 2); g2.fill(); }
+  }
 }
 // the anchor's sight: two turning rings with gaps, four ticks, and a tag with its name, key and bpm
 function reticle(p, rad, t, w) {
@@ -810,18 +819,16 @@ function reticle(p, rad, t, w) {
   const line1 = name.length > 34 ? name.slice(0, 33) + '…' : name;
   const line2 = [r.bpm && fmtBpmShown(r) + ' bpm', keyNow(r), r._sound].filter(Boolean).join(' · ');
   g2.font = '600 12px Archivo, sans-serif';
-  const tw2 = Math.max(g2.measureText(line1).width, g2.measureText(line2).width) + 16;
+  const tw2 = Math.max(g2.measureText(line1).width, g2.measureText(line2).width) + 24;
   const flip = p.sx + R + 40 + tw2 > w;
   const ex = p.sx + (flip ? -1 : 1) * (R + 26), ey = p.sy - R - 18;
   const bx = flip ? ex - tw2 : ex;
   g2.strokeStyle = 'rgba(0, 155, 134, .8)'; g2.lineWidth = 1;
-  g2.beginPath(); g2.moveTo(p.sx + (flip ? -1 : 1) * (R * 0.72), p.sy - R * 0.72); g2.lineTo(ex, ey); g2.lineTo(flip ? bx : bx + tw2, ey); g2.stroke();
+  g2.beginPath(); g2.moveTo(p.sx + (flip ? -1 : 1) * (R * 0.72), p.sy - R * 0.72); g2.lineTo(ex + (flip ? -12 : 12), ey - 4); g2.stroke();
   g2.fillStyle = 'rgba(255, 255, 255, .94)';
-  g2.fillRect(bx, ey - 36, tw2, 34);
-  g2.strokeRect(bx + 0.5, ey - 35.5, tw2 - 1, 33);
-  g2.fillStyle = HOT; g2.fillRect(bx, ey - 36, 3, 34);
-  g2.fillStyle = '#0a263c'; g2.fillText(line1, bx + 10, ey - 22);
-  g2.fillStyle = 'rgba(75, 103, 114, .95)'; g2.fillText(line2, bx + 10, ey - 7);
+  g2.beginPath(); g2.roundRect(bx, ey - 42, tw2, 38, 14); g2.fill(); g2.stroke();
+  g2.fillStyle = '#0a263c'; g2.fillText(line1, bx + 12, ey - 26);
+  g2.fillStyle = 'rgba(75, 103, 114, .95)'; g2.fillText(line2, bx + 12, ey - 11);
 }
 
 // solo: the wheel (rings, key names round the edge), the constellation lines and the brightest stars' names
