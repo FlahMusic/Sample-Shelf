@@ -1,10 +1,16 @@
 /* global Keys, kindOf, isDrum, isVocal, soundOf, SignalsmithStretch, map, mapRefilter, drawMap, renderSide, mapPlayed, mapKey, mapStatus, setMode, relist, centerOn */
 const $ = (s) => document.querySelector(s);
-const ROW = 30;
+const ROW = 34;
 const PITCH_IDX = Object.fromEntries(Keys.PITCHES.map((p, i) => [p, i]));
-// sound colours: the list, the sound filter and the map all use these (bright, for the dark windows)
-const COLORS = { kick: '#ff5c8a', snare: '#ff9a4d', hat: '#4da3ff', perc: '#ffd24d', bass: '#a585ff', keys: '#3fe0d0', vocal: '#e07bff', fx: '#9fb3d9', loop: '#4dffa6', none: '#5a6f94' };
+// the map's sound colours
+const COLORS = { kick: '#ff7a5c', snare: '#f0b072', hat: '#cfd8dc', perc: '#d8c77a', bass: '#8d95f2', keys: '#6cc7b6', vocal: '#d195d6', fx: '#8f9b9f', loop: '#a9c98a', none: '#6d7577' };
+const HOT = '#ff6a2b';
 const SOUND_NAMES = ['kick', 'snare', 'hat', 'perc', 'bass', 'keys', 'vocal', 'fx'];
+// windows paths use \, a mac's use /. the tree and folder matching build keys with this
+const MAC = window.shelf.platform === 'darwin';
+const SEP = MAC ? '/' : '\\';
+// the "add to the selection" key: ctrl on windows, cmd on a mac (ctrl-click is right-click there)
+const addKey = (e) => (MAC ? e.metaKey : e.ctrlKey);
 // names sort like people read them: "kick 2" before "kick 10"
 const natural = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
@@ -21,8 +27,9 @@ const state = {
   scanning: false,
   settings: { roots: [], hidden: [], libDir: null },
   scanRoot: null, // folder the scan is in right now
-  prefs: { autoplay: true, sync: false, syncBpm: 120, lockKey: false, lockRoot: 'A', lockScale: 'minor', view: 'list', volume: 0.8, even: false, tree: true },
-  filt: { loop: true, oneshot: true, fav: false, keys: new Set(), sounds: new Set(), bpmMin: null, bpmMax: null, dir: null },
+  prefs: { autoplay: true, sync: false, syncBpm: 120, lockKey: false, lockRoot: 'A', lockScale: 'minor', view: 'list', volume: 0.8, even: false, tree: true, transpose: 0 },
+  filt: { loop: true, oneshot: true, fav: false, named: false, keys: new Set(), sounds: new Set(), bpmMin: null, bpmMax: null, dirs: new Set() },
+  setups: {},
   treeOpen: new Set(),
   treeSig: '',
 };
@@ -96,7 +103,11 @@ function startDeck(r, buf, keepPos, at) {
   const semis = semisFor(r);
   // nothing to stretch or shift: play the file as is. no stretcher colour, and it starts sooner
   const plain = rate === 1 && semis === 0;
-  const t0 = ctx.currentTime + (plain ? 0.02 : lead);
+  // already rendered: play that. until then the live stretcher covers for it (rougher, but it starts right away)
+  const want = plain ? null : wantProcessed(r);
+  const made = want && procCache.get(want.key);
+  const hq = made && made.buf;
+  const t0 = ctx.currentTime + (plain || hq ? 0.02 : lead);
   const loop = r._kind === 'loop';
   let input0 = 0;
   if (at != null) input0 = Math.max(0, Math.min(at, buf.duration - 0.01));
@@ -110,12 +121,12 @@ function startDeck(r, buf, keepPos, at) {
   const deck = live && live.deck === decks[0] ? decks[1] : decks[0];
   if (live) fadeOut(live, t0);
   let src = null;
-  if (plain) {
+  if (plain || hq) {
     src = ctx.createBufferSource();
-    src.buffer = buf;
+    src.buffer = hq || buf;
     src.loop = loop;
     src.connect(deck.gain);
-    src.start(t0, input0);
+    src.start(t0, hq ? Math.min(input0 / rate, hq.duration - 0.001) : input0);
   } else {
     const chans = [];
     for (let c = 0; c < buf.numberOfChannels; c++) chans.push(buf.getChannelData(c));
@@ -128,7 +139,7 @@ function startDeck(r, buf, keepPos, at) {
   g.cancelScheduledValues(0);
   g.setValueAtTime(0, ctx.currentTime);
   g.setValueAtTime(0, t0);
-  g.linearRampToValueAtTime(evenGain(buf), t0 + 0.004);
+  g.linearRampToValueAtTime(evenGain(buf), t0 + (keepPos ? FADE : 0.004)); // same sound carrying on: a real crossfade
   live = { deck, src, buf, rec: r, t0, input0, rate, semis, dur: buf.duration, loop };
   if (!last || last.buf !== buf) last = { rec: r, buf, peaks: null };
   waveLoop();
@@ -146,22 +157,16 @@ function idleLater() {
 
 // ---------- formatting ----------
 const fmtBpm = (b) => (b == null ? '' : Number.isInteger(b) ? String(b) : String(Math.round(b * 100) / 100));
-const fmtKey = (r) => (r.key ? r.key + (r.scale === 'minor' ? ' min' : r.scale === 'major' ? ' maj' : '') : '');
-// a key or note that isn't stated in the file name (or its tags, or by you) is a guess: it gets a ?
+const fmtKey = (r) => (r.key ? r.key + (r.scale === 'minor' ? 'm' : '') : '');
+// a key or note that isn't stated in the file name (or its tags, or by you) is a guess: it shows dimmer
 const guessed = (r) => r.keySrc === 'auto' || r.keySrc === 'folder';
-const fmtKeyShown = (r) => (r._kind === 'oneshot' ? r.key || '' : fmtKey(r)) + (r.key && guessed(r) ? '?' : '');
-const fmtBpmShown = (r) => fmtBpm(r.bpm) + (r.bpm && r.bpmSrc === 'auto' ? '?' : '');
+const fmtKeyShown = (r) => (r._kind === 'oneshot' ? r.key || '' : fmtKey(r));
+const fmtBpmShown = (r) => (r.bpm == null ? '' : String(Math.round(r.bpm * 10) / 10));
 const fmtLen = (d) => {
   if (!d && d !== 0) return '';
   if (d < 60) return d.toFixed(d < 10 ? 1 : 0) + 's';
   const m = Math.floor(d / 60); const s = Math.round(d % 60);
   return `${m}:${String(s).padStart(2, '0')}`;
-};
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const fmtDate = (t) => {
-  if (!t) return '';
-  const d = new Date(t);
-  return `${MONTHS[d.getMonth()]} ${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 const n = (x) => x.toLocaleString();
 const keyId = (root, scale) => `${root}|${scale}`;
@@ -198,13 +203,14 @@ function keyTest(raw) {
 }
 
 // most specific folder wins: an unticked folder inside a ticked one stays hidden, and the other way round
-const rootPrefix = (root) => { const l = root.toLowerCase(); return /[\\/]$/.test(l) ? l : l + '\\'; };
+const rootPrefix = (root) => { const l = root.toLowerCase(); return /[\\/]$/.test(l) ? l : l + SEP; };
 function rootMatcher() {
   const list = state.settings.roots.map((root) => [rootPrefix(root), root]).sort((a, b) => b[0].length - a[0].length);
   return (p) => { for (const [pre, root] of list) if (p.startsWith(pre)) return root; return null; };
 }
 function hiddenTest() {
-  if (!state.settings.hidden.length) return null;
+  // show all: unticked scan folders show too
+  if (state.prefs.showAll || !state.settings.hidden.length) return null;
   const match = rootMatcher();
   const off = new Set(state.settings.hidden);
   return (r) => off.has(match(r._pl));
@@ -218,8 +224,9 @@ function buildFilter() {
   // checkboxes: both on or both off = everything
   if (f.loop !== f.oneshot) { const want = f.loop ? 'loop' : 'oneshot'; tests.push((r) => r._kind === want); }
   if (f.fav) tests.push((r) => r.fav);
+  if (f.named) tests.push((r) => r.key && !guessed(r));
   if (f.sounds.size) tests.push((r) => f.sounds.has(r._sound));
-  if (f.dir) tests.push((r) => r._pl.startsWith(f.dir));
+  if (f.dirs.size) { const dirs = [...f.dirs]; tests.push((r) => dirs.some((d) => r._pl.startsWith(d))); }
   if (f.keys.size) tests.push((r) => r.key && (f.keys.has(keyId(r.key, r.scale)) || (!r.scale && [...f.keys].some((k) => k.startsWith(r.key + '|')))));
   if (f.bpmMin != null) tests.push((r) => r.bpm != null && r.bpm >= f.bpmMin);
   if (f.bpmMax != null) tests.push((r) => r.bpm != null && r.bpm <= f.bpmMax);
@@ -295,9 +302,9 @@ function refilter() {
     el.classList.toggle('desc', el.dataset.sort === state.sort.key && state.sort.dir === -1);
   });
   $('#spacer').style.height = state.view.length * ROW + 'px';
-  $('#empty').hidden = state.all.length > 0;
+  renderEmpty();
   const fl = state.filt;
-  $('#clearFilters').hidden = !(fl.loop !== fl.oneshot || fl.fav || fl.keys.size || fl.sounds.size || fl.bpmMin != null || fl.bpmMax != null);
+  $('#clearFilters').hidden = !(fl.loop !== fl.oneshot || fl.fav || fl.named || fl.keys.size || fl.sounds.size || fl.bpmMin != null || fl.bpmMax != null);
   render();
   renderTree();
   if (state.mode === 'map') mapRefilter();
@@ -309,7 +316,9 @@ function refilter() {
   const shelf = shown.size;
   let hidden = 0;
   for (const s of shown.values()) if (!s) hidden++;
-  $('#count').textContent = `${n(v)} shown · ${n(shelf)} on the shelf` + (hidden ? ` · ${n(hidden)} in unticked folders` : '');
+  $('#count').textContent = n(v);
+  $('#count').title = `${n(shelf)} on the shelf` + (hidden ? `, ${n(hidden)} in unticked folders` : '');
+  filterTint();
 }
 
 // ---------- rows (only the visible ones exist) ----------
@@ -321,7 +330,7 @@ function rowEl(i) {
     el = document.createElement('div');
     el.className = 'row';
     el.draggable = true;
-    el.innerHTML = '<div class="play">▶</div><div class="name"></div><div class="wave"><canvas></canvas></div><div class="num bpm"></div><div class="keyc"></div><div class="num len"></div><div class="kind"><span></span></div><div class="snd"><span><i></i><b></b></span></div><div class="tags"></div><div class="folder"></div><div class="added"></div>';
+    el.innerHTML = '<div class="play">▶</div><div class="name"></div><div class="wave"><canvas></canvas></div><div class="num bpm"></div><div class="keyc"></div><div class="num len"></div><div class="snd"></div><div class="folder"></div><div class="star">★</div>';
     list.appendChild(el);
     pool[i] = el;
   }
@@ -330,6 +339,7 @@ function rowEl(i) {
 const srcLabel = (s) => ({ auto: 'detected, could be off (double-click to confirm or fix)', name: 'from file name', folder: 'from folder name, could be off (double-click to confirm or fix)', tag: 'from file tags', user: 'set by you' }[s] || '');
 
 function render() {
+  queueProcessed();
   if (state.mode === 'map') { drawMap(); return; }
   const top = list.scrollTop;
   const h = list.clientHeight;
@@ -347,37 +357,22 @@ function render() {
     el.classList.toggle('err', !!r.error);
     const c = el.children;
     c[0].textContent = state.playingId === r.id ? '■' : r.error ? '!' : '▶';
-    const star = document.createElement('span');
-    star.className = 'star' + (r.fav ? ' on' : '');
-    star.textContent = '★';
-    star.title = r.fav ? 'unfavourite (f)' : 'favourite (f)';
-    c[1].replaceChildren(star, r.name);
+    c[1].replaceChildren(r.name, ...(r.tags || []).map((t) => { const s = document.createElement('span'); s.className = 'chip'; s.textContent = t; return s; }));
     c[1].title = r.error ? `couldn't read: ${r.error}` : r._dupes ? `${r.name}\nsame file is in ${r._dupes} other place${r._dupes > 1 ? 's' : ''}, shown once` : r.name;
     drawRowWave(c[2].firstChild, r, state.sel.has(r.id) || state.playingId === r.id);
-    c[3].textContent = fmtBpmShown(r);
-    c[3].className = 'num bpm ' + (r.bpmSrc || '');
-    c[3].title = srcLabel(r.bpmSrc);
-    const x = xposeFor(r);
-    c[4].textContent = x && x.semis ? `${fmtKeyShown(r)} → ${fmtKey(x.to)} · ${fmtSemis(x.semis)}` : fmtKeyShown(r);
-    if (r._kind === 'oneshot' && r.key) { const l = document.createElement('span'); l.className = 'notelbl'; l.textContent = 'note'; c[4].append(' ', l); }
-    c[4].className = 'keyc ' + (r.keySrc || '') + (x && x.semis ? ' shifted' : '');
-    c[4].title = srcLabel(r.keySrc) + (x ? '\n' + x.why : '');
-    if (x && x.badge) { const b = document.createElement('span'); b.className = 'badge'; b.textContent = x.badge; c[4].append(c[4].textContent ? ' ' : '', b); }
+    // what it plays at now: the locks and the transpose show here, in orange
+    const rate = rateFor(r), semis = semisFor(r);
+    c[3].textContent = rate !== 1 ? fmtBpm(state.prefs.syncBpm) : fmtBpmShown(r);
+    c[3].className = 'num bpm ' + (rate !== 1 ? 'moved' : r.bpmSrc === 'auto' ? 'auto' : '');
+    c[3].title = rate !== 1 ? 'was ' + fmtBpmShown(r) : srcLabel(r.bpmSrc);
+    c[4].textContent = keyNow(r);
+    c[4].className = 'keyc ' + (semis && r.key ? 'moved' : guessed(r) ? 'auto' : '');
+    c[4].title = semis ? `was ${fmtKeyShown(r)} (${fmtSemis(semis)})` : srcLabel(r.keySrc);
     c[5].textContent = fmtLen(r.duration);
-    c[6].firstChild.textContent = r._kind === 'loop' ? 'loop' : 'one-shot';
-    c[6].firstChild.className = r._kind;
-    c[6].className = 'kind' + (r.kindUser ? ' user' : '');
-    c[6].title = r.kindUser ? 'set by you' : '';
-    const snd = r._sound;
-    c[7].className = 'snd' + (snd && !r._soundWord ? ' auto' : '');
-    c[7].style.setProperty('--c', COLORS[snd] || COLORS.none);
-    c[7].firstChild.style.display = snd ? '' : 'none';
-    c[7].firstChild.lastChild.textContent = snd ? snd + (r._soundWord ? '' : '?') : '';
-    c[7].title = snd ? (r._soundWord ? 'from the name' : 'a guess from what it sounds like') : '';
-    c[8].replaceChildren(...(r.tags || []).map((t) => { const s = document.createElement('span'); s.className = 'chip'; s.textContent = t; return s; }));
-    c[9].textContent = '‎' + r.folder + '‎';
-    c[9].title = r.folder;
-    c[10].textContent = fmtDate(r.added);
+    c[6].textContent = r._sound || '';
+    c[7].textContent = '\u200e' + folderName(r.folder) + '\u200e';
+    c[7].title = r.folder;
+    c[8].className = 'star' + (r.fav ? ' on' : '');
   }
   for (let j = used; j < pool.length; j++) pool[j].style.display = 'none';
   askPeaks();
@@ -397,7 +392,7 @@ function askPeaks() {
   if (pkWant.size && !pkTimer) pkTimer = setTimeout(fetchPeaks, 60);
 }
 async function fetchPeaks() {
-  const ids = [...pkWant].slice(0, 40);
+  const ids = [...pkWant].slice(0, 10);
   ids.forEach((id) => pkWant.delete(id));
   try {
     const got = await window.shelf.peaks(ids);
@@ -418,18 +413,20 @@ function drawRowWave(cv, r, lit) {
   const g = cv.getContext('2d');
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
-  if (!r.pk) { g.fillStyle = 'rgba(110,170,255,.18)'; g.fillRect(0, h / 2 - 0.5, w, 1); return; }
+  if (!r.pk) { g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(0, h / 2 - 0.5, w, 1); return; }
   if (!r._pk) r._pk = Uint8Array.from(atob(r.pk), (ch) => ch.charCodeAt(0));
   const bins = r._pk.length, bw = w / bins;
-  g.fillStyle = lit ? '#5ee0ff' : '#4a7fcf';
+  g.fillStyle = lit ? HOT : '#747b7d';
   for (let b = 0; b < bins; b++) {
     const a = Math.max(0.5, (r._pk[b] / 255) * (h / 2 - 1));
     g.fillRect(b * bw, h / 2 - a, Math.max(1, bw - 0.6), a * 2);
   }
 }
 
-// ---------- folder tree: one folder (and everything in it) at a time ----------
-const dirKey = (p) => p.toLowerCase().replace(/[\\/]+$/, '') + '\\';
+// ---------- folder tree: picked folders (and everything in them) ----------
+const dirKey = (p) => p.toLowerCase().replace(/[\\/]+$/, '') + SEP;
+// what samples outside every scan folder hang off: their drive on windows (C:), the top folder on a mac (/Users)
+const topOf = (folder) => (MAC ? '/' + (folder.split('/').filter(Boolean)[0] || '') : folder.split(/[\\/]/)[0]);
 let tree = [];
 function buildTree() {
   const match = rootMatcher();
@@ -441,14 +438,14 @@ function buildTree() {
     if (hid && hid(r)) continue;
     const root = match(r._pl);
     // samples outside every scan folder (from an older scan) hang off their drive
-    const base = root ? root.replace(/[\\/]+$/, '') : r.folder.split(/[\\/]/)[0];
+    const base = root ? root.replace(/[\\/]+$/, '') : topOf(r.folder);
     const k0 = dirKey(base);
     let at = tops.get(k0);
     if (!at) { at = node(base, k0, { other: true }); tops.set(k0, at); }
     const sample = r.qhash || r.id;
     at.ids.add(sample);
     for (const part of r.folder.slice(base.length).split(/[\\/]/).filter(Boolean)) {
-      const k = at.key + part.toLowerCase() + '\\';
+      const k = at.key + part.toLowerCase() + SEP;
       let kid = at.kids.get(k);
       if (!kid) { kid = node(part, k); at.kids.set(k, kid); }
       kid.ids.add(sample);
@@ -459,7 +456,7 @@ function buildTree() {
   // a folder holding nothing but one folder shows as one row: "Packs\Drums" instead of two levels
   const done = (n) => {
     let name = n.name, cur = n;
-    while (!cur.root && cur.kids.size === 1 && !cur.direct) { cur = [...cur.kids.values()][0]; name += '\\' + cur.name; }
+    while (!cur.root && cur.kids.size === 1 && !cur.direct) { cur = [...cur.kids.values()][0]; name += SEP + cur.name; }
     return { name, key: cur.key, root: !!n.root, other: !!n.other, count: n.ids.size, kids: [...cur.kids.values()].map(done).sort((x, y) => natural.compare(x.name, y.name)) };
   };
   const all = [...tops.values()].filter((t) => t.root || t.ids.size);
@@ -468,12 +465,12 @@ function buildTree() {
 }
 function renderTree() {
   if (!state.prefs.tree) return;
-  const sig = state.all.length + '|' + state.settings.roots.join('|') + '|' + state.settings.hidden.join('|');
+  const sig = state.all.length + '|' + state.settings.roots.join('|') + '|' + state.settings.hidden.join('|') + '|' + !!state.prefs.showAll;
   if (sig !== state.treeSig) { state.treeSig = sig; buildTree(); }
   const out = [];
   const walk = (node, depth) => {
     const el = document.createElement('div');
-    el.className = 'tnode' + (node.root ? ' root' : '') + (state.filt.dir === node.key ? ' on' : '');
+    el.className = 'tnode' + (node.root ? ' root' : '') + (state.filt.dirs.has(node.key) ? ' on' : '');
     el.style.paddingLeft = 6 + depth * 12 + 'px';
     el.dataset.k = node.key;
     const open = state.treeOpen.has(node.key);
@@ -490,7 +487,7 @@ function renderTree() {
     if (t.other && !other) { other = true; const h = document.createElement('div'); h.className = 'treesub'; h.textContent = 'outside your scan folders'; out.push(h); }
     walk(t, 0);
   }
-  if (!tree.length) { const el = document.createElement('div'); el.className = 'popsub'; el.style.padding = '4px 12px'; el.textContent = 'add a folder to browse it here'; out.push(el); }
+  if (!tree.length) { const el = document.createElement('div'); el.className = 'treenone'; el.textContent = 'no folders yet'; out.push(el); }
   $('#treeList').replaceChildren(...out);
 }
 const findNode = (k, nodes = tree) => { for (const t of nodes) { if (t.key === k) return t; const f = findNode(k, t.kids); if (f) return f; } return null; };
@@ -498,23 +495,32 @@ $('#treeList').addEventListener('click', (e) => {
   const el = e.target.closest('.tnode');
   if (!el) return;
   const k = el.dataset.k;
-  if (e.target.closest('.tw')) { state.treeOpen.has(k) ? state.treeOpen.delete(k) : state.treeOpen.add(k); renderTree(); return; }
+  const tw = el.querySelector('.tw');
+  if (tw.textContent && (e.target === tw || e.clientX <= tw.getBoundingClientRect().right + 2)) { state.treeOpen.has(k) ? state.treeOpen.delete(k) : state.treeOpen.add(k); renderTree(); return; }
   const node = findNode(k);
-  state.filt.dir = state.filt.dir === k ? null : k;
-  if (state.filt.dir && node && node.kids.length) state.treeOpen.add(k);
+  // click = only this folder, opened (again = everything, and it closes). ctrl-click = add it to the picked
+  // ones, or take it off. the arrow (or the space left of it) only opens / closes
+  const d = state.filt.dirs;
+  if (addKey(e)) d.has(k) ? d.delete(k) : d.add(k);
+  else if (d.has(k) && d.size === 1) { d.clear(); state.treeOpen.delete(k); }
+  else { d.clear(); d.add(k); }
+  if (d.has(k) && node && node.kids.length) state.treeOpen.add(k);
   list.scrollTop = 0;
   refilter();
 });
 function showTree(on) {
   state.prefs.tree = on;
   document.body.classList.toggle('notree', !on);
-  $('#treeShow').hidden = on;
+  $('#treeBtn').classList.toggle('on', on);
   if (on) renderTree();
   requestAnimationFrame(render);
 }
 // hiding the tree also lets go of its folder, so nothing stays filtered out of sight
-$('#treeHide').addEventListener('click', () => { showTree(false); savePrefs(); if (state.filt.dir) { state.filt.dir = null; refilter(); } });
-$('#treeShow').addEventListener('click', () => { showTree(true); savePrefs(); });
+$('#treeBtn').addEventListener('click', () => {
+  const on = !state.prefs.tree;
+  showTree(on); savePrefs();
+  if (!on && state.filt.dirs.size) { state.filt.dirs.clear(); refilter(); }
+});
 
 // ---------- even volume: every sound at about the same loudness ----------
 // the loudest 50 ms of the sound goes to about -16 dBFS rms, never past full scale, at most 4x up or down
@@ -566,7 +572,7 @@ function select(i, e) {
     state.sel.clear();
     const [a, b] = [Math.min(state.rangeStart, i), Math.max(state.rangeStart, i)];
     for (let k = a; k <= b; k++) state.sel.add(state.view[k].id);
-  } else if (e && (e.ctrlKey || e.metaKey)) {
+  } else if (e && addKey(e)) {
     state.sel.has(r.id) ? state.sel.delete(r.id) : state.sel.add(r.id);
     state.rangeStart = i;
   } else {
@@ -581,32 +587,47 @@ function rateFor(r) {
   const rate = state.prefs.syncBpm / r.bpm;
   return rate >= 0.25 && rate <= 4 ? rate : 1;
 }
-// what the key lock does to a loop. one-shots aren't touched this round (pitched ones just show their note)
+// what the key lock does to a loop: { semis, to }, or { off: why it stays as it is }. a detected key counts like a
+// stated one, and a loop with only a root ("C") is taken to be in the lock's own scale
 function xposeFor(r) {
   const p = state.prefs;
   if (!p.lockKey || r._kind !== 'loop') return null;
-  if (r.xposeUser === 'off') return { badge: 'not transposed', why: 'you set this to never transpose' };
-  if (r._drum && r.xposeUser !== 'on') return { why: 'drums: tempo only, no transpose (right-click to change)' };
-  if (!r.key) return { badge: 'no key', why: 'no key known, so it plays as is' };
-  if (!r.scale) return { badge: 'no scale', why: 'major or minor not known, so it plays as is. right-click to set it' };
-  if (guessed(r) && r.xposeUser !== 'on') return { badge: 'as is', why: 'the file name doesn\'t say the key, so it plays as is. double-click the key to confirm or fix it' };
-  const semis = Keys.lockShift(r.key, r.scale, p.lockRoot, p.lockScale);
-  const to = Keys.lockedKey(r.scale, p.lockRoot, p.lockScale);
-  return { semis, to: { key: to.root, scale: to.scale }, why: guessed(r) ? 'the key is a guess (you chose to transpose it anyway)' : '' };
+  if (r.xposeUser === 'off') return { off: 'never' };
+  if (r._drum && r.xposeUser !== 'on') return { off: 'drums' };
+  if (!r.key) return { off: 'no key' };
+  const scale = r.scale || p.lockScale;
+  const to = Keys.lockedKey(scale, p.lockRoot, p.lockScale);
+  return { semis: Keys.lockShift(r.key, scale, p.lockRoot, p.lockScale), to: { key: to.root, scale: to.scale } };
 }
-function semisFor(r) { const x = xposeFor(r); return x && x.semis ? x.semis : 0; }
+// the key lock's move plus the transpose. the transpose moves everything: loops, one-shots, drums
+function semisFor(r) { const x = xposeFor(r); return ((x && x.semis) || 0) + (state.prefs.transpose || 0); }
+// the key it plays in now
+function playsIn(r) {
+  if (!r.key) return null;
+  const x = xposeFor(r), k = x && x.to ? x.to : { key: r.key, scale: r.scale };
+  return { key: Keys.PITCHES[(((Keys.pitchClass(k.key) + (state.prefs.transpose || 0)) % 12) + 12) % 12], scale: k.scale };
+}
+function keyNow(r) { const k = playsIn(r); return !k ? '' : r._kind === 'oneshot' ? k.key : fmtKey(k); }
 const fmtSemis = (s) => (s > 0 ? '+' + s : s < 0 ? '−' + -s : '0');
+const current = () => state.byId.get(state.playingId) || (last && last.rec) || null;
+// the three controls: the big number is what you get, the small one under it what it was (or why it can't)
+function knobs() {
+  const p = state.prefs, r = current(), loop = r && r._kind === 'loop';
+  const put = (id, on, val, sub) => {
+    const el = $(id);
+    el.classList.toggle('on', on);
+    el.children[1].textContent = val; el.children[2].textContent = sub || '';
+  };
+  put('#kBpm', p.sync, p.sync ? fmtBpm(p.syncBpm) : (r && fmtBpmShown(r)) || '–', p.sync && r ? (!loop ? 'one-shot' : !r.bpm ? 'no bpm' : rateFor(r) !== 1 ? 'was ' + fmtBpmShown(r) : '') : '');
+  const x = r && xposeFor(r);
+  put('#kKey', p.lockKey, p.lockKey ? fmtKey({ key: p.lockRoot, scale: p.lockScale }) : (r && fmtKeyShown(r)) || '–', p.lockKey && r ? (!loop ? 'one-shot' : x.off || (x.semis ? 'was ' + fmtKeyShown(r) : '')) : '');
+  put('#kPitch', !!p.transpose, fmtSemis(p.transpose || 0), r && p.transpose && semisFor(r) !== p.transpose ? 'total ' + fmtSemis(semisFor(r)) : '');
+}
 function nowText(r) {
-  const bits = [];
-  if (rateFor(r) !== 1) bits.push(`${fmtBpm(r.bpm)} → ${state.prefs.syncBpm} bpm`);
-  else if (r.bpm) bits.push(fmtBpmShown(r) + ' bpm');
-  const x = xposeFor(r);
-  if (x && x.semis) bits.push(`${fmtKeyShown(r)} → ${fmtKey(x.to)}`);
-  else if (r.key) bits.push(fmtKeyShown(r));
-  bits.push(fmtLen(r.duration));
   $('#pname').textContent = r.name;
-  $('#pname').title = r.path;
-  $('#pmeta').textContent = bits.join(' · ');
+  $('#pmeta').textContent = [r._kind === 'loop' ? 'loop' : 'one-shot', r._sound, fmtLen(r.duration)].filter(Boolean).join(' · ');
+  knobs();
+  showProc();
 }
 
 function stop() {
@@ -652,13 +673,13 @@ list.addEventListener('mousedown', (e) => {
   if (e.target.classList.contains('chip')) { addToSearch(`tag:${quote(e.target.textContent)}`); return; }
   if (e.target.classList.contains('star')) { setFav([state.view[i]], !state.view[i].fav); return; }
   if (e.target.closest('.play')) { select(i); play(state.view[i]); return; }
-  if (state.sel.has(state.view[i].id) && state.sel.size > 1 && !e.shiftKey && !e.ctrlKey) return; // keep group for dragging
+  if (state.sel.has(state.view[i].id) && state.sel.size > 1 && !e.shiftKey && !addKey(e)) return; // keep group for dragging
   select(i, e);
-  if (state.prefs.autoplay && !e.shiftKey && !e.ctrlKey) play(state.view[i], { toggle: false });
+  if (state.prefs.autoplay && !e.shiftKey && !addKey(e)) play(state.view[i], { toggle: false });
 });
 list.addEventListener('click', (e) => {
   const i = rowIndex(e);
-  if (i >= 0 && !e.shiftKey && !e.ctrlKey && !e.target.closest('.play') && !e.target.classList.contains('chip') && state.sel.size > 1) select(i);
+  if (i >= 0 && !e.shiftKey && !addKey(e) && !e.target.closest('.play') && !e.target.classList.contains('chip') && state.sel.size > 1) select(i);
 });
 list.addEventListener('dblclick', (e) => {
   const i = rowIndex(e);
@@ -676,7 +697,7 @@ list.addEventListener('contextmenu', (e) => {
 // right-click menu for the selection (r = the one clicked). the list and the map both use it
 async function rowMenu(r) {
   const ids = [...state.sel];
-  const action = await window.shelf.contextMenu({ count: ids.length, hasRoot: ids.some((id) => state.byId.get(id)?.key), measured: r.mx != null, allFav: ids.every((id) => state.byId.get(id)?.fav) });
+  const action = await window.shelf.contextMenu({ count: ids.length, hasRoot: ids.some((id) => state.byId.get(id)?.key), hasBpm: ids.some((id) => state.byId.get(id)?.bpm), measured: r.mx != null, allFav: ids.every((id) => state.byId.get(id)?.fav) });
   if (action === 'reveal') window.shelf.reveal(r.wav || r.path);
   else if (action === 'similar') { map.anchor = r; map.tab = 'similar'; map.step = -1; if (state.mode !== 'map') { setMode('map'); state.prefs.view = 'map'; savePrefs(); } centerOn(r); relist(); }
   else if (action === 'loop' || action === 'oneshot') { applyUpdates(await window.shelf.update(ids, { kindUser: action })); refilter(); }
@@ -685,6 +706,8 @@ async function rowMenu(r) {
     applyUpdates(await window.shelf.update(ids, { xposeUser: action === 'xposeOn' ? 'on' : action === 'xposeOff' ? 'off' : null }));
     retime();
   }
+  else if (action === 'half') scaleBpm(0.5);
+  else if (action === 'double') scaleBpm(2);
   else if (action === 'fav') favSelected();
   else if (action === 'remove') removeSelected();
   else if (action === 'major' || action === 'minor') { applyUpdates(await window.shelf.update(ids, { scale: action })); retime(); }
@@ -698,13 +721,124 @@ list.addEventListener('dragstart', (e) => {
   if (!state.sel.has(state.view[i].id)) select(i);
   dragOut([...state.sel].map((id) => state.byId.get(id)));
 });
-// the preview stops when something gets dragged out, so it doesn't play over the daw
-function dragOut(recs) {
-  const files = recs.filter((r) => r && r.wav && !r.error).map((r) => r.wav);
-  if (!files.length) return;
+// the preview stops when something gets dragged out, so it doesn't play over the daw.
+// what you hear is what goes out: stretched / transposed when the locks or the transpose change it. one that's still rendering holds the drag until it's
+// done, it never swaps in the original. let go too early = drag it again once it says ready.
+// main writes a render to a file only when it gets dragged, so picking loops doesn't fill the disk
+let mouseDown = false;
+window.addEventListener('mousedown', () => { mouseDown = true; }, true);
+window.addEventListener('mouseup', () => { mouseDown = false; }, true);
+let dragNo = 0, dragKeys = [];
+async function dragOut(recs) {
+  const no = ++dragNo;
+  const ok = recs.filter((r) => r && r.wav && !r.error);
+  if (!ok.length) return;
+  const wants = ok.map((r) => wantProcessed(r));
+  const inMemory = (w) => { const got = procCache.get(w.key); return got && got.chans; };
+  let files;
+  if (wants.every((w) => !w || inMemory(w))) files = ok.map((r, i) => (wants[i] ? forDrag(procCache.get(wants[i].key)) : r.wav));
+  else {
+    dragKeys = wants.filter(Boolean).map((w) => w.key);
+    setStatus('rendering, keep holding…');
+    try {
+      const got = await Promise.all(ok.map((r, i) => (wants[i] ? processed(r, wants[i]) : r.wav)));
+      if (no !== dragNo) return;
+      if (got.some((g) => !g)) { setStatus('settings changed while it rendered. drag it again'); return; }
+      files = got.map((g) => (g.chans ? forDrag(g) : g));
+    } catch (err) { setStatus(`couldn't render it: ${err.message}`); return; }
+    finally { if (no === dragNo) dragKeys = []; }
+    if (!mouseDown) { setStatus('ready. drag it again'); return; }
+    setStatus('');
+  }
   stop();
+  mouseDown = false; // windows takes the mouse from here, the mouseup never comes back
   window.shelf.drag(files);
 }
+const forDrag = ({ id, sig, label, rate, chans }) => ({ id, sig, label, rate, chans });
+
+// ---------- processed loops: rendered in the background (lib/stretch.js) when picked or played ----------
+// what plays switches to the render as soon as it's done, so what you hear is the file you drag.
+// renders stay in memory: the newest 24, or about 6 minutes of sound
+const procCache = new Map(); // key -> { id, sig, label, rate, chans, buf } or a promise of it
+const PROC_KEEP = 24, PROC_SECONDS = 360;
+function wantProcessed(r) {
+  if (!r || !r.wav || r.error) return null;
+  const rate = rateFor(r), semis = semisFor(r);
+  if (rate === 1 && semis === 0) return null;
+  const key = semis ? keyNow(r) || fmtSemis(semis) : r.key && !guessed(r) ? fmtKeyShown(r) : '';
+  const bpm = rate !== 1 ? state.prefs.syncBpm : r.bpm;
+  const label = [key, bpm ? fmtBpm(bpm) + 'bpm' : ''].filter(Boolean).join(' ');
+  // drum hits keep their original attack. breaks often don't say drums in the name, so the detected sound counts too
+  const opts = { rate, semis, formant: !!r._vocal, drums: !semis && (r._drum || ['kick', 'snare', 'hat', 'perc'].includes(r._sound)) };
+  // rb3 = the engine, so copies made by an older one don't get reused
+  const sig = `rb3|${rate.toFixed(6)}|${semis}|${opts.formant ? 'f' : ''}${opts.drums ? 'd' : ''}|${r.mtime}`;
+  return { opts, sig, label, key: r.id + '|' + sig };
+}
+function processed(r, w) {
+  let v = procCache.get(w.key);
+  if (v) return v.then ? v : Promise.resolve(v);
+  v = (async () => {
+    await engine();
+    const got = await window.shelf.render(r.id, w.sig, w.opts);
+    if (!got) return null; // dropped from the queue
+    return { id: r.id, sig: w.sig, label: w.label, ...got, buf: await toBuffer(got) };
+  })().then((got) => {
+    procCache.delete(w.key);
+    if (got) procCache.set(w.key, got);
+    const mem = [...procCache].filter(([, x]) => x.chans);
+    let secs = mem.reduce((s, [, x]) => s + x.buf.duration, 0);
+    while (mem.length > 1 && (mem.length > PROC_KEEP || secs > PROC_SECONDS)) { const [k, x] = mem.shift(); procCache.delete(k); secs -= x.buf.duration; }
+    return got;
+  }, (err) => { procCache.delete(w.key); procFailed.set(w.key, err.message); throw err; });
+  procCache.set(w.key, v);
+  return v;
+}
+const procFailed = new Map(); // key -> why, so a file that can't render isn't tried over and over
+// decodeAudioData resamples to the sound card's rate properly. playing a 44.1k buffer at 48k doesn't
+function toBuffer({ rate, chans }) {
+  const ch = chans.length, len = chans[0].length;
+  const b = new DataView(new ArrayBuffer(44 + len * ch * 4));
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) b.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); b.setUint32(4, 36 + len * ch * 4, true); str(8, 'WAVEfmt '); b.setUint32(16, 16, true);
+  b.setUint16(20, 3, true); b.setUint16(22, ch, true); b.setUint32(24, rate, true); b.setUint32(28, rate * ch * 4, true);
+  b.setUint16(32, ch * 4, true); b.setUint16(34, 32, true); str(36, 'data'); b.setUint32(40, len * ch * 4, true);
+  const d = new Float32Array(b.buffer, 44);
+  for (let c = 0; c < ch; c++) for (let i = 0, s = chans[c]; i < len; i++) d[i * ch + c] = s[i];
+  return ctx.decodeAudioData(b.buffer);
+}
+// the playing loop first, then the selected ones. anything else still waiting its turn gets dropped
+let procTimer = 0;
+function queueProcessed() {
+  clearTimeout(procTimer);
+  showProc();
+  if (!(state.prefs.sync || state.prefs.lockKey || state.prefs.transpose)) return;
+  procTimer = setTimeout(() => {
+    const ids = [state.playingId, ...[...state.sel].slice(0, 12)];
+    const todo = [...new Set(ids)].map((id) => state.byId.get(id)).map((r) => [r, wantProcessed(r)]).filter(([, w]) => w);
+    window.shelf.renderKeep([...todo.map(([, w]) => w.key), ...dragKeys]);
+    // the newest ask renders first, so the most wanted one goes last
+    for (const [r, w] of todo.reverse()) {
+      if (procCache.has(w.key) || procFailed.has(w.key)) continue;
+      processed(r, w).then((got) => { if (got) useRender(r, w); showProc(); }, (err) => { showProc(); setStatus(`couldn't render ${r.name}: ${err.message}`); });
+    }
+    showProc();
+  }, 120);
+}
+// its render is ready while it plays on the live stretcher: carry on in the render from the same spot
+function useRender(r, w) {
+  if (!live || live.src || live.rec !== r) return;
+  const now = wantProcessed(r);
+  if (now && now.key === w.key) startDeck(r, live.buf, true);
+}
+// the line under the waveform: the full-quality version is being made
+function showProc() {
+  const r = current(), el = $('#render');
+  const w = r && wantProcessed(r), got = w && procCache.get(w.key), bad = w && procFailed.has(w.key);
+  el.hidden = !w || !!(got && got.chans);
+  el.className = bad ? 'bad' : '';
+  el.title = bad ? procFailed.get(w.key) : '';
+}
+$('#pinfo').addEventListener('dragstart', (e) => { e.preventDefault(); const r = current(); if (r) dragOut([r]); });
 
 const quote = (s) => (/\s/.test(s) ? `"${s}"` : s);
 function addToSearch(tok) {
@@ -718,7 +852,7 @@ function editCell(r, cell) {
   const isBpm = cell.classList.contains('bpm');
   const input = document.createElement('input');
   input.className = 'cell-edit';
-  input.value = isBpm ? fmtBpm(r.bpm) : fmtKey(r).replace(' min', 'm').replace(' maj', '');
+  input.value = isBpm ? fmtBpm(r.bpm) : fmtKey(r);
   input.placeholder = isBpm ? '120' : 'Am';
   cell.replaceChildren(input);
   input.focus(); input.select();
@@ -764,9 +898,8 @@ async function scaleBpm(f) {
   refilter(); retime();
   setStatus(recs.length === 1 ? `${recs[0].name}: ${fmtBpm(recs[0].bpm)} bpm` : `${recs.length} loops ${f < 1 ? 'halved' : 'doubled'}`);
 }
-$('#halfBpm').addEventListener('click', () => scaleBpm(0.5));
-$('#dblBpm').addEventListener('click', () => scaleBpm(2));
-$('#fFav').addEventListener('change', (e) => { state.filt.fav = e.target.checked; refilter(); });
+$('#fFav').addEventListener('click', () => { state.filt.fav = !state.filt.fav; refilter(); });
+$('#fNamed').addEventListener('change', (e) => { state.filt.named = e.target.checked; refilter(); });
 
 function applyUpdates(recs) {
   for (const r of recs || []) {
@@ -816,8 +949,24 @@ list.addEventListener('mousedown', async (e) => {
 }, true);
 
 // ---------- filter bar ----------
-$('#fLoop').addEventListener('change', (e) => { state.filt.loop = e.target.checked; refilter(); });
-$('#fShot').addEventListener('change', (e) => { state.filt.oneshot = e.target.checked; refilter(); });
+$('#kindSeg').addEventListener('click', (e) => {
+  const v = e.target.dataset.v;
+  if (!v) return;
+  state.filt.loop = v !== 'oneshot'; state.filt.oneshot = v !== 'loop';
+  refilter();
+});
+// each filter's button says what's picked in it
+function filterTint() {
+  const f = state.filt;
+  const kind = f.loop === f.oneshot ? 'all' : f.loop ? 'loop' : 'oneshot';
+  document.querySelectorAll('#kindSeg button').forEach((b) => b.classList.toggle('on', b.dataset.v === kind));
+  const put = (id, on, text) => { $(id).classList.toggle('on', on); if (text) $(id).textContent = text; };
+  put('#fFav', f.fav);
+  put('#keyBtn', f.keys.size > 0 || f.named, [...f.keys].map((k) => keyLabel(...k.split('|'))).join(' ') || 'key');
+  put('#soundBtn', f.sounds.size > 0, [...f.sounds].join(' ') || 'sound');
+  put('#bpmBtn', f.bpmMin != null || f.bpmMax != null, f.bpmMin != null && f.bpmMax != null ? `${f.bpmMin}–${f.bpmMax} bpm` : f.bpmMin != null ? `${f.bpmMin}+ bpm` : f.bpmMax != null ? `up to ${f.bpmMax} bpm` : 'bpm');
+}
+$('#bpmBtn').addEventListener('click', (e) => { e.stopPropagation(); togglePop($('#bpmPop'), $('#bpmBtn')); $('#bpmMin').focus(); });
 function readBpm(el) { const v = parseFloat(el.value); return v > 0 ? v : null; }
 let bTimer;
 for (const id of ['#bpmMin', '#bpmMax']) {
@@ -844,16 +993,6 @@ for (const scale of ['major', 'minor']) {
 }
 function syncKeys() {
   grid.querySelectorAll('button').forEach((b) => b.classList.toggle('on', state.filt.keys.has(b.dataset.k)));
-  const chips = [...state.filt.keys].map((k) => {
-    const [root, scale] = k.split('|');
-    const c = document.createElement('span');
-    c.className = 'kchip';
-    c.innerHTML = '<span></span><b>×</b>';
-    c.firstChild.textContent = keyLabel(root, scale);
-    c.addEventListener('click', () => { state.filt.keys.delete(k); syncKeys(); refilter(); });
-    return c;
-  });
-  $('#keyChips').replaceChildren(...chips);
 }
 $('#keyNone').addEventListener('click', () => { state.filt.keys.clear(); syncKeys(); refilter(); });
 
@@ -861,9 +1000,7 @@ $('#keyNone').addEventListener('click', () => { state.filt.keys.clear(); syncKey
 const sgrid = $('#soundGrid');
 for (const snd of SOUND_NAMES) {
   const b = document.createElement('button');
-  b.innerHTML = '<i></i><span></span>';
-  b.style.setProperty('--c', COLORS[snd]);
-  b.lastChild.textContent = snd;
+  b.textContent = snd;
   b.dataset.s = snd;
   b.addEventListener('click', () => toggleSound(snd));
   sgrid.appendChild(b);
@@ -877,15 +1014,6 @@ function syncSounds() {
   const f = state.filt.sounds;
   sgrid.querySelectorAll('button').forEach((b) => b.classList.toggle('on', f.has(b.dataset.s)));
   document.querySelectorAll('#legend span[data-s]').forEach((el) => el.classList.toggle('on', f.has(el.dataset.s)));
-  $('#soundChips').replaceChildren(...[...f].map((snd) => {
-    const c = document.createElement('span');
-    c.className = 'kchip';
-    c.innerHTML = '<i></i><span></span><b>×</b>';
-    c.style.setProperty('--c', COLORS[snd]);
-    c.children[1].textContent = snd;
-    c.addEventListener('click', () => toggleSound(snd));
-    return c;
-  }));
 }
 $('#soundNone').addEventListener('click', () => { state.filt.sounds.clear(); syncSounds(); refilter(); });
 $('#soundBtn').addEventListener('click', (e) => { e.stopPropagation(); togglePop($('#soundPop'), $('#soundBtn')); });
@@ -895,72 +1023,122 @@ function togglePop(pop, btn) {
   document.querySelectorAll('.pop').forEach((p) => { p.hidden = true; });
   if (!open) return;
   pop.hidden = false;
-  // under its button, pushed left if it would run off the window
-  const r = btn.getBoundingClientRect();
-  pop.style.left = Math.max(12, Math.min(r.left, window.innerWidth - pop.offsetWidth - 12)) + 'px';
-  pop.style.top = r.bottom + 8 + 'px';
+  placePop(pop, btn);
+  pop._btn = btn;
+}
+// next to its button, on whichever side has room, always inside the window
+function placePop(pop, btn) {
+  const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  const below = r.bottom + 8 + h <= window.innerHeight - 8;
+  pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+  pop.style.top = Math.max(8, below ? r.bottom + 8 : r.top - 8 - h) + 'px';
 }
 $('#keyBtn').addEventListener('click', (e) => { e.stopPropagation(); togglePop($('#keyPop'), $('#keyBtn')); });
-$('#foldersBtn').addEventListener('click', (e) => { e.stopPropagation(); renderFolders(); togglePop($('#foldersPop'), $('#foldersBtn')); });
-$('#help').addEventListener('click', (e) => { e.stopPropagation(); togglePop($('#helpbox'), $('#help')); });
+window.addEventListener('resize', () => document.querySelectorAll('.pop:not(.modal)').forEach((p) => { if (!p.hidden && p._btn) placePop(p, p._btn); }));
+// everything that isn't finding or playing sounds sits in one panel behind the cog
+function openSettings(on = true) {
+  document.querySelectorAll('.pop').forEach((p) => { p.hidden = true; });
+  if (on) { renderFolders(); renderOut(); renderSetups(); }
+  $('#settings').hidden = !on;
+  $('#cog').classList.toggle('on', on);
+}
+$('#cog').addEventListener('click', () => openSettings($('#settings').hidden));
 document.addEventListener('mousedown', (e) => {
-  if (!e.target.closest('.pop') && !e.target.closest('#keyBtn, #soundBtn, #foldersBtn, #help, #lockKeyBtn, #scan')) document.querySelectorAll('.pop').forEach((p) => { p.hidden = true; });
+  if (!e.target.closest('.pop') && !e.target.closest('#keyBtn, #soundBtn, #bpmBtn, #kKey')) document.querySelectorAll('.pop').forEach((p) => { p.hidden = true; });
+  if (!e.target.closest('#settings, #cog, .pop') && !$('#settings').hidden) openSettings(false);
 });
 
 $('#clearFilters').addEventListener('click', () => {
-  Object.assign(state.filt, { loop: true, oneshot: true, fav: false, bpmMin: null, bpmMax: null });
+  Object.assign(state.filt, { loop: true, oneshot: true, fav: false, named: false, bpmMin: null, bpmMax: null });
   state.filt.keys.clear();
   state.filt.sounds.clear();
   syncSounds();
-  $('#fLoop').checked = true; $('#fShot').checked = true; $('#fFav').checked = false; $('#bpmMin').value = ''; $('#bpmMax').value = '';
+  $('#fNamed').checked = false; $('#bpmMin').value = ''; $('#bpmMax').value = '';
   syncKeys(); refilter();
 });
 
 // ---------- preview settings ----------
 function savePrefs() { window.shelf.setPrefs(state.prefs); }
 $('#autoplay').addEventListener('change', (e) => { state.prefs.autoplay = e.target.checked; savePrefs(); });
-const lockTint = () => {
-  $('#lockBpm').classList.toggle('on', state.prefs.sync);
-  $('#lockKeyBox').classList.toggle('on', state.prefs.lockKey);
-  $('#lockKeyBtn').textContent = fmtKey({ key: state.prefs.lockRoot, scale: state.prefs.lockScale });
-  document.body.classList.toggle('keylocked', state.prefs.lockKey);
-};
-function lockChanged() { lockTint(); savePrefs(); render(); retime(); }
-$('#lockKey').addEventListener('change', (e) => { state.prefs.lockKey = e.target.checked; lockChanged(); });
-// lock key picker: one key, picking one turns the lock on
+function lockChanged() { savePrefs(); render(); retime(); knobs(); if (state.mode === 'map' && map.anchor) relist(); }
+// the key lock's picker: a key turns it on, off turns it off
 const lockGrid = $('#lockGrid');
 for (const scale of ['major', 'minor']) {
   for (const root of Keys.PITCHES) {
     const b = document.createElement('button');
     b.textContent = keyLabel(root, scale);
-    b.addEventListener('click', () => {
-      Object.assign(state.prefs, { lockRoot: root, lockScale: scale, lockKey: true });
-      $('#lockKey').checked = true;
-      $('#lockKeyPop').hidden = true;
-      lockChanged();
-    });
+    b.addEventListener('click', () => { Object.assign(state.prefs, { lockRoot: root, lockScale: scale, lockKey: true }); $('#lockKeyPop').hidden = true; lockChanged(); });
     lockGrid.appendChild(b);
   }
 }
-$('#lockKeyBtn').addEventListener('click', (e) => {
-  e.stopPropagation();
-  lockGrid.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', Keys.PITCHES[i % 12] === state.prefs.lockRoot && (i < 12 ? 'major' : 'minor') === state.prefs.lockScale));
-  togglePop($('#lockKeyPop'), $('#lockKeyBtn'));
+$('#lockOff').addEventListener('click', () => { state.prefs.lockKey = false; $('#lockKeyPop').hidden = true; lockChanged(); });
+$('#kKey').addEventListener('click', () => {
+  const p = state.prefs;
+  lockGrid.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', p.lockKey && Keys.PITCHES[i % 12] === p.lockRoot && (i < 12 ? 'major' : 'minor') === p.lockScale));
+  togglePop($('#lockKeyPop'), $('#kKey'));
 });
-$('#sync').addEventListener('change', (e) => { state.prefs.sync = e.target.checked; lockTint(); savePrefs(); retime(); });
-$('#syncBpm').addEventListener('input', (e) => {
-  const v = parseFloat(e.target.value);
-  if (v >= 20 && v <= 400) { state.prefs.syncBpm = v; savePrefs(); retime(); }
+
+// a number you drag up and down. px = how far per step. click and double-click do their own thing
+function dragNumber(el, { get, set, px, click, dbl }) {
+  let from = null;
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.tagName === 'INPUT') return;
+    el.setPointerCapture(e.pointerId);
+    from = { y: e.clientY, v: get(), moved: false, at: null };
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!from) return;
+    const dy = from.y - e.clientY;
+    if (!from.moved && Math.abs(dy) < 4) return;
+    from.moved = true;
+    const v = from.v + Math.round(dy / px);
+    if (v !== from.at) { from.at = v; set(v); }
+  });
+  const end = () => { if (!from) return; const f = from; from = null; if (f.moved) lockChanged(); else if (click) click(); };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  if (dbl) el.addEventListener('dblclick', dbl);
+}
+const clampBpm = (v) => Math.max(20, Math.min(400, v));
+const turned = () => { knobs(); render(); retime(); };
+dragNumber($('#kBpm'), {
+  px: 3,
+  get: () => { const r = current(), p = state.prefs; return Math.round(!p.sync && r && r.bpm ? r.bpm : p.syncBpm); },
+  set: (v) => { Object.assign(state.prefs, { syncBpm: clampBpm(v), sync: true }); turned(); },
+  click: () => { state.prefs.sync = !state.prefs.sync; lockChanged(); },
+  dbl: () => {
+    const el = $('#kBpm'), i = document.createElement('input');
+    i.value = fmtBpm(state.prefs.syncBpm);
+    el.append(i); i.focus(); i.select();
+    let done = false;
+    const finish = (ok) => {
+      if (done) return;
+      done = true; i.remove();
+      const v = parseFloat(i.value);
+      if (ok && v >= 20 && v <= 400) { Object.assign(state.prefs, { syncBpm: v, sync: true }); lockChanged(); }
+    };
+    i.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false); });
+    i.addEventListener('blur', () => finish(true));
+  },
+});
+dragNumber($('#kPitch'), {
+  px: 9,
+  get: () => state.prefs.transpose || 0,
+  set: (v) => { state.prefs.transpose = Math.max(-12, Math.min(12, v)); turned(); },
+  dbl: () => { state.prefs.transpose = 0; lockChanged(); },
 });
 // bpm or key lock changed: the playing loop follows without restarting
 function retime() {
   const r = state.playingId && state.byId.get(state.playingId);
+  queueProcessed();
   if (r) nowText(r); // may still be loading; startDeck picks up the new settings then
-  if (!live || !live.loop || live.rec !== r) return; // one-shots always play as is
+  if (!live || live.rec !== r) return;
   const rate = rateFor(r);
   const semis = semisFor(r);
   if (rate === live.rate && semis === live.semis) return;
-  if (live.src || (rate === 1 && semis === 0)) { startDeck(r, live.buf, true); return; } // plain <-> stretched
+  const w = wantProcessed(r);
+  const made = w && procCache.get(w.key);
+  if (live.src || !w || (made && made.buf)) { startDeck(r, live.buf, true); return; } // plain or rendered <-> live stretcher
   const t = ctx.currentTime + lead;
   live.input0 = posAt(live, t);
   live.t0 = t;
@@ -973,45 +1151,111 @@ function retime() {
 const wave = $('#wave');
 const wg = wave.getContext('2d');
 let waveRaf = 0;
+// per column: the loudest sample, the average level, and how bright it's drawn (lows darker, highs lighter)
 function peaksOf(buf, cols) {
   const ch = [];
   for (let c = 0; c < buf.numberOfChannels; c++) ch.push(buf.getChannelData(c));
   const len = ch[0].length;
-  const out = new Float32Array(cols);
+  const pk = new Float32Array(cols), rms = new Float32Array(cols), col = new Array(cols);
+  const aL = 1 - Math.exp((-2 * Math.PI * 180) / buf.sampleRate), aM = 1 - Math.exp((-2 * Math.PI * 2500) / buf.sampleRate);
+  const most = Math.max(64, Math.floor(3e6 / cols)); // long songs: the colour reads part of each column
+  let lo = 0, mi = 0;
   for (let i = 0; i < cols; i++) {
-    let m = 0;
-    for (let j = Math.floor((i * len) / cols), e = Math.floor(((i + 1) * len) / cols); j < e; j++) for (const d of ch) { const v = Math.abs(d[j]); if (v > m) m = v; }
-    out[i] = m;
+    const a = Math.floor((i * len) / cols), e = Math.floor(((i + 1) * len) / cols);
+    let m = 0, sum = 0, eL = 0, eM = 0, eH = 0;
+    for (let j = a; j < e; j++) for (const d of ch) { const v = Math.abs(d[j]); if (v > m) m = v; }
+    const stop = Math.min(e, a + most);
+    for (let j = a; j < stop; j++) {
+      let x = 0;
+      for (const d of ch) x += d[j];
+      x /= ch.length;
+      lo += aL * (x - lo); mi += aM * (x - mi);
+      const M = mi - lo, H = x - mi;
+      sum += x * x; eL += lo * lo; eM += M * M; eH += H * H;
+    }
+    // highs carry less energy than lows at the same loudness, so they count for more
+    const l = Math.sqrt(eL), d = Math.sqrt(eM) * 1.5, h = Math.sqrt(eH) * 3.2, t = Math.max(l, d, h) || 1;
+    col[i] = Math.min(1, 0.5 + 0.2 * (d / t) ** 2 + 0.35 * (h / t) ** 2);
+    pk[i] = m; rms[i] = Math.sqrt(sum / Math.max(1, stop - a));
   }
-  return out;
+  return { pk, rms, col, length: cols, img: null, hot: null };
 }
+// drawn once per sound and size (silver, and orange for what's played), then just copied every frame
+function waveImage(p, W, H, dpr, hot) {
+  const have = hot ? p.hot : p.img;
+  if (have && have.height === H) return have;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d'), mid = H / 2;
+  let top = 0;
+  for (const v of p.pk) top = Math.max(top, v);
+  const k = (mid - 2 * dpr) / (top || 1);
+  g.fillStyle = hot ? HOT : '#e4e6e6';
+  for (let x = 0; x < W; x++) {
+    const a = Math.max(0.5 * dpr, p.pk[x] * k), b = Math.min(a, p.rms[x] * k * 1.25);
+    g.globalAlpha = p.col[x] * 0.5; g.fillRect(x, mid - a, 1, a * 2);
+    g.globalAlpha = p.col[x]; g.fillRect(x, mid - b, 1, b * 2);
+  }
+  if (hot) p.hot = c; else p.img = c;
+  return c;
+}
+// the player's waveform: sharp at the screen's own pixels, bar ticks when the bpm is known, and a hover line with the time under the pointer
+let waveHover = -1;
 function drawWave() {
   const dpr = window.devicePixelRatio || 1;
-  const w = wave.clientWidth, h = wave.clientHeight;
-  if (!w) return;
-  if (wave.width !== Math.round(w * dpr)) { wave.width = Math.round(w * dpr); wave.height = Math.round(h * dpr); }
-  wg.setTransform(dpr, 0, 0, dpr, 0, 0);
-  wg.clearRect(0, 0, w, h);
+  const cw = wave.clientWidth, ch = wave.clientHeight;
+  if (!cw) return;
+  const W = Math.round(cw * dpr), H = Math.round(ch * dpr);
+  if (wave.width !== W || wave.height !== H) { wave.width = W; wave.height = H; }
+  wg.setTransform(1, 0, 0, 1, 0, 0);
+  wg.clearRect(0, 0, W, H);
+  const mid = H / 2;
+  wg.fillStyle = 'rgba(255, 255, 255, .1)';
+  wg.fillRect(0, Math.round(mid), W, Math.max(1, Math.round(dpr)));
   if (!last) return;
-  if (!last.peaks || last.peaks.length !== Math.floor(w)) last.peaks = peaksOf(last.buf, Math.floor(w));
-  let top = 0;
-  for (const v of last.peaks) top = Math.max(top, v);
-  const k = (h / 2 - 2) / (top || 1);
+  if (!last.peaks || last.peaks.length !== W) last.peaks = peaksOf(last.buf, W);
+  const dur = last.buf.duration;
+  // beats and bars, where the tempo is known (as it plays, so stretched loops line up too)
+  const bpm = last.rec.bpm;
+  if (bpm && dur > 0.5) {
+    const beat = 60 / bpm, n = Math.floor(dur / beat + 1e-6);
+    if (W / n > 5 * dpr) for (let i = 1; i <= n; i++) {
+      const x = Math.round((i * beat * W) / dur);
+      if (i % 4) continue;
+      wg.fillStyle = 'rgba(255, 255, 255, .12)';
+      wg.fillRect(x, 0, Math.max(1, Math.round(dpr)), H);
+    }
+  }
   const playing = live && live.rec === last.rec;
   const at = playing ? posAt(live, Math.max(ctx.currentTime, live.t0)) / live.dur : -1;
-  const cut = Math.floor(at * w);
-  for (let x = 0; x < last.peaks.length; x++) {
-    const a = Math.max(0.5, last.peaks[x] * k);
-    wg.fillStyle = x < cut ? '#5ee0ff' : '#3a64a8';
-    wg.fillRect(x, h / 2 - a, 1, a * 2);
+  const cut = at * W;
+  const c0 = playing ? Math.max(0, Math.min(W, Math.floor(cut))) : 0;
+  if (c0 < W) wg.drawImage(waveImage(last.peaks, W, H, dpr), c0, 0, W - c0, H, c0, 0, W - c0, H);
+  if (c0 > 0) wg.drawImage(waveImage(last.peaks, W, H, dpr, true), 0, 0, c0, H, 0, 0, c0, H);
+  if (playing) { wg.fillStyle = '#ffffff'; wg.fillRect(Math.round(cut), 0, Math.max(1, Math.round(dpr)), H); }
+  if (waveHover >= 0) {
+    const x = Math.round(waveHover * dpr);
+    wg.fillStyle = 'rgba(255, 255, 255, .4)';
+    wg.fillRect(x, 0, Math.max(1, Math.round(dpr)), H);
+    const t = (waveHover / cw) * dur;
+    const label = t >= 60 ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : t.toFixed(2) + ' s';
+    wg.font = `600 ${Math.round(11 * dpr)}px Archivo, sans-serif`;
+    const tw = wg.measureText(label).width + 8 * dpr;
+    const lx = x + tw + 6 * dpr > W ? x - tw - 3 * dpr : x + 3 * dpr;
+    wg.fillStyle = 'rgba(18, 19, 20, .85)'; wg.fillRect(lx, 2 * dpr, tw, 15 * dpr);
+    wg.fillStyle = '#e4e6e6'; wg.fillText(label, lx + 4 * dpr, 13.5 * dpr);
   }
-  if (playing) { wg.fillStyle = '#ffffff'; wg.fillRect(cut, 0, 1.5, h); }
 }
 function waveLoop() {
   cancelAnimationFrame(waveRaf);
-  const tick = () => { drawWave(); if (live) waveRaf = requestAnimationFrame(tick); };
+  const tick = () => {
+    drawWave();
+    if (live) waveRaf = requestAnimationFrame(tick);
+  };
   tick();
 }
+wave.addEventListener('mousemove', (e) => { waveHover = e.offsetX; if (!live) drawWave(); });
+wave.addEventListener('mouseleave', () => { waveHover = -1; if (!live) drawWave(); });
 wave.addEventListener('mousedown', (e) => {
   if (!last) return;
   const at = (e.offsetX / wave.clientWidth) * last.buf.duration;
@@ -1027,9 +1271,24 @@ $('#vol').addEventListener('input', (e) => {
 });
 window.addEventListener('resize', () => { if (last) { last.peaks = null; drawWave(); } });
 
+// nothing on the shelf, or a scan whose first stars aren't on the map yet: the radar
+function renderEmpty() {
+  const waiting = state.scanning && (!state.all.length || (state.mode === 'map' && !map.cloud.length));
+  $('#empty').hidden = !waiting && state.all.length > 0;
+  $('#emptyBtn').hidden = waiting;
+}
+
 // ---------- folders popover ----------
 const TRASH = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
 const folderName = (root) => root.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || root;
+const FOLDER = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.2h8.5A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>';
+// every folder in the panel is the same row: [tick] folder icon, name with the full path under it, then what's on
+// the right. double-click opens it
+function folderText(el, dir) {
+  el.querySelector('.rname').textContent = folderName(dir);
+  el.querySelector('.rinfo').textContent = '‎' + dir + '‎';
+  el.querySelector('.rinfo').title = dir;
+}
 function renderFolders() {
   const s = state.settings;
   const match = rootMatcher();
@@ -1037,16 +1296,16 @@ function renderFolders() {
   for (const r of state.all) { const root = match(r._pl); if (root) (counts.get(root) || counts.set(root, new Set()).get(root)).add(r.qhash || r.id); }
   const rows = s.roots.map((root) => {
     const off = s.hidden.includes(root);
-    const d = document.createElement('label');
+    const d = document.createElement('div');
     d.className = 'rootrow' + (off ? ' off' : '');
-    d.innerHTML = '<input type="checkbox"><div><div class="rname"></div><div class="rinfo"></div></div><span class="rcount"></span><button class="ghost" title="remove this folder and its samples from the shelf">' + TRASH + '</button>';
-    const [box, text, count, del] = d.children;
+    d.title = 'double-click to open it';
+    d.innerHTML = '<input type="checkbox" title="ticked = scanned and shown"><span class="ficon">' + FOLDER + '</span><div><div class="rname"></div><div class="rinfo"></div></div><span class="rcount"></span><button class="ghost" title="remove this folder and its samples from the shelf">' + TRASH + '</button>';
+    const [box, , , count, del] = d.children;
     box.checked = !off;
-    text.firstChild.textContent = folderName(root);
-    text.lastChild.textContent = '‎' + root + '‎';
-    text.title = root;
+    folderText(d, root);
+    d.addEventListener('dblclick', (e) => { if (!e.target.closest('input, button')) window.shelf.openFolder(root); });
     const c = counts.has(root) ? counts.get(root).size : 0;
-    count.textContent = state.scanRoot === root ? 'scanning…' : `${n(c)} sample${c === 1 ? '' : 's'}`;
+    count.textContent = state.scanRoot === root ? 'scanning…' : n(c);
     box.addEventListener('change', () => setHidden(box.checked ? s.hidden.filter((x) => x !== root) : [...s.hidden, root]));
     del.addEventListener('click', async (e) => {
       e.preventDefault();
@@ -1058,24 +1317,148 @@ function renderFolders() {
     });
     return d;
   });
-  if (!rows.length) { const d = document.createElement('div'); d.className = 'rootrow none'; d.textContent = 'no folders yet'; rows.push(d); }
   $('#rootList').replaceChildren(...rows);
-  $('#enableAll').disabled = !s.hidden.length;
-  $('#libPath').textContent = s.libDir ? '‎' + s.libDir + '‎' : 'not set yet (asked on first scan)';
-  $('#libPath').title = s.libDir || '';
   $('#prune').disabled = !s.roots.length;
 }
 async function setHidden(list) {
+  setShowAll(false);
   applySettings(await window.shelf.setHidden(list));
   refilter();
   renderFolders();
 }
+function setShowAll(on) {
+  state.prefs.showAll = on;
+  $('#showAll').checked = on;
+  savePrefs();
+}
+$('#showAll').addEventListener('change', (e) => { setShowAll(e.target.checked); refilter(); });
 function applySettings(s) { if (s) state.settings = { ...state.settings, ...s }; }
 $('#addRoot').addEventListener('click', async () => { applySettings(await window.shelf.addRoot()); refilter(); renderFolders(); });
-$('#enableAll').addEventListener('click', () => setHidden([]));
-$('#changeLib').addEventListener('click', async () => { const d = await window.shelf.pickLib(); if (d) { state.settings.libDir = d; renderFolders(); } });
+
+// ---------- output: where the copies go, wav or aiff, bit depth ----------
+// non-wavs play and drag as they are. copies are only made when the box is ticked. the box and its folder show in
+// three places (start, before scanning, folders), all kept the same
+for (const el of document.querySelectorAll('.conv')) {
+  el.innerHTML = '<label class="check"><input type="checkbox"><span></span></label><div class="convwhere"><span class="ficon">' + FOLDER + '</span><div title="open it"><div class="rname"></div><div class="rinfo"></div></div><button class="pill">change…</button></div>';
+  el.querySelector('input').addEventListener('change', (e) => setOut({ convert: e.target.checked }));
+  el.querySelector('button').addEventListener('click', async (e) => { e.stopPropagation(); const d = await window.shelf.pickLib(); if (d) { state.settings.libDir = d; renderOut(); } });
+  el.querySelector('.convwhere > div').addEventListener('click', () => window.shelf.openLib());
+}
+function renderOut() {
+  const s = state.settings, o = s.out || { format: 'wav', depth: 'source' };
+  for (const el of document.querySelectorAll('.conv')) {
+    el.querySelector('input').checked = !!o.convert;
+    el.querySelector('label span').textContent = `make ${o.format} copies of other formats`;
+    el.querySelector('.convwhere').hidden = !o.convert && !el.classList.contains('always');
+    folderText(el, s.libDir || '');
+    if (el.classList.contains('always')) el.querySelector('.rname').textContent = o.convert ? 'copies + stretched loops go here' : 'stretched loops go here';
+  }
+  $('#outMore').hidden = !o.convert;
+  document.querySelectorAll('#outFormat button').forEach((b) => b.classList.toggle('on', b.dataset.v === o.format));
+  document.querySelectorAll('#outDepth button').forEach((b) => b.classList.toggle('on', b.dataset.v === String(o.depth)));
+  if (check) checkSummary();
+}
+async function setOut(change) { applySettings({ out: await window.shelf.setOut({ ...state.settings.out, ...change }) }); renderOut(); if (check) renderCheck(); }
+$('#outFormat').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setOut({ format: b.dataset.v }); });
+$('#outDepth').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setOut({ depth: b.dataset.v === 'source' ? 'source' : +b.dataset.v }); });
 $('#prune').addEventListener('click', async () => dropLocal(await window.shelf.prune()));
 $('#clearAll').addEventListener('click', async () => dropLocal(await window.shelf.clear()));
+
+// ---------- setups: folders, filters, search and the locks, saved under a name. each gets its own map ----------
+// which samples a setup's folders hold (ticked scan folders, then the folders picked in the tree)
+function setupIds(st) {
+  const match = rootMatcher();
+  const off = new Set(st.hidden);
+  const dirs = st.dirs || [];
+  return state.all.filter((r) => !off.has(match(r._pl)) && (!dirs.length || dirs.some((d) => r._pl.startsWith(d)))).map((r) => r.id);
+}
+const activeSetup = () => (state.prefs.setup && state.setups[state.prefs.setup]) || null;
+function snapshot(name) {
+  const f = state.filt, p = state.prefs;
+  const st = {
+    name,
+    hidden: state.prefs.showAll ? [] : [...state.settings.hidden],
+    dirs: [...f.dirs],
+    filt: { loop: f.loop, oneshot: f.oneshot, fav: f.fav, named: f.named, keys: [...f.keys], sounds: [...f.sounds], bpmMin: f.bpmMin, bpmMax: f.bpmMax },
+    q: $('#q').value,
+    lock: { sync: p.sync, syncBpm: p.syncBpm, lockKey: p.lockKey, lockRoot: p.lockRoot, lockScale: p.lockScale, transpose: p.transpose || 0 },
+  };
+  // its own map only when its folders leave something out
+  st.layout = st.dirs.length > 0 || st.hidden.length > 0;
+  return st;
+}
+// filters, search box and lock controls show what's in state
+function showControls() {
+  const f = state.filt;
+  $('#fNamed').checked = f.named;
+  $('#bpmMin').value = f.bpmMin ?? ''; $('#bpmMax').value = f.bpmMax ?? '';
+  syncKeys(); syncSounds();
+  knobs();
+}
+async function loadSetup(st) {
+  state.prefs.setup = st ? st.name : null;
+  const f = state.filt;
+  if (st) {
+    Object.assign(f, { ...st.filt, keys: new Set(st.filt.keys), sounds: new Set(st.filt.sounds), dirs: new Set(st.dirs) });
+    $('#q').value = st.q || '';
+    Object.assign(state.prefs, st.lock);
+    setShowAll(false); // a setup's own folders count
+    applySettings(await window.shelf.setHidden(st.hidden));
+  } else {
+    // home: the ticked folders as they are, nothing picked or filtered. the locks stay as they are
+    Object.assign(f, { loop: true, oneshot: true, fav: false, named: false, bpmMin: null, bpmMax: null, keys: new Set(), sounds: new Set(), dirs: new Set() });
+    $('#q').value = '';
+  }
+  for (const d of f.dirs) state.treeOpen.add(d);
+  map.layout = st && st.layout ? st.pos || {} : null;
+  showControls();
+  lockChanged();
+  list.scrollTop = 0;
+  refilter();
+  home();
+  if (st && st.layout && (await window.shelf.setupLayout(st.name, setupIds(st), false))) { map.progress = 'laying out this setup…'; mapStatus(); }
+}
+// home: ticked folders, no setup, nothing picked or filtered
+$('#homeBtn').addEventListener('click', () => { document.querySelectorAll('.pop').forEach((p) => { p.hidden = true; }); loadSetup(null); });
+function renderSetups() {
+  const cur = state.prefs.setup || null;
+  const row = (st) => {
+    const d = document.createElement('div');
+    d.className = 'rootrow setuprow' + ((st ? st.name : null) === cur ? ' cur' : '');
+    d.innerHTML = '<div><div class="rname"></div></div>' + (st ? '<button class="ghost" title="delete this setup">' + TRASH + '</button>' : '');
+    const text = d.firstChild;
+    text.firstChild.textContent = st ? st.name : 'home';
+    d.addEventListener('click', async (e) => {
+      if (e.target.closest('button')) {
+        state.setups = await window.shelf.setupDelete(st.name);
+        if (cur === st.name) { state.prefs.setup = null; map.layout = null; savePrefs(); refilter(); }
+        renderSetups();
+        return;
+      }
+      openSettings(false);
+      await loadSetup(st);
+      savePrefs();
+    });
+    return d;
+  };
+  $('#setupList').replaceChildren(...Object.values(state.setups).sort((a, b) => natural.compare(a.name, b.name)).map(row));
+  $('#setupName').value = cur || '';
+}
+async function saveSetup() {
+  const name = $('#setupName').value.trim().slice(0, 60);
+  if (!name) { $('#setupName').focus(); return; }
+  state.setups = await window.shelf.setupSave(snapshot(name));
+  const st = state.setups[name];
+  state.prefs.setup = name;
+  savePrefs();
+  map.layout = st.layout ? st.pos || {} : null;
+  renderSetups();
+  refilter();
+  if (st.layout && (await window.shelf.setupLayout(name, setupIds(st), false))) { map.progress = 'laying out this setup…'; mapStatus(); }
+  setStatus(`saved "${name}"`);
+}
+$('#setupSave').addEventListener('click', saveSetup);
+$('#setupName').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') saveSetup(); });
 
 // ---------- keyboard ----------
 const MOVES = { ArrowDown: 1, ArrowUp: -1, PageDown: 'page', PageUp: '-page', Home: 'home', End: 'end' };
@@ -1088,6 +1471,7 @@ document.addEventListener('keydown', (e) => {
     open.forEach((p) => { p.hidden = true; });
     if (document.activeElement === $('#q') && $('#q').value) { $('#q').value = ''; refilter(); return; }
     if (typing) { document.activeElement.blur(); return; }
+    if (!$('#settings').hidden) { openSettings(false); return; }
     if (!open.length) stop();
     return;
   }
@@ -1110,11 +1494,12 @@ document.addEventListener('keydown', (e) => {
   if (e.key === ' ') { e.preventDefault(); play(state.view[state.cursor] || (last && last.rec)); }
   else if (e.key === 'Enter') { e.preventDefault(); play(state.view[state.cursor], { toggle: false, at: 0 }); }
   else if (e.key.toLowerCase() === 't') { e.preventDefault(); openTagger(); }
-  else if (e.key.toLowerCase() === 'f' && !e.ctrlKey) { e.preventDefault(); favSelected(); }
-  else if (e.key === 'Delete') { e.preventDefault(); removeSelected(); }
-  else if (e.key.toLowerCase() === 'r' && !e.ctrlKey) { e.preventDefault(); playRandom(); }
-  else if (e.key === '/' || (e.ctrlKey && e.key.toLowerCase() === 'f')) { e.preventDefault(); $('#q').focus(); }
-  else if (e.ctrlKey && e.key.toLowerCase() === 'a') { e.preventDefault(); state.view.forEach((r) => state.sel.add(r.id)); render(); }
+  else if (e.key.toLowerCase() === 'f' && !addKey(e)) { e.preventDefault(); favSelected(); }
+  // a mac's delete key is backspace
+  else if (e.key === 'Delete' || (MAC && e.key === 'Backspace')) { e.preventDefault(); removeSelected(); }
+  else if (e.key.toLowerCase() === 'r' && !addKey(e)) { e.preventDefault(); playRandom(); }
+  else if (e.key === '/' || (addKey(e) && e.key.toLowerCase() === 'f')) { e.preventDefault(); $('#q').focus(); }
+  else if (addKey(e) && e.key.toLowerCase() === 'a') { e.preventDefault(); state.view.forEach((r) => state.sel.add(r.id)); render(); }
 });
 
 let qTimer;
@@ -1126,50 +1511,116 @@ document.querySelectorAll('.head [data-sort]').forEach((el) => el.addEventListen
 }));
 
 // ---------- scanning ----------
-function setStatus(t) { $('#status').textContent = t; }
+let statusTimer = 0;
+function setStatus(t) {
+  const el = $('#status');
+  el.textContent = t; el.title = t;
+  el.classList.remove('gone');
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => el.classList.add('gone'), 7000);
+}
 function setScanning(on) {
   state.scanning = on;
+  renderEmpty();
   if (state.mode === 'map') mapStatus();
   $('#scan').textContent = on ? 'stop' : 'scan';
   $('#scan').classList.toggle('on', on);
-  $('#bar').classList.toggle('busy', on);
+  if (!on) { progDone('scan'); progDone('check'); progDone('model'); }
+}
+
+// ---------- the orange bar at the bottom: scanning, then generating the map, with the time left ----------
+// stage = what's running ("scan", "map:laying out"...). time left = how fast the last 45 s went
+const prog = { stage: null, label: '', frac: null, hist: [], total: null };
+function progSet(stage, label, frac) {
+  if (prog.stage !== stage) { prog.stage = stage; prog.hist = []; }
+  prog.label = label;
+  prog.frac = frac == null ? null : Math.max(0, Math.min(1, frac));
+  if (prog.frac != null) {
+    const now = Date.now();
+    prog.hist.push([now, prog.frac]);
+    while (prog.hist.length > 2 && now - prog.hist[0][0] > 45000) prog.hist.shift();
+  }
+  renderProg();
+}
+// phase = the part before ":" ("map" ends every map stage)
+function progDone(phase) { if (prog.stage && prog.stage.split(':')[0] === phase) { prog.stage = null; renderProg(); } }
+const dur = (s) => (s < 60 ? 'almost done' : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`);
+function progEta() {
+  const h = prog.hist;
+  if (prog.frac == null || h.length < 2) return '';
+  const [t0, f0] = h[0], [t1, f1] = h[h.length - 1];
+  if (t1 - t0 < 5000 || f1 <= f0) return '';
+  return dur(((1 - f1) * (t1 - t0)) / (f1 - f0) / 1000);
+}
+// the first number in the label counts up to its new value instead of jumping
+const tick = { stage: null, from: 0, to: 0, t0: 0, raf: 0 };
+const NUM_RE = /\d[\d,]*/;
+function tickLabel() {
+  const m = prog.label.match(NUM_RE);
+  if (!m) { $('#progLabel').textContent = prog.label; return; }
+  const k = Math.min(1, (performance.now() - tick.t0) / 450), e = 1 - (1 - k) ** 3;
+  $('#progLabel').textContent = prog.label.replace(NUM_RE, n(Math.round(tick.from + (tick.to - tick.from) * e)));
+  tick.raf = k < 1 ? requestAnimationFrame(tickLabel) : 0;
+}
+function renderProg() {
+  const el = $('#prog');
+  el.hidden = !prog.stage;
+  if (!prog.stage) return;
+  const m = prog.label.match(NUM_RE), v = m ? +m[0].replace(/,/g, '') : 0;
+  if (tick.stage !== prog.stage) { tick.stage = prog.stage; tick.from = tick.to = v; }
+  else if (v !== tick.to) {
+    const k = Math.min(1, (performance.now() - tick.t0) / 450);
+    tick.from = tick.from + (tick.to - tick.from) * (1 - (1 - k) ** 3);
+    tick.to = v;
+  }
+  tick.t0 = performance.now();
+  cancelAnimationFrame(tick.raf);
+  tickLabel();
+  $('#progEta').textContent = progEta();
+  $('#scanStop').hidden = !/^(scan|check)/.test(prog.stage);
+  el.classList.toggle('vague', prog.frac == null);
+  $('#progFill').style.width = prog.frac == null ? '' : (prog.frac * 100).toFixed(1) + '%';
 }
 const MODEL_BYTES = 117528416;
 const size = (b) => (b >= 1e9 ? (b / 1e9).toFixed(1) + ' gb' : Math.max(1, Math.round(b / 1e6)) + ' mb');
-// pressing scan first checks what's new and how much room the wav copies take. it only asks when that's
-// 50 mb or more, a folder looks like a program's or holds songs, or the drive would get tight
+// pressing scan first checks what's new and how much room copies would take. it only asks when copies are on and
+// take 1 gb or more, a folder looks like a program's or holds songs, or the drive would get tight
 let checking = false, check = null;
 async function toggleScan() {
   if (state.scanning) { await window.shelf.stopScan(); setScanning(false); setStatus('stopped'); return; }
   if (checking) { await window.shelf.stopCheck(); return; }
   checking = true;
   $('#scan').textContent = 'checking…';
-  setStatus('checking folders…');
+  progSet('check', 'checking folders', null);
   const c = await window.shelf.scanCheck();
   checking = false;
+  progDone('check');
   $('#scan').textContent = 'scan';
   if (!c.ok) {
     setStatus(c.why || 'stopped');
-    if (c.needRoots) { renderFolders(); togglePop($('#foldersPop'), $('#foldersBtn')); }
+    if (c.needRoots) { if (state.settings.roots.length) openSettings(); else openStart(); }
     return;
   }
   check = c;
   for (const g of c.groups) g.on = !g.skipped && !g.program && !g.factory && !g.long;
   const { bytes } = checkTotals();
   const tight = c.free != null && c.free - bytes - c.model < 5e9 && bytes + c.model > 0;
-  if (bytes < 50e6 && !c.model && c.measure < 500 && !tight && !c.groups.some((g) => !g.skipped && (g.program || g.factory || g.long))) { startScan(); return; }
+  if (bytes < 1e9 && !tight && !c.groups.some((g) => !g.skipped && (g.program || g.factory || g.long))) { startScan(); return; }
   renderCheck();
-  togglePop($('#scanPop'), $('#scan'));
-  setStatus('');
+  renderOut();
+  openSettings(false);
+  $('#scanPop').hidden = false;
 }
 function checkTotals() {
   let fresh = 0, copy = 0, bytes = 0;
-  for (const g of check.groups) if (g.on) { fresh += g.fresh; copy += g.copy; bytes += g.bytes; }
-  return { fresh, copy, bytes };
+  const conv = !!(state.settings.out && state.settings.out.convert);
+  let late = 0; // on the shelf already, only missing its copy
+  for (const g of check.groups) if (g.on) { fresh += g.fresh; if (conv) { copy += g.copy; bytes += g.bytes; late += g.late; } }
+  return { fresh, copy, bytes, late, conv };
 }
 function renderCheck() {
-  const c = check;
-  const rows = c.groups.slice().sort((a, b) => b.bytes - a.bytes).map((g) => {
+  const c = check, conv = checkTotals().conv;
+  const rows = c.groups.filter((g) => g.fresh || (conv && g.copy)).sort((a, b) => a.on - b.on || b.fresh - a.fresh).map((g) => {
     const d = document.createElement('label');
     d.className = 'rootrow' + (g.on ? '' : ' off');
     d.innerHTML = '<input type="checkbox"><div><div class="rname"></div><div class="rinfo"></div></div><span class="rcount"></span>';
@@ -1180,37 +1631,38 @@ function renderCheck() {
     text.lastChild.innerHTML = why ? '<span class="why"></span>' : '';
     if (why) text.lastChild.firstChild.textContent = '‎' + why + '‎'; else text.lastChild.textContent = '‎' + g.path + '‎';
     text.title = g.path;
-    count.textContent = `${n(g.fresh)} new` + (g.copy ? ` · ${size(g.bytes)}` : ' · no copies');
+    count.textContent = `${n(g.fresh)} new` + (conv && g.copy ? ` · ${size(g.bytes)}` : '');
     box.addEventListener('change', () => { g.on = box.checked; d.classList.toggle('off', !g.on); checkSummary(); });
     return d;
   });
   $('#scanList').replaceChildren(...rows);
   $('#scanOld').hidden = !c.oldBytes;
-  $('#scanOld span').textContent = `${size(c.oldBytes)} of wav copies are for samples outside your scan folders`;
+  $('#scanOld span').textContent = `${size(c.oldBytes)} of old copies from folders you don't scan any more`;
   checkSummary();
 }
 function checkSummary() {
   const c = check, t = checkTotals();
-  $('#scanSum').textContent = `${n(t.fresh)} new sound${t.fresh === 1 ? '' : 's'}` + (t.copy ? ` · ${n(t.copy)} need wav copies, about ${size(t.bytes)}` : ' · all wav already, no copies');
-  // about 0.6 s a sound on flah's pc (the sound model takes most of it)
-  const secs = (t.fresh + c.measure) * 0.6;
-  $('#scanTime').textContent = c.measure ? `${n(c.measure)} on the shelf get measured for the map too. all in, about ${secs > 5400 ? Math.round(secs / 3600) + ' h' : Math.max(1, Math.round(secs / 60)) + ' min'}. stop any time, it carries on next scan` : '';
+  $('#scanSum').textContent = `${n(t.fresh)} new sound${t.fresh === 1 ? '' : 's'}` + (t.copy ? ` · ${n(t.copy)} copies, about ${size(t.bytes)}` : '');
   const need = t.bytes + c.model;
   const after = c.free - need;
-  $('#scanFree').textContent = (c.model ? `first scan also downloads the sound model for the map (${size(c.model)}) · ` : '') +
-    (c.free == null ? '' : `free on ${c.drive} ${size(c.free)}` + (need ? ` · ${after < 0 ? 'not enough room' : size(after) + ' after'}` : ''));
+  $('#scanFree').textContent = c.free == null || !need || (!t.copy && after >= 5e9) ? '' : `${size(c.free)} free on ${c.drive}` + (after < 0 ? ' · not enough room' : ` · ${size(after)} after`);
   $('#scanFree').classList.toggle('low', c.free != null && need > 0 && after < 5e9);
   $('#scanGo').disabled = c.free != null && after < 0;
 }
 async function startScan(opts) {
+  // how many sounds this scan works through, for the bar (new ones + ones measured for the map)
+  prog.total = check ? checkTotals().fresh + checkTotals().late + check.measure : null;
   $('#scan').textContent = 'starting…';
+  check = null;
+  if (!state.all.length && state.mode !== 'map') { setMode('map'); state.prefs.view = 'map'; savePrefs(); } // watch it fill
   const r = await window.shelf.scan(opts);
   $('#scan').textContent = 'scan';
   if (!r.ok) { setStatus(r.why); return; }
-  setScanning(true); setStatus('starting…');
+  setScanning(true); setStatus(''); progSet('scan', 'starting', null);
   applySettings(await window.shelf.init());
 }
-$('#scan').addEventListener('click', (e) => { e.stopPropagation(); toggleScan(); });
+$('#scan').addEventListener('click', () => { openSettings(false); toggleScan(); });
+$('#scanStop').addEventListener('click', () => toggleScan());
 $('#scanGo').addEventListener('click', () => {
   $('#scanPop').hidden = true;
   startScan({ skip: check.groups.filter((g) => !g.on).map((g) => g.path), unskip: check.groups.filter((g) => g.on && g.skipped).map((g) => g.path) });
@@ -1226,10 +1678,10 @@ $('#scanPrune').addEventListener('click', async () => {
   $('#scanOld').hidden = true;
   checkSummary();
 });
-$('#emptyBtn').addEventListener('click', (e) => { e.stopPropagation(); renderFolders(); togglePop($('#foldersPop'), $('#foldersBtn')); });
+$('#emptyBtn').addEventListener('click', (e) => { e.stopPropagation(); openStart(); });
 
 function statLine(s) {
-  return `looked at ${n(s.seen)} files · ${n(s.audio)} audio · ${n(s.done)} added · ${n(s.skipped)} unchanged` + (s.analysed ? ` · ${n(s.analysed)} measured for the map` : '') + (s.failed ? ` · ${n(s.failed)} failed` : '');
+  return `${n(s.done)} added` + (s.copied ? ` · ${n(s.copied)} copied` : '') + (s.analysed ? ` · ${n(s.analysed)} measured` : '') + (s.failed ? ` · ${n(s.failed)} couldn't be read` : '');
 }
 let pending = null;
 window.shelf.on('scan:record', (rec) => {
@@ -1241,48 +1693,142 @@ window.shelf.on('scan:record', (rec) => {
     if (stale) { cur.pk = undefined; cur._pk = null; cur._pkReq = false; }
     prep(cur);
   }
-  else { prep(rec); state.all.push(rec); state.byId.set(rec.id, rec); }
+  else if (rec.path) { prep(rec); state.all.push(rec); state.byId.set(rec.id, rec); }
+  else return; // a tempo update for a sample this window hasn't loaded yet (it reloaded): init brings it
   if (!pending) pending = setTimeout(() => { pending = null; refilter(); }, 700);
 });
 window.shelf.on('scan:progress', (m) => {
-  if (m.checking) { setStatus(`checking folders… ${n(m.stats.seen)} files`); return; }
-  if (m.model != null) { setStatus(`getting the sound model for the map (${size(MODEL_BYTES)})… ${m.model}%`); return; }
-  if (m.modelError) { setStatus(`couldn't get the sound model (${m.modelError}). scanning anyway, the map gets its sounds next scan`); return; }
-  setStatus(statLine(m.stats) + '  ·  ' + (m.current || ''));
+  if (m.checking) { progSet('check', `checking folders · ${n(m.stats.seen)} files`, null); return; }
+  if (m.model != null) { progSet('model', `downloading the sound model · ${size(MODEL_BYTES)}`, m.model / 100); return; }
+  if (m.modelError) { progDone('model'); setStatus(`couldn't get the sound model (${m.modelError}). scanning anyway, the map gets its sounds next scan`); return; }
+  const s = m.stats, did = s.done + s.failed + s.analysed + s.copied;
+  progSet('scan', prog.total ? `${n(Math.min(did, prog.total))} / ${n(prog.total)}` : `${n(did)} sounds`, prog.total ? did / prog.total : null);
   const root = m.current ? rootMatcher()(m.current.toLowerCase()) : null;
-  if (root !== state.scanRoot) { state.scanRoot = root; if (!$('#foldersPop').hidden) renderFolders(); }
+  if (root !== state.scanRoot) { state.scanRoot = root; if (!$('#settings').hidden) renderFolders(); }
+});
+// the tempo pass (main.js tempoPass): runs by itself after start and after scans
+window.shelf.on('tempo:progress', (m) => {
+  if (m.paused || m.end) { progDone('tempo'); return; }
+  if (prog.stage && prog.stage !== 'tempo') return; // a scan or the map has the bar
+  progSet('tempo', `tempo ${n(m.done)} / ${n(m.total)}`, m.total ? m.done / m.total : null);
 });
 window.shelf.on('scan:done', (m) => {
   setScanning(false);
   state.scanRoot = null;
-  if (!$('#foldersPop').hidden) renderFolders();
+  if (!$('#settings').hidden) renderFolders();
   refilter();
   if (m.type === 'fatal') { setStatus('scan broke: ' + m.error.split('\n')[0]); return; }
   const cd = Object.entries(m.stats.cantDecode || {}).map(([k, v]) => `${n(v)} .${k}`).join(', ');
   setStatus('done · ' + statLine(m.stats) + (cd ? ` · skipped ${cd} (can't decode)` : ''));
 });
 
+// ---------- start: which folders, copies or not, scan. shows when there are no folders yet ----------
+function openStart() {
+  document.querySelectorAll('.pop').forEach((p) => { p.hidden = true; });
+  renderStart();
+  renderOut();
+  $('#start').hidden = false;
+  sky();
+}
+function renderStart() {
+  $('#startRoots').replaceChildren(...state.settings.roots.map((root) => {
+    const d = document.createElement('div');
+    d.className = 'rootrow';
+    d.innerHTML = '<span class="ficon">' + FOLDER + '</span><div><div class="rname"></div><div class="rinfo"></div></div><button class="ghost" title="remove">×</button>';
+    folderText(d, root);
+    d.querySelector('button').addEventListener('click', async () => { const res = await window.shelf.removeRoot(root); if (!res) return; applySettings(res.settings); if (res.res.removed.length) dropLocal(res.res); renderStart(); });
+    return d;
+  }));
+  const any = state.settings.roots.length > 0;
+  $('#startAdd').textContent = any ? 'add another…' : 'add folder…';
+  $('#startAdd').classList.toggle('primary', !any);
+  $('#startGo').classList.toggle('primary', any);
+  $('#startGo').disabled = !any;
+}
+$('#startAdd').addEventListener('click', async () => { applySettings(await window.shelf.addRoot()); renderStart(); });
+$('#startClose').addEventListener('click', () => { $('#start').hidden = true; });
+$('#startGo').addEventListener('click', (e) => { e.stopPropagation(); $('#start').hidden = true; refilter(); if (!state.scanning && !checking) toggleScan(); });
+// folders dropped anywhere on the window get added
+let ownDrag = false; // a row dragged out of here isn't a folder coming in
+window.addEventListener('dragstart', () => { ownDrag = true; });
+window.addEventListener('mousedown', () => { ownDrag = false; });
+window.addEventListener('dragover', (e) => { e.preventDefault(); });
+window.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  if (ownDrag || !e.dataTransfer.files.length) return;
+  const had = state.settings.roots.length;
+  applySettings(await window.shelf.addRoots([...e.dataTransfer.files]));
+  if (state.settings.roots.length === had) return;
+  refilter();
+  if ($('#start').hidden) { renderFolders(); renderOut(); openSettings(); } else renderStart();
+});
+// the sky behind it: a slow turning cloud of stars in the map's colours
+function sky() {
+  const c = $('#startSky'), g = c.getContext('2d');
+  const cols = ['#e4e6e6', '#959b9d', '#c4c9ca', HOT, '#7a8183', '#b0b6b8'];
+  const stars = Array.from({ length: 700 }, () => {
+    const k = Math.floor(Math.random() * cols.length), a = (k / cols.length) * Math.PI * 2 + (Math.random() + Math.random() - 1) * 1.1, d = 0.35 + Math.random() * 1.1;
+    return { x: Math.cos(a) * d, z: Math.sin(a) * d, y: (Math.random() + Math.random() - 1) * 0.55, c: cols[k], s: 0.6 + Math.random() * 1.7, p: Math.random() * 6 };
+  });
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const frame = (now) => {
+    if ($('#start').hidden) return;
+    const w = c.clientWidth, h = c.clientHeight, q = devicePixelRatio;
+    if (c.width !== Math.round(w * q) || c.height !== Math.round(h * q)) { c.width = Math.round(w * q); c.height = Math.round(h * q); }
+    g.setTransform(q, 0, 0, q, 0, 0);
+    g.clearRect(0, 0, w, h);
+    g.globalCompositeOperation = 'lighter';
+    const t = still ? 0 : now / 9000, sn = Math.sin(t), cs = Math.cos(t), f = Math.max(w, h) * 0.62;
+    for (const s of stars) {
+      const x = s.x * cs - s.z * sn, z = s.x * sn + s.z * cs + 2.2, y = s.y + (z - 2.2) * 0.35;
+      const px = w / 2 + (x * f) / z * 1.5, py = h / 2 + (y * f) / z * 1.3, rad = (s.s * 2.4) / z;
+      g.globalAlpha = Math.min(1, (0.35 + 0.35 * Math.sin(now / 700 + s.p)) * (2.6 / z));
+      g.fillStyle = s.c;
+      g.beginPath(); g.arc(px, py, rad * 2.6, 0, 7); g.globalAlpha *= 0.28; g.fill();
+      g.beginPath(); g.arc(px, py, rad, 0, 7); g.globalAlpha /= 0.28; g.fill();
+    }
+    if (!still) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+$('#licenses').addEventListener('click', () => window.shelf.licenses());
+
 // ---------- boot ----------
 (async () => {
   // map.js loads after this file: wait for it
   if (document.readyState === 'loading') await new Promise((r) => document.addEventListener('DOMContentLoaded', r));
+  // on a mac: room for its window buttons, and help / tips say cmd where windows says ctrl
+  if (MAC) {
+    document.body.classList.add('mac');
+    const walk = (el) => { for (const c of el.childNodes) { if (c.nodeType === 3) c.textContent = c.textContent.replace(/\bctrl\b/g, 'cmd'); else walk(c); } };
+    walk($('#settings'));
+    document.querySelectorAll('[title]').forEach((el) => { el.title = el.title.replace(/\bctrl\b/g, 'cmd'); });
+  }
   const init = await window.shelf.init();
   applySettings(init);
   state.prefs = { ...state.prefs, ...(init.prefs || {}) };
   $('#autoplay').checked = state.prefs.autoplay;
-  $('#sync').checked = state.prefs.sync;
-  $('#lockKey').checked = state.prefs.lockKey;
-  lockTint();
-  $('#syncBpm').value = state.prefs.syncBpm;
+  // max shift (semitones); before it there was an "only matching key" box: off = any key
+  map.maxShift = state.prefs.maxShift ?? (state.prefs.matchKey === false ? 6 : 2);
+  if (state.prefs.sideW) setSideW(state.prefs.sideW);
+  $('#maxShift').value = String(map.maxShift);
+  knobs();
   state.all = init.records;
   for (const r of state.all) { prep(r); state.byId.set(r.id, r); }
+  state.setups = init.setups || {};
+  const st = activeSetup();
+  if (st) { state.filt.dirs = new Set(st.dirs); map.layout = st.layout ? st.pos || {} : null; for (const d of st.dirs) state.treeOpen.add(d); }
+  else state.prefs.setup = null;
   setScanning(init.scanning);
   $('#vol').value = state.prefs.volume;
   $('#even').checked = state.prefs.even;
+  $('#showAll').checked = !!state.prefs.showAll;
   showTree(state.prefs.tree !== false);
-  if (init.mapping) map.progress = 'laying out…';
+  if (init.mapping) { map.progress = 'laying out…'; progSet('map:', 'map', null); }
+  if (init.scanning) progSet('scan', 'scanning', null);
   syncKeys();
   syncSounds();
   refilter();
   setMode(state.prefs.view === 'map' ? 'map' : 'list');
+  if (!state.settings.roots.length && !state.all.length) openStart();
 })();

@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const call = (ch) => (...a) => ipcRenderer.invoke(ch, ...a);
 
@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('shelf', {
   pickLib: call('pick-lib'),
   setPrefs: call('set-prefs'),
   addRoot: call('add-root'),
+  addRoots: (files) => ipcRenderer.invoke('add-roots', files.map((f) => webUtils.getPathForFile(f)).filter(Boolean)),
+  licenses: call('licenses'),
   removeRoot: call('remove-root'),
   setHidden: call('set-hidden'),
   scanCheck: call('scan-check'),
@@ -22,12 +24,14 @@ contextBridge.exposeInMainWorld('shelf', {
   readAudio: call('read-audio'),
   setOut: call('set-out'),
   openLib: call('open-lib'),
+  openFolder: call('open-folder'),
   rebuildMap: call('rebuild-map'),
   setupSave: call('setup-save'),
   setupDelete: call('setup-delete'),
   setupLayout: call('setup-layout'),
   peaks: call('peaks'),
-  processedPath: call('processed-path'),
+  render: call('render'),
+  renderKeep: (keys) => ipcRenderer.send('render-keep', keys),
   drag: (files) => ipcRenderer.send('drag', files),
   reveal: (file) => ipcRenderer.send('reveal', file),
   on: (ch, fn) => ipcRenderer.on(ch, (_e, d) => fn(d)),
