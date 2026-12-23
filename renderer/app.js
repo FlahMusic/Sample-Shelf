@@ -3,8 +3,8 @@ const $ = (s) => document.querySelector(s);
 const ROW = 34;
 const PITCH_IDX = Object.fromEntries(Keys.PITCHES.map((p, i) => [p, i]));
 // the map's sound colours
-const COLORS = { kick: '#ff7a5c', snare: '#f0b072', hat: '#cfd8dc', perc: '#d8c77a', bass: '#8d95f2', keys: '#6cc7b6', vocal: '#d195d6', fx: '#8f9b9f', loop: '#a9c98a', none: '#6d7577' };
-const HOT = '#ff6a2b';
+const COLORS = { kick: '#c8321a', snare: '#a85500', hat: '#24485e', perc: '#776400', bass: '#5a3fd0', keys: '#0878b0', vocal: '#a12a98', fx: '#56707a', loop: '#3f7a14', none: '#6d8890' };
+const HOT = '#009b86';
 const SOUND_NAMES = ['kick', 'snare', 'hat', 'perc', 'bass', 'keys', 'vocal', 'fx'];
 // windows paths use \, a mac's use /. the tree and folder matching build keys with this
 const MAC = window.shelf.platform === 'darwin';
@@ -360,7 +360,7 @@ function render() {
     c[1].replaceChildren(r.name, ...(r.tags || []).map((t) => { const s = document.createElement('span'); s.className = 'chip'; s.textContent = t; return s; }));
     c[1].title = r.error ? `couldn't read: ${r.error}` : r._dupes ? `${r.name}\nsame file is in ${r._dupes} other place${r._dupes > 1 ? 's' : ''}, shown once` : r.name;
     drawRowWave(c[2].firstChild, r, state.sel.has(r.id) || state.playingId === r.id);
-    // what it plays at now: the locks and the transpose show here, in orange
+    // what it plays at now: the locks and the transpose show here, in teal
     const rate = rateFor(r), semis = semisFor(r);
     c[3].textContent = rate !== 1 ? fmtBpm(state.prefs.syncBpm) : fmtBpmShown(r);
     c[3].className = 'num bpm ' + (rate !== 1 ? 'moved' : r.bpmSrc === 'auto' ? 'auto' : '');
@@ -413,10 +413,10 @@ function drawRowWave(cv, r, lit) {
   const g = cv.getContext('2d');
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
-  if (!r.pk) { g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(0, h / 2 - 0.5, w, 1); return; }
+  if (!r.pk) { g.fillStyle = 'rgba(10,38,60,.2)'; g.fillRect(0, h / 2 - 0.5, w, 1); return; }
   if (!r._pk) r._pk = Uint8Array.from(atob(r.pk), (ch) => ch.charCodeAt(0));
   const bins = r._pk.length, bw = w / bins;
-  g.fillStyle = lit ? HOT : '#747b7d';
+  g.fillStyle = lit ? HOT : '#8fa9ad';
   for (let b = 0; b < bins; b++) {
     const a = Math.max(0.5, (r._pk[b] / 255) * (h / 2 - 1));
     g.fillRect(b * bw, h / 2 - a, Math.max(1, bw - 0.6), a * 2);
@@ -1180,7 +1180,7 @@ function peaksOf(buf, cols) {
   }
   return { pk, rms, col, length: cols, img: null, hot: null };
 }
-// drawn once per sound and size (silver, and orange for what's played), then just copied every frame
+// drawn once per sound and size (navy, and teal for what's played), then just copied every frame
 function waveImage(p, W, H, dpr, hot) {
   const have = hot ? p.hot : p.img;
   if (have && have.height === H) return have;
@@ -1190,7 +1190,7 @@ function waveImage(p, W, H, dpr, hot) {
   let top = 0;
   for (const v of p.pk) top = Math.max(top, v);
   const k = (mid - 2 * dpr) / (top || 1);
-  g.fillStyle = hot ? HOT : '#e4e6e6';
+  g.fillStyle = hot ? HOT : '#0a263c';
   for (let x = 0; x < W; x++) {
     const a = Math.max(0.5 * dpr, p.pk[x] * k), b = Math.min(a, p.rms[x] * k * 1.25);
     g.globalAlpha = p.col[x] * 0.5; g.fillRect(x, mid - a, 1, a * 2);
@@ -1210,7 +1210,7 @@ function drawWave() {
   wg.setTransform(1, 0, 0, 1, 0, 0);
   wg.clearRect(0, 0, W, H);
   const mid = H / 2;
-  wg.fillStyle = 'rgba(255, 255, 255, .1)';
+  wg.fillStyle = 'rgba(10, 38, 60, .2)';
   wg.fillRect(0, Math.round(mid), W, Math.max(1, Math.round(dpr)));
   if (!last) return;
   if (!last.peaks || last.peaks.length !== W) last.peaks = peaksOf(last.buf, W);
@@ -1222,7 +1222,7 @@ function drawWave() {
     if (W / n > 5 * dpr) for (let i = 1; i <= n; i++) {
       const x = Math.round((i * beat * W) / dur);
       if (i % 4) continue;
-      wg.fillStyle = 'rgba(255, 255, 255, .12)';
+      wg.fillStyle = 'rgba(10, 38, 60, .14)';
       wg.fillRect(x, 0, Math.max(1, Math.round(dpr)), H);
     }
   }
@@ -1232,18 +1232,18 @@ function drawWave() {
   const c0 = playing ? Math.max(0, Math.min(W, Math.floor(cut))) : 0;
   if (c0 < W) wg.drawImage(waveImage(last.peaks, W, H, dpr), c0, 0, W - c0, H, c0, 0, W - c0, H);
   if (c0 > 0) wg.drawImage(waveImage(last.peaks, W, H, dpr, true), 0, 0, c0, H, 0, 0, c0, H);
-  if (playing) { wg.fillStyle = '#ffffff'; wg.fillRect(Math.round(cut), 0, Math.max(1, Math.round(dpr)), H); }
+  if (playing) { wg.fillStyle = '#0a263c'; wg.fillRect(Math.round(cut), 0, Math.max(1, Math.round(dpr)), H); }
   if (waveHover >= 0) {
     const x = Math.round(waveHover * dpr);
-    wg.fillStyle = 'rgba(255, 255, 255, .4)';
+    wg.fillStyle = 'rgba(10, 38, 60, .45)';
     wg.fillRect(x, 0, Math.max(1, Math.round(dpr)), H);
     const t = (waveHover / cw) * dur;
     const label = t >= 60 ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : t.toFixed(2) + ' s';
     wg.font = `600 ${Math.round(11 * dpr)}px Archivo, sans-serif`;
     const tw = wg.measureText(label).width + 8 * dpr;
     const lx = x + tw + 6 * dpr > W ? x - tw - 3 * dpr : x + 3 * dpr;
-    wg.fillStyle = 'rgba(18, 19, 20, .85)'; wg.fillRect(lx, 2 * dpr, tw, 15 * dpr);
-    wg.fillStyle = '#e4e6e6'; wg.fillText(label, lx + 4 * dpr, 13.5 * dpr);
+    wg.fillStyle = 'rgba(255, 255, 255, .92)'; wg.fillRect(lx, 2 * dpr, tw, 15 * dpr);
+    wg.fillStyle = '#0a263c'; wg.fillText(label, lx + 4 * dpr, 13.5 * dpr);
   }
 }
 function waveLoop() {
@@ -1528,7 +1528,7 @@ function setScanning(on) {
   if (!on) { progDone('scan'); progDone('check'); progDone('model'); }
 }
 
-// ---------- the orange bar at the bottom: scanning, then generating the map, with the time left ----------
+// ---------- the progress line: scanning, then generating the map, with the time left ----------
 // stage = what's running ("scan", "map:laying out"...). time left = how fast the last 45 s went
 const prog = { stage: null, label: '', frac: null, hist: [], total: null };
 function progSet(stage, label, frac) {
@@ -1765,7 +1765,7 @@ window.addEventListener('drop', async (e) => {
 // the sky behind it: a slow turning cloud of stars in the map's colours
 function sky() {
   const c = $('#startSky'), g = c.getContext('2d');
-  const cols = ['#e4e6e6', '#959b9d', '#c4c9ca', HOT, '#7a8183', '#b0b6b8'];
+  const cols = ['#0a263c', '#4b6772', '#35cdb0', HOT, '#8fa9ad', '#7fd8c6'];
   const stars = Array.from({ length: 700 }, () => {
     const k = Math.floor(Math.random() * cols.length), a = (k / cols.length) * Math.PI * 2 + (Math.random() + Math.random() - 1) * 1.1, d = 0.35 + Math.random() * 1.1;
     return { x: Math.cos(a) * d, z: Math.sin(a) * d, y: (Math.random() + Math.random() - 1) * 0.55, c: cols[k], s: 0.6 + Math.random() * 1.7, p: Math.random() * 6 };

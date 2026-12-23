@@ -40,7 +40,7 @@ switch **list / map** up top. same search, filters, selection, preview and lock 
 - speed: about 36 ms a sound on flah's pc (3060 laptop), so 30,000 take about 20 minutes. half the cpu's threads (8 at most) read and measure, the sound model runs on the graphics card if it gives the same answers as the cpu, else on the cpu. before 0.2 it was about 400 ms
 
 ## filters
-all / loops / one-shots, ★ favourites, any number of keys, sounds, a bpm range. they all stack with the search box. a filter that's on turns orange and says what's picked.
+all / loops / one-shots, ★ favourites, any number of keys, sounds, a bpm range. they all stack with the search box. a filter that's on turns teal and says what's picked.
 
 loop vs one-shot: under 1 s is always a one-shot (a bar at 240 bpm is 1 s). then the closest "loop" / "one shot" / "hit" word in the name or folders wins, then studio one loop files and stated tempos count as loops, then anything under 2 s is a one-shot. longer files are loops only if the detector finds a solid tempo **and** 4+ onsets in the first 8 s (a phrase, not one held note): 99% of files your words call loops have that many, 76% of one-shots fewer. right-click to set it yourself.
 
@@ -53,9 +53,9 @@ the bar at the bottom: click the waveform to play from there. drag the name (or 
 - **key lock**: loops move to one key. minor loops go to it, major loops to its relative major, always the smallest shift. detected keys count too. drums stay as they are (right-click → key lock to change that)
 - **transpose**: -12 to +12 semitones on everything, on top of the key lock. drag up / down, double-click = 0
 
-orange = changed. the small number under it is what it was. a bpm that was detected at half or double: right-click → half / double bpm. a wrong key: double-click it.
+teal = changed. the small number under it is what it was. a bpm that was detected at half or double: right-click → half / double bpm. a wrong key: double-click it.
 
-how it stretches: it starts right away on a live stretcher (signalsmith), while the full quality version renders in the background (rubber band 3.3, R3 engine; the thin orange line under the waveform). then it switches over by itself, and that render is the exact file you drag. drum loops with only a tempo change get the original attack of every hit back. vocals keep their formants. drag sooner and it goes out once it's done, as long as you keep holding.
+how it stretches: it starts right away on a live stretcher (signalsmith), while the full quality version renders in the background (rubber band 3.3, R3 engine; the thin teal line under the waveform). then it switches over by itself, and that render is the exact file you drag. drum loops with only a tempo change get the original attack of every hit back. vocals keep their formants. drag sooner and it goes out once it's done, as long as you keep holding.
 
 ## cleanup
 settings → "remove samples outside these folders" drops everything outside your scan folders (unticked ones still count as yours). "clear shelf" wipes everything. select rows + delete removes those. removing only ever deletes the wav copies this app made, never your originals.
