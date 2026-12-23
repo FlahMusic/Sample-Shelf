@@ -35,5 +35,5 @@ current task: read `HANDOFF-sound-map.md` first. it has the plan, the open quest
 - `lib/hear.js`: audio for measuring. `lib/decode.js`: any file as wav bytes. `lib/stretch.js`: renders (rubber band)
 - `lib/keys.js`, `lib/classify.js`: shared helpers (node + window)
 - `lib/beats.js` (beat model input + onnx), `lib/tempo.js` (bpm from its beats): tempo detection
-- `renderer/`: ui. light: soft white, navy type, one seafoam teal (flah's pick, never go back to black), no boxes / glows / hint text. options go in the settings panel
+- `renderer/`: ui. neo-y2k (flah's pick): light pearl + ice, liquid chrome, seafoam gel, capsules, michroma. never near-black, never flat and plain. no clutter / hint text. options go in the settings panel
 - `docs/`: map visual target + sound-map prototype
