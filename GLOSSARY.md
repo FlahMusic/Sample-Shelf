@@ -209,7 +209,7 @@ Shown while there are no scan folders: add folders (or drop them on the window),
 _Avoid_: guide, tutorial, onboarding
 
 **Progress bar**:
-The orange bar at the bottom while it scans, generates the map or measures tempo, with % and time left.
+The teal line up top while it scans, generates the map or measures tempo, with % and time left.
 
 **Tempo pass**:
 Runs by itself after start and after each scan: every sample whose bpm is a guess (or missing) gets measured again with the beat model. A bpm from the name, tags, a loop file or you is never touched. Pauses while a scan runs.

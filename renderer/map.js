@@ -312,12 +312,12 @@ void main() {
   float d = length(gl_PointCoord - 0.5) * 2.0;
   float a = (1.0 - smoothstep(0.78, 1.0, d)) * mix(1.0, smoothstep(0.42, 0.6, d), vRing);
   vec3 hue = vCol;
-  if (vM < 0.0) a *= 0.78;
+  if (vM < 0.0) a *= 0.85;
   else {
-    // a poor match: faint and grey-blue. a good one: its own colour, full strength. the best: a touch whiter
+    // a poor match: faint and grey-green. a good one: its own colour, full strength. the best: a touch darker
     a *= mix(0.34, 1.0, vM);
-    hue = mix(vec3(0.5, 0.52, 0.53), vCol, smoothstep(0.0, 0.45, vM));
-    hue = mix(hue, vec3(1.0), 0.3 * smoothstep(0.75, 1.0, vM));
+    hue = mix(vec3(0.55, 0.65, 0.67), vCol, smoothstep(0.0, 0.45, vM));
+    hue = mix(hue, vec3(0.04, 0.15, 0.24), 0.25 * smoothstep(0.75, 1.0, vM));
   }
   if (a < 0.004) discard;
   gl_FragColor = vec4(hue * a, a);
@@ -624,7 +624,7 @@ function paint(now = performance.now()) {
   gl.uniformMatrix4fv(loc.lmvp, false, m);
   // floor + post (fade out in solo)
   const fl = 0.22 * (1 - map.soloK);
-  if (fl > 0.005) lines(gridBuf, floorLines.length / 3, 0.6, 0.62, 0.63, fl * 0.5);
+  if (fl > 0.005) lines(gridBuf, floorLines.length / 3, 0.04, 0.15, 0.24, fl * 0.55);
   // the match field's contour lines on the floor, under the dots. they spread out from the best matches
   // when something's picked (innermost first), and fade out in solo
   const since = (now - (map.fieldT || 0)) / 1000;
@@ -632,8 +632,8 @@ function paint(now = performance.now()) {
   if (map.contours && map.soloK < 0.99) map.contours.forEach((c, i) => {
     const show = Math.min(1, Math.max(0, (since - i * 0.16) / 0.45));
     const al = (0.75 - i * 0.15) * show * (1 - map.soloK);
-    const wh = 0.55 - i * 0.18; // inner lines whiter, outer ones orange
-    if (al > 0.005 && c.n) lines(c.buf, c.n, 1, 0.42 + 0.58 * wh, 0.17 + 0.83 * wh, al);
+    const wh = 0.55 - i * 0.18; // inner lines darker, outer ones teal
+    if (al > 0.005 && c.n) lines(c.buf, c.n, 0.04 * wh, 0.61 - 0.46 * wh, 0.53 - 0.29 * wh, al);
   });
   // dots
   gl.useProgram(dotProg);
@@ -656,7 +656,7 @@ function paint(now = performance.now()) {
   g2.clearRect(0, 0, w, h);
   // the post's labels
   g2.font = '600 11px Archivo, sans-serif';
-  g2.fillStyle = 'rgba(149, 155, 157, .85)';
+  g2.fillStyle = 'rgba(75, 103, 114, .85)';
   const top = proj(-SPREAD, HEIGHT / 2 + 0.03, -SPREAD), bot = proj(-SPREAD, FLOOR, -SPREAD);
   if (map.soloK < 0.5) {
     if (top && map.range) g2.fillText('high', top[0] + 6, top[1]);
@@ -707,7 +707,7 @@ function paint(now = performance.now()) {
   if (map.contours && map.soloK < 0.5) {
     g2.save();
     g2.setLineDash([2, 4]); g2.lineWidth = 1;
-    g2.strokeStyle = `rgba(228, 230, 230, ${0.8 * (1 - 2 * map.soloK)})`;
+    g2.strokeStyle = `rgba(10, 38, 60, ${0.8 * (1 - 2 * map.soloK)})`;
     for (const r of picks()) {
       const p = r._pt, f = p && p.w && proj(p.x, FLOOR, p.z);
       if (!f) continue;
@@ -728,8 +728,8 @@ function paint(now = performance.now()) {
       if (!q) return;
       const k = i < 8 ? 0.75 : i < 16 ? 0.4 : 0.18;
       const grad = g2.createLinearGradient(pa.sx, pa.sy, q.sx, q.sy);
-      grad.addColorStop(0, `rgba(228, 230, 230, ${k})`);
-      grad.addColorStop(1, `rgba(255, 106, 43, ${k * 0.8})`);
+      grad.addColorStop(0, `rgba(10, 38, 60, ${k})`);
+      grad.addColorStop(1, `rgba(0, 155, 134, ${k * 0.8})`);
       g2.strokeStyle = grad;
       g2.lineWidth = i < 8 ? 1.6 : 1;
       g2.beginPath(); g2.moveTo(pa.sx, pa.sy); g2.lineTo(q.sx, q.sy); g2.stroke();
@@ -740,12 +740,12 @@ function paint(now = performance.now()) {
     if (!q) return;
     const rad = radiusOf(q);
     dot2(q, r, rad);
-    g2.strokeStyle = i < 8 ? 'rgba(228,230,230,.95)' : i < 16 ? 'rgba(228,230,230,.55)' : 'rgba(228,230,230,.3)';
+    g2.strokeStyle = i < 8 ? 'rgba(10,38,60,.95)' : i < 16 ? 'rgba(10,38,60,.55)' : 'rgba(10,38,60,.3)';
     g2.lineWidth = i < 8 ? 1.8 : 1.2;
     g2.beginPath(); g2.arc(q.sx, q.sy, rad + 3, 0, Math.PI * 2); g2.stroke();
   });
   // favourites: a gold ring
-  g2.strokeStyle = '#e8d9a0'; g2.lineWidth = 1.5;
+  g2.strokeStyle = '#8a6a00'; g2.lineWidth = 1.5;
   g2.beginPath();
   for (const p of map.pts) {
     if (!p.r.fav || !p.w) continue;
@@ -773,7 +773,7 @@ function paint(now = performance.now()) {
     if (q) {
       const R = radiusOf(q) + 4;
       g2.save();
-      g2.strokeStyle = '#e4e6e6'; g2.lineWidth = 1.5;
+      g2.strokeStyle = '#0a263c'; g2.lineWidth = 1.5;
       g2.beginPath(); g2.arc(q.sx, q.sy, R, 0, Math.PI * 2); g2.stroke();
       g2.lineWidth = 1.2;
       for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2 + Math.PI / 4; g2.beginPath(); g2.moveTo(q.sx + Math.cos(a) * (R + 3), q.sy + Math.sin(a) * (R + 3)); g2.lineTo(q.sx + Math.cos(a) * (R + 8), q.sy + Math.sin(a) * (R + 8)); g2.stroke(); }
@@ -794,14 +794,14 @@ function reticle(p, rad, t, w) {
   g2.save();
   g2.translate(p.sx, p.sy);
   g2.lineWidth = 1.6;
-  g2.strokeStyle = 'rgba(255, 106, 43, .95)';
+  g2.strokeStyle = 'rgba(0, 155, 134, .95)';
   g2.rotate(t * 0.7);
   for (let i = 0; i < 3; i++) { g2.beginPath(); g2.arc(0, 0, R, (i * 2 * Math.PI) / 3 + 0.25, ((i + 1) * 2 * Math.PI) / 3 - 0.25); g2.stroke(); }
   g2.rotate(-t * 1.4);
-  g2.lineWidth = 1; g2.strokeStyle = 'rgba(255, 255, 255, .6)';
+  g2.lineWidth = 1; g2.strokeStyle = 'rgba(10, 38, 60, .6)';
   g2.setLineDash([2, 5]); g2.beginPath(); g2.arc(0, 0, R + 7, 0, Math.PI * 2); g2.stroke(); g2.setLineDash([]);
   g2.rotate(t * 0.7);
-  g2.strokeStyle = 'rgba(255, 106, 43, .9)'; g2.lineWidth = 1.4;
+  g2.strokeStyle = 'rgba(0, 155, 134, .9)'; g2.lineWidth = 1.4;
   for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2; g2.beginPath(); g2.moveTo(Math.cos(a) * (R + 11), Math.sin(a) * (R + 11)); g2.lineTo(Math.cos(a) * (R + 19), Math.sin(a) * (R + 19)); g2.stroke(); }
   g2.restore();
   // tag: up and to the right, flipped left near the edge
@@ -814,14 +814,14 @@ function reticle(p, rad, t, w) {
   const flip = p.sx + R + 40 + tw2 > w;
   const ex = p.sx + (flip ? -1 : 1) * (R + 26), ey = p.sy - R - 18;
   const bx = flip ? ex - tw2 : ex;
-  g2.strokeStyle = 'rgba(255, 106, 43, .8)'; g2.lineWidth = 1;
+  g2.strokeStyle = 'rgba(0, 155, 134, .8)'; g2.lineWidth = 1;
   g2.beginPath(); g2.moveTo(p.sx + (flip ? -1 : 1) * (R * 0.72), p.sy - R * 0.72); g2.lineTo(ex, ey); g2.lineTo(flip ? bx : bx + tw2, ey); g2.stroke();
-  g2.fillStyle = 'rgba(18, 19, 20, .86)';
+  g2.fillStyle = 'rgba(255, 255, 255, .94)';
   g2.fillRect(bx, ey - 36, tw2, 34);
   g2.strokeRect(bx + 0.5, ey - 35.5, tw2 - 1, 33);
   g2.fillStyle = HOT; g2.fillRect(bx, ey - 36, 3, 34);
-  g2.fillStyle = '#ffffff'; g2.fillText(line1, bx + 10, ey - 22);
-  g2.fillStyle = 'rgba(149, 155, 157, .95)'; g2.fillText(line2, bx + 10, ey - 7);
+  g2.fillStyle = '#0a263c'; g2.fillText(line1, bx + 10, ey - 22);
+  g2.fillStyle = 'rgba(75, 103, 114, .95)'; g2.fillText(line2, bx + 10, ey - 7);
 }
 
 // solo: the wheel (rings, key names round the edge), the constellation lines and the brightest stars' names
@@ -843,7 +843,7 @@ function drawChart(proj, pa, now) {
   };
   g2.lineWidth = 1;
   const rings = map.tab === 'similar' ? [0.97, 1.53, 2.1] : [1, 2, 3, 4].map(ringR);
-  rings.forEach((R, i) => ring(R, `rgba(170, 176, 178, ${(0.32 - i * 0.05) * k})`, i % 2 ? [3, 6] : null));
+  rings.forEach((R, i) => ring(R, `rgba(30, 84, 98, ${(0.32 - i * 0.05) * k})`, i % 2 ? [3, 6] : null));
   // spokes for the 12 slots, and their names
   g2.font = '600 11px Archivo, sans-serif';
   g2.textAlign = 'center';
@@ -851,7 +851,7 @@ function drawChart(proj, pa, now) {
   for (let s = 0; s < 12; s++) {
     const ang = (s * Math.PI) / 6;
     const q0 = proj(Math.sin(ang) * 0.2, y, -Math.cos(ang) * 0.2), q1 = proj(Math.sin(ang) * outer, y, -Math.cos(ang) * outer);
-    if (q0 && q1) { g2.strokeStyle = `rgba(170, 176, 178, ${0.12 * k})`; g2.beginPath(); g2.moveTo(q0[0], q0[1]); g2.lineTo(q1[0], q1[1]); g2.stroke(); }
+    if (q0 && q1) { g2.strokeStyle = `rgba(30, 84, 98, ${0.12 * k})`; g2.beginPath(); g2.moveTo(q0[0], q0[1]); g2.lineTo(q1[0], q1[1]); g2.stroke(); }
     if (!t) continue;
     const ql = proj(Math.sin(ang) * (outer + 0.22), y, -Math.cos(ang) * (outer + 0.22));
     if (!ql) continue;
@@ -861,15 +861,15 @@ function drawChart(proj, pa, now) {
       const num = ((f + 7) % 12) + 1;
       label = t.scale === 'minor' ? `${num}A ${fmtKey({ key: Keys.PITCHES[(maj + 9) % 12], scale: 'minor' })}` : `${num}B ${fmtKey({ key: Keys.PITCHES[maj], scale: 'major' })}`;
     } else label = Keys.PITCHES[(Keys.pitchClass(t.key) + s) % 12];
-    g2.fillStyle = s === 0 ? `rgba(255, 106, 43, ${k})` : s === 1 || s === 11 ? `rgba(228, 230, 230, ${0.85 * k})` : `rgba(149, 155, 157, ${0.6 * k})`;
+    g2.fillStyle = s === 0 ? `rgba(0, 155, 134, ${k})` : s === 1 || s === 11 ? `rgba(10, 38, 60, ${0.85 * k})` : `rgba(75, 103, 114, ${0.6 * k})`;
     g2.fillText(label, ql[0], ql[1]);
   }
   // ring numbers (matches: how far off)
-  if (map.tab !== 'similar') [1, 2, 3, 4].forEach((c) => { const q = proj(0.06, y, -ringR(c) + 0.02); if (q) { g2.fillStyle = `rgba(149, 155, 157, ${0.7 * k})`; g2.fillText(String(c), q[0] + 8, q[1] - 3); } });
+  if (map.tab !== 'similar') [1, 2, 3, 4].forEach((c) => { const q = proj(0.06, y, -ringR(c) + 0.02); if (q) { g2.fillStyle = `rgba(75, 103, 114, ${0.7 * k})`; g2.fillText(String(c), q[0] + 8, q[1] - 3); } });
   g2.textAlign = 'left';
   // constellation: thin lines
   if (map.solo && map.pts.length > 1) {
-    for (const [wid, col] of [[1, `rgba(228, 230, 230, ${0.6 * k})`]]) {
+    for (const [wid, col] of [[1, `rgba(10, 38, 60, ${0.6 * k})`]]) {
       g2.lineWidth = wid; g2.strokeStyle = col;
       g2.beginPath();
       for (const [i, j] of map.edges) {
@@ -893,7 +893,7 @@ function drawChart(proj, pa, now) {
         const bx = p.sx + radiusOf(p) + 7, by = p.sy - 8, bw = g2.measureText(text).width, bh = 15;
         if (taken.some((b) => bx < b[0] + b[2] && bx + bw > b[0] && by < b[1] + b[3] && by + bh > b[1])) return;
         taken.push([bx, by, bw, bh]);
-        g2.fillStyle = i === map.step ? HOT : 'rgba(228, 230, 230, .85)';
+        g2.fillStyle = i === map.step ? HOT : 'rgba(10, 38, 60, .85)';
         g2.fillText(text, bx, p.sy + 4);
       });
     }

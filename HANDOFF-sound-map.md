@@ -432,3 +432,7 @@ flah: "make a mac compatible version of the latest version, keep them both maint
 
 ### 0.2.1 (2026-12-23): click empty space on the map to let go
 - `letGo` in map.js: clears the anchor, the selection and the picked folders. not on a drag, a shift-click, or a click that closes a menu. what's playing keeps playing, other filters stay.
+
+### 0.2.2 (2026-12-23): light look
+- flah on the graphite + orange look: "pitch black", steps back. asked for: sleek, minimalist, **lighter colours with seafoam teal accents**. so: soft white, navy type, teal = playing / on / changed, no orange. tokens at the top of style.css, HOT + COLORS in app.js, the map's own colours in map.js, window colours in main.js, installer art in `build/`.
+- sound colours are darker now so they show on white. keys went from teal to blue so they don't mix with the accent.
