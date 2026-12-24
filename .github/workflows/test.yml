@@ -3,12 +3,13 @@
 # -ios branches (mobile/ci/results.sh), the apps under the run's artifacts
 name: test
 on:
-  push: { branches: [main] }
+  push: { branches: [main, 'try-*'] } # try-pc, try-android, try-ios: just that one, without stopping what main is running
   workflow_dispatch:
-concurrency: { group: test, cancel-in-progress: true }
+concurrency: { group: "test-${{ github.ref_name }}", cancel-in-progress: true }
 permissions: { contents: write }
 jobs:
   pc:
+    if: ${{ !startsWith(github.ref_name, 'try-') || github.ref_name == 'try-pc' }}
     strategy: { fail-fast: false, matrix: { include: [{ os: windows-latest, name: windows }, { os: macos-latest, name: mac }] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
@@ -43,6 +44,7 @@ jobs:
         with: { name: sample shelf mac, path: dist/*.dmg }
 
   android:
+    if: ${{ !startsWith(github.ref_name, 'try-') || github.ref_name == 'try-android' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -102,6 +104,7 @@ jobs:
         with: { name: sample shelf android, path: "mobile/sample shelf.apk" }
 
   ios:
+    if: ${{ !startsWith(github.ref_name, 'try-') || github.ref_name == 'try-ios' }}
     runs-on: macos-latest
     timeout-minutes: 60
     steps:

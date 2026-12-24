@@ -66,8 +66,8 @@
     check('similar finds its own kind', map.list.slice(0, 4).filter((r) => r._sound === 'kick').length >= 2, map.list.slice(0, 4).map((r) => r.name).join(', '));
     // two loops at once, on one beat
     const lp = (s) => state.all.find((r) => r.name.startsWith(s));
-    await play(lp('synth loop 100'), { toggle: false }); await hold(); await play(lp('drum loop 110'), { toggle: false }); await sleep(600);
-    check('hold keeps a loop under the next', held && live && held.deck !== live.deck && Math.abs(live.rate - 100 / 110) < 1e-6);
+    await play(lp('synth loop 100'), { toggle: false }); await hold(); await play(lp('drum loop 110'), { toggle: false }); await until(() => held && live, 5);
+    check('hold keeps a loop under the next', held && live && held.deck !== live.deck && Math.abs(live.rate - 100 / 110) < 1e-6, JSON.stringify({ held: held && held.rec.name, live: live && live.rec.name, rate: live && live.rate, to: targetBpm(), decks: decks.length, ctx: ctx.state, says: $('#status').textContent }));
     letHeld(); stop(); setAnchor(dot.r); await play(dot.r, { toggle: false });
     await stage('pick', 2500);
     const loop = state.all.find((r) => r.name.startsWith('synth loop 100'));

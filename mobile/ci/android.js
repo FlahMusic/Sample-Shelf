@@ -34,12 +34,18 @@ async function find(rx, secs) { for (const t = Date.now(); Date.now() - t < secs
     process.exit(selfOk ? 0 : 1);
   }
 
+  // the emulator has died in here: what it said last, and whether it ran out of memory
+  const sh = (c) => { try { return execFileSync('bash', ['-c', c], { encoding: 'utf8', timeout: 20e3 }); } catch (e) { return String(e.stdout || e.message); } };
+  const note = (s) => fs.appendFileSync(path.join(out, 'real.txt'), `${new Date().toISOString().slice(11, 19)} ${s}\n`);
+  const lc = spawn('adb', ['logcat', '-v', 'time', '*:W', 'Capacitor/Console:I']);
+  lc.stdout.pipe(fs.createWriteStream(path.join(out, 'real-logcat.txt')));
+  const beat = setInterval(() => note(sh("adb devices | sed -n 2p; ps -eo rss,pcpu,etime,comm | grep -i qemu; free -m | sed -n 2p").replace(/\s+/g, ' ')), 5000);
   try {
-    adb('install', '-r', apk);
+    note('install'); adb('install', '-r', apk);
     adb('shell', 'mkdir', '-p', '/sdcard/Music/pack');
     const dir = path.join(__dirname, '..', 'test-sounds');
     for (const f of fs.readdirSync(dir)) adb('push', path.join(dir, f), '/sdcard/Music/pack/' + f);
-    start();
+    note('start'); start(); note('started'); shot('real-start');
     const add = await find(/^add folder/i, 40);
     check('real app asks for a folder', add);
     if (add) tap(add);
@@ -82,6 +88,8 @@ async function find(rx, secs) { for (const t = Date.now(); Date.now() - t < secs
     check('share opens the share sheet', share && /chooser|resolver|intentresolver/i.test(top), top.trim().slice(0, 120));
     shot('real-share');
   } catch (e) { check('real app test ran', false, e.message.slice(0, 300)); shot('real-stuck'); }
+  clearInterval(beat); lc.kill();
+  if (lines.some((l) => l.startsWith('FAIL'))) note(sh("adb devices; ps -eo pid,rss,comm | sort -k2 -nr | head -8; sudo dmesg | tail -25; ls -la /tmp/android-* ~/.android/avd 2>/dev/null | head -30"));
   fs.appendFileSync(path.join(out, 'results.txt'), '\n' + lines.join('\n') + '\n');
   process.exit(!lines.some((l) => l.startsWith('FAIL')) ? 0 : 1);
 })();
