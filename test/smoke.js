@@ -1,0 +1,118 @@
+// the whole app from an empty shelf, in a window nobody sees: scan made-up sounds, map, clicks, playing, stretching,
+// converting, searching. run: electron test/smoke.js [out folder]. SHELF = the app to test (default: this folder),
+// MODELS = a folder that already has the sound models (else it downloads them, like a first scan does)
+const e = require('electron');
+const fs = require('fs'), os = require('os'), path = require('path');
+const { sounds } = require('./sounds');
+
+const APP = process.env.SHELF || path.join(__dirname, '..');
+const OUT = path.resolve(process.argv.slice(2).find((a) => !a.startsWith('-') && !a.endsWith('smoke.js')) || path.join(os.tmpdir(), 'shelf-test'));
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'shelf-'));
+const P = (...a) => path.join(TMP, ...a);
+fs.mkdirSync(OUT, { recursive: true });
+for (const d of ['data', 'music', 'pack']) fs.mkdirSync(P(d));
+const list = sounds();
+for (const s of list) { fs.mkdirSync(P('pack', s.type), { recursive: true }); fs.writeFileSync(P('pack', s.type, s.name), s.wav); }
+fs.writeFileSync(P('pack', 'broken.wav'), 'not audio');
+if (process.env.MODELS) fs.cpSync(process.env.MODELS, P('data', 'models'), { recursive: true });
+fs.writeFileSync(P('data', 'shelf.json'), JSON.stringify({ libDir: P('music', 'Sample Shelf'), roots: [P('pack')], hidden: [], skip: [], prefs: { autoplay: true, view: 'list' }, setups: {}, files: {} }));
+
+const real = e.BrowserWindow;
+let win = null;
+const drags = [];
+class Hidden extends real {
+  constructor(o) {
+    super({ ...o, show: false, skipTaskbar: true, width: 1440, height: 880, webPreferences: { ...o.webPreferences, backgroundThrottling: false, offscreen: true } });
+    win = this;
+    this.webContents.startDrag = (d) => drags.push(d.files);
+    this.webContents.on('console-message', (ev) => { if (ev.level === 'error') errors.push(ev.message); });
+  }
+  show() {}
+  focus() {}
+}
+const M = require('module'), load = M._load;
+M._load = function (n, ...a) { const m = load.call(this, n, ...a); return n === 'electron' ? new Proxy(m, { get: (t, k) => (k === 'BrowserWindow' ? Hidden : t[k]) }) : m; };
+e.app.commandLine.appendSwitch('mute-audio');
+e.app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+e.app.setPath('userData', P('data'));
+e.app.setPath('music', P('music'));
+
+const errors = [], results = [];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ev = (code) => win.webContents.executeJavaScript(code, true);
+const until = async (code, secs) => { for (const t = Date.now(); Date.now() - t < secs * 1000; await sleep(150)) if (await ev(code)) return true; return false; };
+const check = (name, ok, more = '') => { results.push({ name, ok: !!ok, more: String(more) }); console.log((ok ? 'ok    ' : 'FAIL  ') + name + (more === '' ? '' : ' · ' + more)); };
+const shot = async (n) => { await sleep(250); fs.writeFileSync(path.join(OUT, n + '.png'), (await win.webContents.capturePage()).toPNG()); };
+const click = async (x, y) => { const a = { x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1 }; win.webContents.sendInputEvent({ type: 'mouseMove', ...a }); await sleep(60); win.webContents.sendInputEvent({ type: 'mouseDown', ...a }); await sleep(30); win.webContents.sendInputEvent({ type: 'mouseUp', ...a }); };
+const files = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { recursive: true }).filter((f) => fs.statSync(path.join(d, f)).isFile()) : []);
+const spot = (what) => ev(`(() => { const o = ${what}, q = proj(o.x, o.y, o.z), b = canvas.getBoundingClientRect(); return [q[0] + b.left, q[1] + b.top]; })()`);
+
+async function run() {
+  while (!win) await sleep(50);
+  if (win.webContents.isLoading()) await new Promise((r) => win.webContents.once('did-finish-load', r));
+  await until("typeof map !== 'undefined' && !!state.settings.roots.length", 20);
+  check('opens', await ev("!!document.querySelector('#mapView')"));
+  const t0 = Date.now();
+  await ev('window.shelf.scan({})');
+  const N = list.length;
+  const tell = setInterval(() => ev("state.all.length + ' in, ' + state.all.filter((r) => r.mx != null).length + ' placed, scanning ' + state.scanning + ', ' + map.progress + ' ' + $('#progLabel').textContent").then((x) => console.log('      ' + x)).catch(() => {}), 8000);
+  await until(`state.all.length >= ${N}`, 90);
+  await until(`!state.scanning && !map.progress && state.all.filter((r) => r.mx != null).length >= ${N}`, 200);
+  clearInterval(tell);
+  check('scan finds every sound', await ev(`state.all.filter((r) => !r.error).length === ${N}`), `${await ev('state.all.length')} in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  check('a broken file is only marked', await ev('state.all.filter((r) => r.error).length === 1'));
+  check('scan writes no audio', files(P('music')).length === 0, files(P('music')).slice(0, 3).join(', '));
+  check('sounds told apart', (await ev("state.all.filter((r) => r._sound).length")) >= N * 0.95);
+  const bpms = await ev("state.all.filter((r) => r._kind === 'loop').map((r) => [r.name, r.bpm])");
+  check('loop tempos', bpms.length === 20 && bpms.every(([n, b]) => Math.abs(b - +n.match(/(\d+)bpm/)[1]) < 0.6), bpms.length);
+  await shot('list');
+  await ev("$('#q').value = 'kick'; refilter()");
+  check('search', (await ev('state.view.length')) === 10);
+  await ev("$('#q').value = ''; refilter()");
+
+  await ev("setMode('map')"); await sleep(900);
+  check('everything measured is on the map', (await ev('map.pts.length')) === N, await ev("map.isles.map((i) => i.sound + ' ' + i.n).join(', ')"));
+  check('dots keep their distance', await ev('(() => { let m = 9; for (const c of map.cells) for (const a of c.pts) for (const b of c.pts) if (a !== b) m = Math.min(m, Math.hypot(a.cx - b.cx, a.cz - b.cz)); return m > 0.17; })()'));
+  await shot('map');
+  await ev("window._c = map.cells.find((c) => c.sound === 'kick')");
+  for (let i = 0; i < 3 && !(await ev('(() => { const q = proj(_c.x, _c.y, _c.z); return (pxScale * _c.R) / q[2] > Math.min(VW, VH) * 0.26; })()')); i++) { await click(...await spot('_c')); await sleep(900); }
+  check('clicking a bubble goes in', await ev('(() => { const q = proj(_c.x, _c.y, _c.z); return (pxScale * _c.R) / q[2] > Math.min(VW, VH) * 0.26; })()'));
+  await click(...await spot('_c.pts[3]')); await sleep(900);
+  check('clicking a dot picks that dot', await ev('map.anchor === _c.pts[3].r'));
+  check('and plays it', await until('last && last.rec === map.anchor', 8));
+  check('similar finds its own kind', await ev("map.list.slice(0, 5).filter((r) => r._sound === 'kick').length >= 3"), await ev("map.list.slice(0, 5).map((r) => r.name).join(', ')"));
+  await shot('pick');
+  // a spot with nothing under it
+  const empty = await ev('(() => { const b = canvas.getBoundingClientRect(); for (let y = 80; y < VH - 60; y += 9) for (let x = 12; x < VW - 12; x += 9) if (!hit(x, y, 14) && !hitCell(x, y)) return [b.left + x, b.top + y]; })()');
+  await click(...empty); await sleep(500);
+  check('clicking space lets go', await ev('!map.anchor && !state.sel.size'));
+  await ev("$('#recenter').click()"); await sleep(800);
+  check('recentre', await ev('Math.abs(map.cam.dist - map.homeDist) < 0.01'));
+  await ev("(() => { const r = state.all.find((r) => r.name.startsWith('synth loop 110')); map.tab = 'fits'; setAnchor(r); })()"); await sleep(300);
+  check('matches', (await ev('map.list.length')) > 0, await ev("map.list.slice(0, 3).map((r) => r.name).join(', ')"));
+  await ev('toggleSolo()'); await sleep(1000); await shot('solo'); await ev('toggleSolo()');
+
+  // stretch + transpose: the file you'd drag, its length and its pitch
+  const got = await ev("(async () => { const r = state.all.find((r) => r.name.startsWith('synth loop 100')); const o = await window.shelf.render(r.id, 'test', { rate: 1.25, semis: 3, formant: false, drums: false }); const x = o.chans[0]; let p = 0; for (const v of x) p = Math.max(p, Math.abs(v)); return { n: x.length / o.rate, was: r.duration, p }; })()");
+  check('stretch makes the right length', Math.abs(got.n - got.was / 1.25) < 0.002 && got.p > 0.1, `${got.was.toFixed(2)} s to ${got.n.toFixed(2)} s`);
+
+  const conv = await ev(`window.shelf.convRun('convert', ${JSON.stringify([P('pack', 'kick')])})`).catch((x) => ({ error: x.message }));
+  check('convert runs only when asked', !conv.error && files(P('music')).every((f) => /converted/.test(f)), JSON.stringify(conv).slice(0, 120));
+
+  await ev("setAnchor(null); setMode('map'); window._ms = []; for (let i = 0; i < 30; i++) { const t = performance.now(); hover({ x: 300 + i * 20, y: 400, on: true }); paint(); _ms.push(performance.now() - t); }");
+  const ms = await ev('_ms.sort((a, b) => a - b)[15]');
+  check('a frame is quick', ms < 16, ms.toFixed(1) + ' ms');
+  check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));
+}
+const late = setTimeout(() => { check('finished in time', false); finish(); }, 400e3);
+function finish() {
+  clearTimeout(late);
+  const bad = results.filter((r) => !r.ok).length;
+  fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ platform: process.platform + ' ' + process.arch, bad, results }, null, 1));
+  console.log(bad ? `${bad} failed` : 'all good');
+  e.app.once('will-quit', () => { try { fs.rmSync(TMP, { recursive: true, force: true }); } catch {} });
+  e.app.exit(bad ? 1 : 0);
+  try { fs.rmSync(TMP, { recursive: true, force: true }); } catch {}
+}
+require(path.join(APP, 'main.js'));
+e.app.whenReady().then(run).catch((x) => check('test ran', false, x.stack)).then(finish);

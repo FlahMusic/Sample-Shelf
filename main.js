@@ -175,13 +175,13 @@ async function confirm(message, detail, okLabel) {
 function createWindow() {
   win = new BrowserWindow({
     width: 1320, height: 820, minWidth: 900, minHeight: 460,
-    backgroundColor: '#1d3a45',
+    backgroundColor: '#123a5e',
     title: 'Sample Shelf',
     // the header is the title bar. windows draws its buttons on top at the right, in the header's colours;
     // a mac keeps its three buttons at the left, inside the header
     ...(process.platform === 'darwin'
       ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 17 } }
-      : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#1d3a45', symbolColor: '#d8ebea', height: 50 } }),
+      : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#123a5e', symbolColor: '#e6f4f8', height: 50 } }),
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
   });
