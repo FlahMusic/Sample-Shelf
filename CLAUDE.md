@@ -27,7 +27,7 @@ current task: read `HANDOFF-sound-map.md` first. it has the plan, the open quest
 - `mobile/` is the android + iphone app: the same pages (`renderer/`, `PHONE` in app.js / map.js) and shared code from `lib/`, with its own backend (`mobile/src/phone.js` = main.js + preload.js for a phone), worker (`ear.js`), layout (`phone.css`) and native folder picker (`mobile/plugin`). every change goes to it too (flah's standing rule).
 - a new `window.shelf` call needs a phone version in phone.js. shared code can't use node beyond what `mobile/src/node-bits.js` fakes.
 - on this pc: `node mobile/build.js --test`, then `electron mobile/test-here.js [out]` (`SIZE=844x390` = sideways).
-- every push to main runs `.github/workflows/test.yml`: windows, mac, android emulator, iphone simulator. results + screenshots: `git fetch origin test-results`, then `git show FETCH_HEAD:run.txt` (and results-*/results.txt, *.png). look at them after every push. the apps are under the run's artifacts (30+ days, needs a github login).
+- every push to main runs `.github/workflows/test.yml`: windows, mac, android emulator, iphone simulator. results + screenshots land in branches `results-windows`, `-mac`, `-android`, `-ios`: `git fetch origin results-ios`, then `git show FETCH_HEAD:run.txt` (and results.txt, *.png). look at them after every push. the apps are under the run's artifacts (30+ days, needs a github login).
 - android / ios projects aren't in git, `mobile/ci/native.sh` makes them there. flah only tests on windows.
 - never tested: a real iphone, iphone's folder picker, share into a daw on a phone.
 

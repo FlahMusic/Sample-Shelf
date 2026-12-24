@@ -5,9 +5,9 @@ const fs = require('fs'), path = require('path');
 const follow = require('./log');
 const [, , testApk, apk, out] = process.argv, ID = 'com.flahmusic.sampleshelf';
 fs.mkdirSync(out, { recursive: true });
-const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1e8 });
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1e8, timeout: 90e3 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const shot = (n) => { try { fs.writeFileSync(path.join(out, n + '.png'), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 })); } catch (e) { console.log(e.message); } };
+const shot = (n) => { try { fs.writeFileSync(path.join(out, n + '.png'), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8, timeout: 30e3 })); } catch (e) { console.log(e.message); } };
 const start = () => adb('shell', 'am', 'start', '-W', '-n', `${ID}/.MainActivity`);
 // what's on screen: [{ text, x, y }]
 function screen() {
@@ -26,10 +26,11 @@ async function find(rx, secs) { for (const t = Date.now(); Date.now() - t < secs
   adb('install', '-r', testApk);
   adb('logcat', '-c');
   const log = spawn('adb', ['logcat', '-v', 'raw', 'Capacitor/Console:*', 'Capacitor:*', 'AndroidRuntime:E', 'chromium:E', '*:S']);
-  const first = follow(log, out, shot, 420);
+  const first = follow(log, out, shot, 300);
   start();
   const selfOk = await first;
-  adb('uninstall', ID);
+  try { fs.writeFileSync(path.join(out, 'logcat.txt'), adb('logcat', '-d', '-v', 'brief').split('\n').filter((l) => /apacitor|chromium|AndroidRuntime|sampleshelf|WebView/.test(l)).slice(-300).join('\n')); } catch (e) { console.log(e.message); }
+  try { adb('uninstall', ID); } catch (e) { console.log(e.message); }
 
   try {
     adb('install', '-r', apk);

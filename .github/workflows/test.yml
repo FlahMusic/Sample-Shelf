@@ -1,11 +1,12 @@
 # builds and tests every version on github's machines after each push: windows, mac, android (emulator), iphone
-# (simulator). results + screenshots land in the test-results branch, the apps under the run's artifacts
+# (simulator). results + screenshots land in the results-windows, -mac, -android and
+# -ios branches (mobile/ci/results.sh), the apps under the run's artifacts
 name: test
 on:
   push: { branches: [main] }
   workflow_dispatch:
 concurrency: { group: test, cancel-in-progress: true }
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   pc:
     strategy: { fail-fast: false, matrix: { include: [{ os: windows-latest, name: windows }, { os: macos-latest, name: mac }] } }
@@ -34,8 +35,9 @@ jobs:
       - if: ${{ failure() }}
         run: for f in out/results.txt out/build.txt out/built/results.txt; do test ! -f $f || bash mobile/ci/why.sh $f; done
       - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with: { name: "results-${{ matrix.name }}", path: out }
+        env: { TOKEN: "${{ github.token }}", JOB: "${{ job.status }}" }
+        shell: bash
+        run: bash mobile/ci/results.sh ${{ matrix.name }}
       - if: ${{ !cancelled() && matrix.name == 'mac' }}
         uses: actions/upload-artifact@v4
         with: { name: sample shelf mac, path: dist/*.dmg }
@@ -63,6 +65,7 @@ jobs:
         run: bash mobile/ci/why.sh out/build.txt
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 22
         with:
           api-level: 35
           arch: x86_64
@@ -72,10 +75,11 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: node mobile/ci/android.js mobile/test.apk "mobile/sample shelf.apk" out
       - if: ${{ failure() }}
-        run: test ! -f out/results.txt || bash mobile/ci/why.sh out/results.txt
+        run: for f in out/results.txt out/logcat.txt; do test ! -f $f || bash mobile/ci/why.sh $f; done
       - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with: { name: results-android, path: out }
+        env: { TOKEN: "${{ github.token }}", JOB: "${{ job.status }}" }
+        shell: bash
+        run: bash mobile/ci/results.sh android
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with: { name: sample shelf android, path: "mobile/sample shelf.apk" }
@@ -107,22 +111,9 @@ jobs:
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath dev CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error|BUILD|FAILED" | tail -30 | tee -a ../out/build.txt
           mkdir Payload && cp -r dev/Build/Products/Release-iphoneos/App.app Payload/ && zip -qr "sample shelf.ipa" Payload
       - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with: { name: results-ios, path: out }
+        env: { TOKEN: "${{ github.token }}", JOB: "${{ job.status }}" }
+        shell: bash
+        run: bash mobile/ci/results.sh ios
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with: { name: sample shelf iphone, path: "mobile/sample shelf.ipa" }
-
-  # one branch with only the newest results in it, so it never grows
-  results:
-    needs: [pc, android, ios]
-    if: ${{ always() }}
-    runs-on: ubuntu-latest
-    permissions: { contents: write }
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { pattern: results-*, path: all }
-      - run: |
-          cd all && echo "${{ github.sha }} pc ${{ needs.pc.result }} android ${{ needs.android.result }} ios ${{ needs.ios.result }}" > run.txt
-          git init -q -b test-results && git config user.name "github-actions" && git config user.email "github-actions@users.noreply.github.com"
-          git add -A && git commit -qm "test results" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" test-results
