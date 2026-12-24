@@ -18,5 +18,6 @@ android {
 repositories { google(); mavenCentral() }
 dependencies {
     implementation project(':capacitor-android')
+    implementation "androidx.appcompat:appcompat:${rootProject.hasProperty('androidxAppCompatVersion') ? rootProject.ext.androidxAppCompatVersion : '1.8.0'}"
     implementation "androidx.core:core:${rootProject.hasProperty('androidxCoreVersion') ? rootProject.ext.androidxCoreVersion : '1.19.1'}"
 }

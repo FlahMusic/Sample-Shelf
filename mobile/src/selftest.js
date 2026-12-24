@@ -34,6 +34,8 @@
     await toggleScan();
     check('scan finds every sound', await until(() => state.all.length >= list.length && !state.scanning && state.all.filter((r) => r.mx != null).length >= good.length && !map.progress, 240), `${state.all.filter((r) => !r.error).length} in ${((Date.now() - t0) / 1000).toFixed(0)} s · ${state.all.filter((r) => r.error && r.name !== 'broken.wav').slice(0, 2).map((r) => r.error).join(', ')}`);
     check('a broken file is only marked', state.all.filter((r) => r.error).length === 1);
+    const own = state.all.filter((r) => /\.(mp3|flac)$/.test(r.name));
+    check('mp3 and flac', own.length === 2 && own.every((r) => !r.error && r.feat && Math.abs(r.duration - 0.9) < 0.1), own.map((r) => r.error || r.duration.toFixed(2)).join(', '));
     const loops = state.all.filter((r) => r._kind === 'loop');
     check('loop tempos', loops.length === 10 && loops.every((r) => Math.abs(r.bpm - +r.name.match(/(\d+)bpm/)[1]) < 0.6), loops.length);
     setMode('list'); refilter(); await stage('list', 2500);

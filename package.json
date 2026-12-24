@@ -1,6 +1,6 @@
 {
   "name": "sample-shelf",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "sorts samples by bpm, key and type, previews them and drags them into your daw",
   "author": "FlahMusic",
   "license": "AGPL-3.0-or-later",
@@ -53,6 +53,10 @@
         "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**",
         "!node_modules/ffprobe-static/bin/{darwin,linux}/**",
         "!node_modules/ffprobe-static/bin/win32/ia32/**"
+      ],
+      "extraFiles": [
+        "LICENSE",
+        "THIRD-PARTY.txt"
       ]
     },
     "nsis": {
@@ -64,10 +68,6 @@
       ],
       "shortcutName": "sample shelf"
     },
-    "extraFiles": [
-      "LICENSE",
-      "THIRD-PARTY.txt"
-    ],
     "mac": {
       "target": [
         {
@@ -83,7 +83,12 @@
       "files": [
         "!node_modules/onnxruntime-node/bin/napi-v6/{win32,linux}/**",
         "!node_modules/ffprobe-static/bin/{win32,linux}/**"
-      ]
+      ],
+      "extraResources": [
+        "LICENSE",
+        "THIRD-PARTY.txt"
+      ],
+      "hardenedRuntime": false
     }
   }
 }

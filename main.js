@@ -219,7 +219,7 @@ function addRoots(dirs) {
 }
 // folders dropped on the window
 ipcMain.handle('add-roots', (_e, dirs) => addRoots(dirs.filter((d) => { try { return path.isAbsolute(d) && fs.statSync(d).isDirectory(); } catch { return false; } })));
-ipcMain.handle('licenses', () => shell.openPath(path.join(app.isPackaged ? path.dirname(process.execPath) : __dirname, 'THIRD-PARTY.txt')));
+ipcMain.handle('licenses', () => shell.openPath(path.join(!app.isPackaged ? __dirname : process.platform === 'darwin' ? process.resourcesPath : path.dirname(process.execPath), 'THIRD-PARTY.txt')));
 // removing a folder takes its files off the shelf too (unless another folder still holds them)
 ipcMain.handle('remove-root', async (_e, root) => {
   const rest = db.roots.filter((x) => x !== root);

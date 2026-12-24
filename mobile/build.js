@@ -33,6 +33,8 @@ const bits = { name: 'node bits', setup(b) {
     fs.mkdirSync(dir);
     const list = sounds(5);
     for (const s of list) fs.writeFileSync(path.join(dir, s.name), s.wav);
+    // these the phone has to decode itself
+    for (const name of fs.readdirSync(here('src', 'test'))) { fs.copyFileSync(here('src', 'test', name), path.join(dir, name)); list.push({ type: 'keys', name }); }
     fs.writeFileSync(path.join(dir, 'broken.wav'), 'not audio');
     fs.writeFileSync(path.join(dir, 'list.json'), JSON.stringify([...list.map(({ type, name, loop, bpm }) => ({ type, name, loop, bpm })), { type: '', name: 'broken.wav' }]));
     fs.copyFileSync(here('src', 'selftest.js'), out('renderer', 'selftest.js'));

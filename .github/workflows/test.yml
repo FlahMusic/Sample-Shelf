@@ -97,8 +97,9 @@ jobs:
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath sim CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error|warning: unre|BUILD|FAILED" | tail -60 | tee -a ../out/build.txt
           test -d sim/Build/Products/Debug-iphonesimulator/App.app
       - run: node mobile/ci/ios.js mobile/sim/Build/Products/Debug-iphonesimulator/App.app out
+        timeout-minutes: 14
       - if: ${{ failure() }}
-        run: bash mobile/ci/why.sh out/build.txt; test ! -f out/results.txt || bash mobile/ci/why.sh out/results.txt
+        run: bash mobile/ci/why.sh out/build.txt; for f in out/steps.txt out/results.txt out/device.log; do test ! -f $f || bash mobile/ci/why.sh $f; done
       - name: the iphone app itself, unsigned
         if: ${{ !cancelled() }}
         run: |
