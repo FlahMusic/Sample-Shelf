@@ -94,7 +94,7 @@ async function run() {
   check('a cell you type in stays', await ev("!state.playingId && document.activeElement.className === 'cell-edit' && document.activeElement.value === 'D'"));
   await key('Enter');
   check('and keeps what you typed', await until("state.all.find((r) => r.name === 'keys C.wav').key === 'D'", 3));
-  await key('Z', 'control');
+  await key('Z', process.platform === 'darwin' ? 'meta' : 'control');
   check('undo', await until("state.all.find((r) => r.name === 'keys C.wav').key === 'C'", 3));
   check('no made-up keys on drum loops', await ev("state.all.filter((r) => r.name.startsWith('drum loop')).every((r) => !fmtKeyShown(r) && !keyNow(r))"));
   // hold: two loops at once, one tempo, on the same beat
