@@ -71,10 +71,12 @@ const wrap12 = (s) => { const d = ((s % 12) + 12) % 12; return d > 5 ? d - 12 : 
 // landing a fifth away (next on the camelot wheel) also works, for half a step more. under the key lock,
 // what the lock moves a loop by counts too: a loop moved +1 is a closer fit than one moved +6.
 // FREE = the anchor has no key (nothing to go by), null = r has none
+// drums go with any key. (in similar only when the picked one is a drum: a pad's list shouldn't fill up with kicks)
+const drum = (r) => r._drum || DRUMS.has(r._sound);
 const FREE = { shift: 0, moved: 0, cost: 0, fifth: false, free: true };
 function keyOff(a, r) {
   const t = keyOf(a);
-  if (!t) return FREE;
+  if (!t || drum(a) || (map.tab === 'fits' && drum(r))) return FREE;
   const k = keyOf(r);
   if (!k || !t.scale !== !k.scale) return null;
   const x = xposeFor(r);
@@ -91,7 +93,7 @@ const keyOk = (ko) => map.maxShift >= 6 || (!!ko && (ko.free || Math.abs(ko.shif
 // tempo in the same units as the key: 12 x octaves of stretch, so a 6% stretch counts about 1 (a 6% speed
 // change is about a semitone). bpm sync on: how far it gets stretched; off: within 6% or half / double
 function tempoOff(a, r) {
-  if (state.prefs.sync) return r.bpm ? 12 * Math.abs(Math.log2(rateFor(r))) : 12;
+  if (targetBpm()) return r.bpm ? 12 * Math.abs(Math.log2(rateFor(r))) : 12;
   if (!a.bpm || !r.bpm) return null;
   const off = Keys.bpmFit(a.bpm, r.bpm);
   return off == null ? null : 12 * Math.log2(1 + off);
@@ -157,7 +159,7 @@ let fieldKey = '';
 function matchField() {
   const ps = picks();
   const pr = state.prefs;
-  const key = [ps.map((r) => r.id).join(','), map.tab, map.maxShift, map.cloud.length, map.layout ? 1 : 0, pr.sync, pr.syncBpm, pr.lockKey, pr.lockRoot, pr.lockScale, pr.transpose].join('|');
+  const key = [ps.map((r) => r.id).join(','), map.tab, map.maxShift, map.cloud.length, map.layout ? 1 : 0, targetBpm(), pr.lockKey, pr.lockRoot, pr.lockScale, pr.transpose].join('|');
   if (key === fieldKey) return false;
   fieldKey = key;
   const pts = map.cloud;
@@ -841,6 +843,7 @@ function names(w, h) {
   g2.save();
   g2.textAlign = 'center';
   g2.shadowColor = 'rgba(4, 18, 40, .8)'; g2.shadowBlur = 6;
+  const took = []; // a bubble's name that would sit on another name isn't drawn
   for (const i of map.isles) {
     const q = proj(i.x, 0, i.z), R = q ? (pxScale * i.R) / q[2] : 0;
     if (!q || R > Math.max(w, h) * 0.75) continue;
@@ -852,6 +855,7 @@ function names(w, h) {
     g2.font = `400 ${R > 90 ? 14 : 11}px Michroma, Archivo, sans-serif`;
     g2.fillStyle = '#eaf8fb';
     g2.fillText(i.sound, back[0], y);
+    took.push([back[0], y, g2.measureText(i.sound).width / 2]);
   }
   g2.font = '600 11.5px Archivo, sans-serif';
   for (const c of map.cells) {
@@ -860,6 +864,9 @@ function names(w, h) {
     if (!q || q[0] < 0 || q[0] > w || q[1] < 0 || q[1] > h) continue;
     const R = (pxScale * c.R) / q[2];
     if (R < 34) continue;
+    const half = g2.measureText(c.label).width / 2 + 4, ly = q[1] - R - 3;
+    if (took.some(([x, y, hw]) => Math.abs(x - q[0]) < hw + half && Math.abs(y - ly) < 14)) continue;
+    took.push([q[0], ly, half]);
     g2.globalAlpha = k * Math.min(1, (R - 34) / 14) * 0.95;
     g2.fillStyle = '#d6eef6';
     g2.fillText(c.label, q[0], q[1] - R - 3);
@@ -1047,6 +1054,7 @@ function ground(x, y) {
 function renderSide() {
   const a = map.anchor;
   $('#side').hidden = !a;
+  $('#legend').hidden = map.solo; // the wheel's own names are down there
   const solo = $('#soloBtn');
   solo.classList.toggle('on', map.solo);
   solo.disabled = !a || !map.ptOf.get(a);
@@ -1054,7 +1062,7 @@ function renderSide() {
   let empty = '';
   if (a && !map.list.length) {
     if (map.tab === 'fits' && a._kind !== 'loop') empty = 'only loops have matches';
-    else if (map.tab === 'fits') empty = !state.prefs.sync && !a.bpm ? 'needs a bpm' : 'nothing matches';
+    else if (map.tab === 'fits') empty = !targetBpm() && !a.bpm ? 'needs a bpm' : 'nothing matches';
     else empty = a._z ? 'nothing close' : 'not scanned yet';
   }
   $('#sideEmpty').textContent = empty;
@@ -1153,7 +1161,7 @@ function mapStatus() {
 // ---------- picking + playing ----------
 // select one sample without the list's cursor/range logic
 function pickOnly(r) {
-  state.sel.clear(); state.sel.add(r.id);
+  state.sel.clear(); state.sel.add(r.id); state.cur = r;
   const i = state.view.indexOf(r);
   if (i >= 0) { state.cursor = i; state.rangeStart = i; }
 }
@@ -1184,10 +1192,11 @@ function walk(d) {
   if (!r) return;
   map.hpos = i;
   walking = true;
-  audition(r);
+  if (state.mode === 'map') audition(r);
+  else { const at = state.view.indexOf(r); if (at >= 0) { select(at); scrollTo(at); } play(r, { toggle: false }); }
   walking = false;
   map.step = map.list.indexOf(r);
-  renderSide();
+  if (state.mode === 'map') renderSide();
 }
 
 // a click on empty space: lets go of the picked sound, the selection and the folder, so every colour is back

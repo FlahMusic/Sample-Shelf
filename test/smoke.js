@@ -18,7 +18,9 @@ fs.writeFileSync(P('pack', 'broken.wav'), 'not audio');
 fs.mkdirSync(P('pack', 'mp3s'));
 require('child_process').spawnSync(String(require('ffmpeg-static')).replace('app.asar', 'app.asar.unpacked'), ['-v', 'error', '-i', P('pack', 'kick', 'kick 1.wav'), P('pack', 'mp3s', 'a.flac')], { windowsHide: true });
 if (process.env.MODELS) fs.cpSync(process.env.MODELS, P('data', 'models'), { recursive: true });
-fs.writeFileSync(P('data', 'shelf.json'), JSON.stringify({ libDir: P('music', 'Sample Shelf'), roots: [P('pack')], hidden: [], skip: [P('pack', 'mp3s')], prefs: { autoplay: true, view: 'list' }, setups: {}, files: {} }));
+// it starts on a damaged shelf file: the copy from the last good start has to take over
+fs.writeFileSync(P('data', 'shelf.json'), '{"roots":["cut of');
+fs.writeFileSync(P('data', 'shelf.json.bak'), JSON.stringify({ libDir: P('music', 'Sample Shelf'), roots: [P('pack')], hidden: [], skip: [P('pack', 'mp3s')], prefs: { autoplay: true, view: 'list' }, setups: {}, files: {} }));
 
 const real = e.BrowserWindow;
 let win = null;
@@ -50,11 +52,14 @@ const click = async (x, y) => { const a = { x: Math.round(x), y: Math.round(y), 
 const files = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { recursive: true }).filter((f) => fs.statSync(path.join(d, f)).isFile()) : []);
 const spot = (what) => ev(`(() => { const o = ${what}, q = proj(o.x, o.y, o.z), b = canvas.getBoundingClientRect(); return [q[0] + b.left, q[1] + b.top]; })()`);
 
+const key = async (k, ...mods) => { win.webContents.sendInputEvent({ type: 'keyDown', keyCode: k, modifiers: mods }); await sleep(20); win.webContents.sendInputEvent({ type: 'keyUp', keyCode: k, modifiers: mods }); await sleep(250); };
+
 async function run() {
   while (!win) await sleep(50);
   if (win.webContents.isLoading()) await new Promise((r) => win.webContents.once('did-finish-load', r));
   await until("typeof map !== 'undefined' && !!state.settings.roots.length", 20);
   check('opens', await ev("!!document.querySelector('#mapView')"));
+  check('a damaged shelf comes back from its copy', fs.existsSync(P('data', 'shelf.damaged.json')) && (await ev('state.settings.roots.length')) === 1);
   const t0 = Date.now();
   await ev('window.shelf.scan({})');
   const N = list.length;
@@ -71,7 +76,35 @@ async function run() {
   await shot('list');
   await ev("$('#q').value = 'kick'; refilter()");
   check('search', (await ev('state.view.length')) === (+process.env.EACH || 10));
-  await ev("$('#q').value = ''; refilter()");
+  await ev("$('#q').value = ''; refilter(); document.activeElement.blur()");
+  // the arrows after a search start at its first result, and what the search hides isn't selected any more
+  await ev("select(20); state.sel = new Set(state.view.slice(-3).map((r) => r.id)); $('#q').value = 'kick'; refilter()");
+  const hid = await ev('state.sel.size');
+  await key('Down');
+  check('arrows start at the first result', await ev('state.cursor === 0 && state.playingId === state.view[0].id'));
+  check('hidden sounds let go of', hid === 0, hid);
+  await key('Down'); await key('Left');
+  check('back to the last one played', await ev('state.cursor === 0 && state.playingId === state.view[0].id'));
+  check('the next one is ready', await until('bufs.has(state.view[1].id)', 3));
+  await ev("$('#clearFilters').click()"); await sleep(200);
+  check('clear also clears the search', await ev("$('#q').value === '' && $('#clearFilters').hidden && state.view.length > 30"));
+  // typing in a cell while the sound ends
+  await ev("(() => { const i = state.view.findIndex((r) => r.name === 'keys C.wav'); select(i); scrollTo(i); play(state.view[i], { toggle: false }); editCell(state.view[i], pool.find((e) => +e.dataset.i === i && e.style.display !== 'none').children[4]); document.querySelector('.cell-edit').value = 'D'; })()");
+  await sleep(1600);
+  check('a cell you type in stays', await ev("!state.playingId && document.activeElement.className === 'cell-edit' && document.activeElement.value === 'D'"));
+  await key('Enter');
+  check('and keeps what you typed', await until("state.all.find((r) => r.name === 'keys C.wav').key === 'D'", 3));
+  await key('Z', 'control');
+  check('undo', await until("state.all.find((r) => r.name === 'keys C.wav').key === 'C'", 3));
+  check('no made-up keys on drum loops', await ev("state.all.filter((r) => r.name.startsWith('drum loop')).every((r) => !fmtKeyShown(r) && !keyNow(r))"));
+  // hold: two loops at once, one tempo, on the same beat
+  await ev("(async () => { const f = (n) => state.all.find((r) => r.name.startsWith(n)); await play(f('synth loop 100'), { toggle: false }); await hold(); await play(f('drum loop 110'), { toggle: false }); })()");
+  await sleep(700);
+  const both = await ev("held && live ? (() => { const t = ctx.currentTime + 0.1, b = (p) => posAt(p, t) * p.rec.bpm / 60 % 1; const d = Math.abs(b(held) - b(live)); return { rate: live.rate, off: Math.min(d, 1 - d), decks: held.deck !== live.deck }; })() : null");
+  check('hold keeps a loop under the next', both && both.decks && Math.abs(both.rate - 100 / 110) < 1e-6 && both.off < 0.02, JSON.stringify(both));
+  await shot('hold');
+  await key('Escape'); await key('Escape');
+  check('and lets go', await ev('!held && !live'));
 
   await ev("setMode('map')"); await sleep(900);
   check('everything measured is on the map', (await ev('map.pts.length')) === N, await ev("map.isles.map((i) => i.sound + ' ' + i.n).join(', ')"));
@@ -87,6 +120,7 @@ async function run() {
   check('clicking a dot picks that dot', await ev('map.anchor === _c.pts[3].r'));
   check('and plays it', await until('last && last.rec === map.anchor', 8));
   check('similar finds its own kind', await ev("map.list.slice(0, 5).filter((r) => r._sound === 'kick').length >= 3"), await ev("map.list.slice(0, 5).map((r) => r.name).join(', ')"));
+  check('a pitched sound isn\'t like a drum', await ev("similarTo(state.all.find((r) => r.name === 'keys C.wav')).every((r) => !drum(r))"));
   await shot('pick');
   // the graphics card resets: the map has to come back by itself
   await ev("window._x = gl.getExtension('WEBGL_lose_context'); _x.loseContext()"); await sleep(400);
@@ -114,6 +148,15 @@ async function run() {
   await ev("setAnchor(null); setMode('map'); window._ms = []; for (let i = 0; i < 30; i++) { const t = performance.now(); hover({ x: 300 + i * 20, y: 400, on: true }); paint(); _ms.push(performance.now() - t); }");
   const ms = await ev('_ms.sort((a, b) => a - b)[15]');
   check('a frame is quick', ms < 16, ms.toFixed(1) + ' ms');
+  // a wrong type fixed by hand stays, also when the file gets renamed
+  await ev("(async () => { const r = state.all.find((r) => r.name === 'kick 1.wav'); await edit([r.id], { soundUser: 'fx' }); map.sig = null; refilter(); })()");
+  check('a type you set', await ev("map.isles.some((i) => i.sound === 'fx' && i.n === 1)"));
+  fs.renameSync(P('pack', 'kick', 'kick 1.wav'), P('pack', 'kick', 'renamed.wav'));
+  await ev('window.shelf.scan({})');
+  const re = "state.all.find((r) => r.name === 'renamed.wav')";
+  await until(`!!${re} && !state.scanning && state.all.some((r) => r._gone)`, 60); await sleep(900);
+  check('stays when the file gets renamed', await ev(`${re} && ${re}._sound === 'fx'`));
+  check('a missing file steps aside', await ev("state.all.find((r) => r.name === 'kick 1.wav')._gone && !state.view.some((r) => r.name === 'kick 1.wav') && state.view.some((r) => r.name === 'renamed.wav')"));
   await ev("window.shelf.setPrefs({ test: 7 })");
   check('settings are kept', JSON.parse(fs.readFileSync(P('data', 'prefs.json'), 'utf8')).test === 7);
   check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));

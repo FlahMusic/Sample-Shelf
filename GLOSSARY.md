@@ -79,6 +79,10 @@ _Avoid_: hit, shot
 Playing every sample at about the same loudness while previewing. It never changes the file or what gets dragged out.
 _Avoid_: normalise
 
+**Hold**:
+Keeping one loop going while you play others over it, at its tempo and on its beat.
+_Avoid_: pin, layer
+
 **Favourite**:
 A sample you starred.
 _Avoid_: shortlist, like
