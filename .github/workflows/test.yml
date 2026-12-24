@@ -31,6 +31,8 @@ jobs:
         run: |
           A=$(ls -d dist/mac*/*.app | head -1); codesign -dv "$A" 2>&1 | tail -4 | tee -a out/build.txt
           mkdir -p out/built; EACH=5 SHELF="$PWD/$A/Contents/Resources/app.asar" npx electron test/smoke.js out/built 2>&1 | grep -v "DevTools\| in, " | tee out/built/results.txt; exit ${PIPESTATUS[0]}
+      - if: ${{ failure() }}
+        run: for f in out/results.txt out/build.txt out/built/results.txt; do test ! -f $f || bash mobile/ci/why.sh $f; done
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with: { name: "results-${{ matrix.name }}", path: out }
@@ -57,6 +59,8 @@ jobs:
           cd android && (./gradlew assembleDebug 2>&1 | tail -60 | tee ../../out/build.txt) && cp app/build/outputs/apk/debug/app-debug.apk ../test.apk
           cd .. && node build.js && npx cap copy android
           cd android && (./gradlew assembleDebug 2>&1 | tail -30 | tee -a ../../out/build.txt) && cp app/build/outputs/apk/debug/app-debug.apk "../sample shelf.apk"
+      - if: ${{ failure() }}
+        run: bash mobile/ci/why.sh out/build.txt
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -67,6 +71,8 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: node mobile/ci/android.js mobile/test.apk "mobile/sample shelf.apk" out
+      - if: ${{ failure() }}
+        run: test ! -f out/results.txt || bash mobile/ci/why.sh out/results.txt
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with: { name: results-android, path: out }
@@ -91,6 +97,8 @@ jobs:
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath sim CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error|warning: unre|BUILD|FAILED" | tail -60 | tee -a ../out/build.txt
           test -d sim/Build/Products/Debug-iphonesimulator/App.app
       - run: node mobile/ci/ios.js mobile/sim/Build/Products/Debug-iphonesimulator/App.app out
+      - if: ${{ failure() }}
+        run: bash mobile/ci/why.sh out/build.txt; test ! -f out/results.txt || bash mobile/ci/why.sh out/results.txt
       - name: the iphone app itself, unsigned
         if: ${{ !cancelled() }}
         run: |

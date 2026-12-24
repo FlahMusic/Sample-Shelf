@@ -23,6 +23,14 @@ current task: read `HANDOFF-sound-map.md` first. it has the plan, the open quest
 - nobody has run the mac build yet. flah has no mac, a friend tests it. flag anything mac-specific as untested.
 - the end-of-pass list covers both folders.
 
+## phone app + online tests
+- `mobile/` is the android + iphone app: the same pages (`renderer/`, `PHONE` in app.js / map.js) and shared code from `lib/`, with its own backend (`mobile/src/phone.js` = main.js + preload.js for a phone), worker (`ear.js`), layout (`phone.css`) and native folder picker (`mobile/plugin`). every change goes to it too (flah's standing rule).
+- a new `window.shelf` call needs a phone version in phone.js. shared code can't use node beyond what `mobile/src/node-bits.js` fakes.
+- on this pc: `node mobile/build.js --test`, then `electron mobile/test-here.js [out]` (`SIZE=844x390` = sideways).
+- every push to main runs `.github/workflows/test.yml`: windows, mac, android emulator, iphone simulator. results + screenshots: `git fetch origin test-results`, then `git show FETCH_HEAD:run.txt` (and results-*/results.txt, *.png). look at them after every push. the apps are under the run's artifacts (30+ days, needs a github login).
+- android / ios projects aren't in git, `mobile/ci/native.sh` makes them there. flah only tests on windows.
+- never tested: a real iphone, iphone's folder picker, share into a daw on a phone.
+
 ## run
 - `start.bat` (npm install on first run, then downloads electron.exe — electron 44 doesn't fetch it during npm install)
 - dev: `npm start`

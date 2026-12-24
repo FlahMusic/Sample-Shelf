@@ -70,3 +70,8 @@ settings → "remove samples outside these folders" drops everything outside you
 space play/stop · enter from the top · esc stop · arrows / page up/down / home / end move · T tag selected · F star selected · double-click bpm/key to fix · alt-click tag to remove · drag rows into your DAW · right-click: show in explorer, loop/one-shot, set major/minor, transposing, remove · delete removes selected
 
 words used in the app: see GLOSSARY.md
+
+## phone
+`mobile/` is the android and iphone app: same map, list and stretch engine. pick a folder and it reads your sounds where they are. share a sound (or a stretched loop) to any other app. on a phone, sounds get told apart by simple spectrum numbers instead of the sound model.
+
+every push gets built and tested on github (the actions tab), the apps are there to download: android .apk, mac .dmg, iphone .ipa (unsigned).
