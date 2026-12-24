@@ -101,8 +101,13 @@ async function until(js, secs) { for (const t = Date.now(); Date.now() - t < sec
     start();
     const back = await until('state.all.length', 60);
     check('still there after a restart', back === n, back || why);
+    const whole = await until('!map.progress && state.all.filter((r) => !r.error).every((r) => r.mx != null)', 60);
+    check('closed early, the map still gets finished', whole, whole ? '' : why);
     const played = await page("(async () => { const r = state.all.find((x) => x.name === 'bass C.wav'); await play(r, { toggle: false }); return live && live.rec === r ? 'yes' : $('#status').textContent || 'nothing played'; })()");
     check('plays from the folder after a restart', played === 'yes', played === 'yes' ? '' : played);
+    const heard = await page("last ? Math.max(...last.buf.getChannelData(0).slice(0, 9000).map(Math.abs)) : 0");
+    check('and it isn\'t silent', heard > 0.05, heard);
+    await sleep(1500);
     shot('real-restart');
     await page("setTimeout(() => $('#share').click(), 50); 1");
     await sleep(4000);

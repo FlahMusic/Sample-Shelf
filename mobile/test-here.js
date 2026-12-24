@@ -3,6 +3,8 @@
 const e = require('electron');
 const fs = require('fs'), http = require('http'), os = require('os'), path = require('path');
 const WWW = path.join(__dirname, 'www'), OUT = path.resolve(process.argv.slice(2).find((a) => !a.startsWith('-') && !a.endsWith('.js')) || path.join(os.tmpdir(), 'shelf-phone'));
+// windows holds on to these for a moment after a run, so each run clears the ones before it
+for (const d of fs.readdirSync(os.tmpdir())) if (/^shelf-(phone-)?\w{6}$/.test(d)) try { if (Date.now() - fs.statSync(path.join(os.tmpdir(), d)).mtimeMs > 600e3) fs.rmSync(path.join(os.tmpdir(), d), { recursive: true, force: true }); } catch { /* next time */ }
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'shelf-phone-'));
 const [W, H] = (process.env.SIZE || '390x844').split('x').map(Number);
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', wasm: 'application/wasm', webp: 'image/webp', woff2: 'font/woff2' };

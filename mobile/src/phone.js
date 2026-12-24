@@ -150,6 +150,8 @@ async function runScan(groups) {
   const me = (scan = { ears: [], stop: false });
   const todo = groups.flatMap((g) => g.files), stats = { seen: todo.length, done: 0, failed: 0, analysed: 0 };
   const first = ![...files.values()].some((r) => r.mx != null);
+  // closed before the full layout at the end: the next start does it
+  if (first) { db.mapOwed = true; saveDb(); }
   let onMap = [...files.values()].filter((r) => r.mx != null).length, since = 0;
   const hand = async () => {
     const ear = new Ear();
@@ -197,6 +199,7 @@ function layout(rebuild) {
   if (!items.length || (!rebuild && items.every((r) => r.mx != null))) return false;
   mapper = runLayout(items.map((r) => slim(r, rebuild || r.mx == null ? null : [r.mx, r.my])), rebuild, true, (m) => {
     for (const [id, [x, y]] of Object.entries(m.pos)) { const r = files.get(id); if (r) { r.mx = x; r.my = y; if (m.sound[id]) r.soundGuess = m.sound[id]; else delete r.soundGuess; save(id); } }
+    if (rebuild && db.mapOwed) { delete db.mapOwed; flush(); saveDb(); }
     send('map:done', { pos: m.pos, sound: m.sound, br: m.br });
   });
   return true;
@@ -222,7 +225,7 @@ const none = async () => null;
 window.shelf = {
   phone: true,
   platform: Capacitor.getPlatform(),
-  init: async () => { await ready; return { ...settings(), records: [...files.values()].map(copy), scanning: !!scan, mapping: !!mapper }; },
+  init: async () => { await ready; if (!scan && !mapper) layout(!!db.mapOwed); return { ...settings(), records: [...files.values()].map(copy), scanning: !!scan, mapping: !!mapper }; },
   setPrefs: async (p) => { db.prefs = { ...db.prefs, ...p }; saveDb(); return db.prefs; },
   addRoot: async () => {
     const got = await Folders.pick().catch(() => null);
@@ -252,7 +255,7 @@ window.shelf = {
   },
   stopCheck: none,
   scan: async () => { if (scan) return { ok: false, why: 'already scanning' }; const g = found || (await look()); found = null; runScan(g).catch((err) => { scan = null; send('scan:done', { type: 'fatal', error: say(err) }); }); return { ok: true }; },
-  stopScan: async () => { if (scan) { scan.stop = true; for (const e of scan.ears) e.stop(); scan = null; flush(); layout(false); } return true; },
+  stopScan: async () => { if (scan) { scan.stop = true; for (const e of scan.ears) e.stop(); scan = null; flush(); layout(!!db.mapOwed); } return true; },
   update: async (ids, patch) => { const out = ids.map((id) => files.get(id)).filter(Boolean); for (const r of out) { change(r, patch); save(r.id); } flush(); return out.map(copy); },
   remove: async (ids) => ((await confirm(`remove ${ids.length} sound${ids.length === 1 ? '' : 's'} from the shelf?`, 'your files stay where they are.', 'remove')) ? drop(ids) : null),
   prune: async () => drop([...files.values()].filter((r) => !rootOf(r.path)).map((r) => r.id)),

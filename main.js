@@ -529,6 +529,7 @@ ipcMain.handle('scan', async (_e, opts = {}) => {
   onMap = Object.values(db.files).filter((r) => r.mx != null).length;
   sinceMap = 0;
   firstMap = !onMap;
+  if (firstMap) db.mapOwed = true;
   moved = null;
   worker = startWorker();
   worker.on('message', (m) => {
@@ -558,7 +559,8 @@ ipcMain.handle('stop-scan', async () => {
 });
 
 // while a scan runs the map gets laid out as it goes: at the first 12 sounds, then every time it's grown by a
-// quarter. a first scan ends with one full layout over everything
+// quarter. a first scan ends with one full layout over everything (db.mapOwed until that's done: closed too early, the
+// next start does it)
 let onMap = 0, sinceMap = 0, firstMap = false, layoutAfter = null;
 function liveMap() {
   if (++sinceMap < Math.max(12, onMap / 4) || mapper) return;
@@ -591,6 +593,7 @@ function layout(rebuild) {
     for (const [id, [x, y]] of Object.entries(m.pos)) { const r = db.files[id]; if (r) { r.mx = x; r.my = y; } }
     for (const r of Object.values(db.files)) { if (m.sound[r.id]) r.soundGuess = m.sound[r.id]; else delete r.soundGuess; }
     db.sounds = SOUNDS;
+    if (rebuild) delete db.mapOwed;
     save(true);
     send('map:done', { pos: m.pos, sound: m.sound, br: m.br });
   });
@@ -811,6 +814,6 @@ ipcMain.handle('read-audio', async (_e, file) => {
   return floatWav(w.rate, w.ch, data);
 });
 
-app.whenReady().then(() => { load(); createWindow(); win.webContents.once('did-finish-load', () => { layout(false); setTimeout(tempoPass, 3000); setTimeout(checkGone, 1500); }); });
+app.whenReady().then(() => { load(); createWindow(); win.webContents.once('did-finish-load', () => { layout(!!db.mapOwed); setTimeout(tempoPass, 3000); setTimeout(checkGone, 1500); }); });
 app.on('window-all-closed', () => app.quit());
 app.on('before-quit', () => { stopTempo(); for (const w of renderers) w.th.terminate(); if (worker) worker.terminate(); if (converter) converter.stopped(); if (mapper) mapper.terminate(); if (setupMapper) setupMapper.terminate(); save(true); });

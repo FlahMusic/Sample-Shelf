@@ -7,6 +7,8 @@ const { sounds } = require('./sounds');
 
 const APP = process.env.SHELF || path.join(__dirname, '..');
 const OUT = path.resolve(process.argv.slice(2).find((a) => !a.startsWith('-') && !a.endsWith('smoke.js')) || path.join(os.tmpdir(), 'shelf-test'));
+// windows holds on to these for a moment after a run, so each run clears the ones before it
+for (const d of fs.readdirSync(os.tmpdir())) if (/^shelf-(phone-)?\w{6}$/.test(d)) try { if (Date.now() - fs.statSync(path.join(os.tmpdir(), d)).mtimeMs > 600e3) fs.rmSync(path.join(os.tmpdir(), d), { recursive: true, force: true }); } catch { /* next time */ }
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'shelf-'));
 const P = (...a) => path.join(TMP, ...a);
 fs.mkdirSync(OUT, { recursive: true });
