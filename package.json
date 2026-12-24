@@ -1,6 +1,6 @@
 {
   "name": "sample-shelf",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "sorts samples by bpm, key and type, previews them and drags them into your daw",
   "author": "FlahMusic",
   "license": "AGPL-3.0-or-later",
@@ -39,11 +39,7 @@
       "renderer/**",
       "!node_modules/node-wav/{file.wav,x.json,x.js,x.js~,tests}",
       "!node_modules/node-wav/tests/**",
-      "!node_modules/rubberband-wasm/demo/**",
-      "!node_modules/onnxruntime-node/bin/napi-v6/{darwin,linux}/**",
-      "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**",
-      "!node_modules/ffprobe-static/bin/{darwin,linux}/**",
-      "!node_modules/ffprobe-static/bin/win32/ia32/**"
+      "!node_modules/rubberband-wasm/demo/**"
     ],
     "asarUnpack": [
       "node_modules/ffmpeg-static/**",
@@ -51,7 +47,17 @@
       "node_modules/onnxruntime-node/**"
     ],
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "files": [
+        "!node_modules/onnxruntime-node/bin/napi-v6/{darwin,linux}/**",
+        "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**",
+        "!node_modules/ffprobe-static/bin/{darwin,linux}/**",
+        "!node_modules/ffprobe-static/bin/win32/ia32/**"
+      ],
+      "extraFiles": [
+        "LICENSE",
+        "THIRD-PARTY.txt"
+      ]
     },
     "nsis": {
       "oneClick": false,
@@ -62,9 +68,27 @@
       ],
       "shortcutName": "sample shelf"
     },
-    "extraFiles": [
-      "LICENSE",
-      "THIRD-PARTY.txt"
-    ]
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.music",
+      "identity": "-",
+      "files": [
+        "!node_modules/onnxruntime-node/bin/napi-v6/{win32,linux}/**",
+        "!node_modules/ffprobe-static/bin/{win32,linux}/**"
+      ],
+      "extraResources": [
+        "LICENSE",
+        "THIRD-PARTY.txt"
+      ],
+      "hardenedRuntime": false
+    }
   }
 }

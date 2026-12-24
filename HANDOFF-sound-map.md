@@ -460,3 +460,8 @@ flah: "make a mac compatible version of the latest version, keep them both maint
 - contour lines, radar floor and low / high post are gone.
 - webgl context loss (gpu reset) left the map white for good: glInit() again on restore.
 - background: drawn once by a script, shipped as `renderer/aero.webp`.
+
+### phone app + online tests (2026-12-24)
+- capacitor 9. files are read in place through its `_capacitor_content_` (android) and `_capacitor_file_` (ios) addresses. the shelf sits in indexeddb.
+- no sound model on phones (118 mb): 32 spectrum numbers instead (ear.js `soundOf32`). 10 nearest from other folders are the same sound: 42%, the model gets 59%, chance is about 15% (827 of flah's samples, 7 kinds). tempo is essentia's, not the beat model.
+- shared now: `lib/listen.js` (essentia, was in worker.js), `lib/patch.js` (your edits, was in main.js).
