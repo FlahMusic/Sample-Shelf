@@ -14,6 +14,7 @@ const { MODEL: BEATS } = require('./lib/beats');
 const { VERSION: TEMPO } = require('./lib/tempo');
 
 const DB_FILE = path.join(app.getPath('userData'), 'shelf.json');
+const PREFS_FILE = path.join(app.getPath('userData'), 'prefs.json'); // on its own: a volume change shouldn't rewrite the whole shelf
 // hidden = scan folders that are unticked: their files stay on the shelf but don't show, and scans skip them
 // skip = folders inside scan folders that you unticked before a scan: never scanned
 let db = { libDir: null, roots: [], hidden: [], skip: [], prefs: { autoplay: true, sync: false, syncBpm: 120 }, setups: {}, files: {} };
@@ -26,6 +27,7 @@ let saveTimer = null;
 
 function load() {
   try { db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); } catch {}
+  try { db.prefs = { ...db.prefs, ...JSON.parse(fs.readFileSync(PREFS_FILE, 'utf8')) }; } catch {}
   delete db.allDrives; // gone: add a drive as a folder instead
   // entries from before "added" existed: stamp them with when the shelf was first made
   let first = Date.now();
@@ -175,13 +177,13 @@ async function confirm(message, detail, okLabel) {
 function createWindow() {
   win = new BrowserWindow({
     width: 1320, height: 820, minWidth: 900, minHeight: 460,
-    backgroundColor: '#1d3a45',
+    backgroundColor: '#123a5e',
     title: 'Sample Shelf',
     // the header is the title bar. windows draws its buttons on top at the right, in the header's colours;
     // a mac keeps its three buttons at the left, inside the header
     ...(process.platform === 'darwin'
       ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 17 } }
-      : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#1d3a45', symbolColor: '#d8ebea', height: 50 } }),
+      : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#123a5e', symbolColor: '#e6f4f8', height: 50 } }),
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
   });
@@ -200,7 +202,7 @@ ipcMain.handle('set-out', (_e, o) => {
 });
 ipcMain.handle('open-lib', () => { fs.mkdirSync(libOf(), { recursive: true }); shell.openPath(libOf()); return true; });
 ipcMain.handle('open-folder', (_e, p) => (db.roots.includes(p) ? shell.openPath(p) : false));
-ipcMain.handle('set-prefs', (_e, prefs) => { db.prefs = { ...db.prefs, ...prefs }; save(); return db.prefs; });
+ipcMain.handle('set-prefs', (_e, prefs) => { db.prefs = { ...db.prefs, ...prefs }; fs.writeFileSync(PREFS_FILE + '.tmp', JSON.stringify(db.prefs)); fs.renameSync(PREFS_FILE + '.tmp', PREFS_FILE); return db.prefs; });
 
 ipcMain.handle('add-root', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'add a folder to scan', properties: ['openDirectory', 'multiSelections'] });

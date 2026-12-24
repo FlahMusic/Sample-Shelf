@@ -452,3 +452,11 @@ flah: "make a mac compatible version of the latest version, keep them both maint
 - sound types: `lib/layout.js` "what each one is". 82% against 74% before on 1,909 samples never compared with their own pack. `db.sounds` = which way they were worked out.
 - look: light was "burning my eyes": dusk seafoam blues, nothing white, nothing near-black. dots over twice the size, top 16 picks glow.
 - map: drag on empty space moves it, camera can't leave the sounds or zoom past them, recenter button, side list grows to its longest name.
+
+### 0.5.0 (2026-12-24): bubble map, frutiger aero, speed
+- lag, measured on flah's 28k shelf: every mouse move tested all dots (8.5 ms, now ~1), every frame projected all of them (25 ms, now 0.2), every search re-sorted names as words (158 ms, now ~65).
+- map: `lib/spread.js` replaces raw umap spots. bubbles are cut from umap + brightness + tempo (half = double) + circle of fifths. bubble mates sound 1.7x closer than random sounds of the same type, tempo gap 0.07 octaves against 0.17. dots never closer than 0.18.
+- matches: + clash(): up to 1.5 when two loops' spectral centres are within 1.2 octaves.
+- contour lines, radar floor and low / high post are gone.
+- webgl context loss (gpu reset) left the map white for good: glInit() again on restore.
+- background: drawn once by a script, shipped as `renderer/aero.webp`.

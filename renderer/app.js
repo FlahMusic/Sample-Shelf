@@ -1,15 +1,17 @@
-/* global Keys, kindOf, isDrum, isVocal, soundOf, SignalsmithStretch, map, mapRefilter, drawMap, renderSide, mapPlayed, mapKey, mapStatus, setMode, relist, centerOn */
+/* global spread, Keys, kindOf, isDrum, isVocal, soundOf, SignalsmithStretch, map, mapRefilter, drawMap, renderSide, mapPlayed, mapKey, mapStatus, setMode, relist, centerOn */
 const $ = (s) => document.querySelector(s);
 const ROW = 34;
 const PITCH_IDX = Object.fromEntries(Keys.PITCHES.map((p, i) => [p, i]));
 // the map's sound colours
-const COLORS = { kick: '#ff6f61', snare: '#ffa94d', hat: '#f4e27a', perc: '#a5d65a', bass: '#a78bfa', keys: '#4db5f5', vocal: '#ff7cc0', fx: '#a3b8c2', loop: '#6fd07c', none: '#86a2aa' };
-const HOT = '#70e2cb';
+const COLORS = { kick: '#ff6b5e', snare: '#ffa63f', hat: '#ffe45c', perc: '#9be04a', bass: '#a98bff', keys: '#3fc1ff', vocal: '#ff78c8', fx: '#c3d6e2', loop: '#5fdc84', none: '#8fb0c4' };
+const HOT = '#7cf0d8';
 // what waveforms are drawn in: seafoam to ice blue to violet, left to right
 const shine = (g, w) => { const s = g.createLinearGradient(0, 0, w, 0); s.addColorStop(0, '#5fdcc3'); s.addColorStop(0.55, '#55aee6'); s.addColorStop(1, '#9c8af2'); return s; };
 const SOUND_NAMES = ['kick', 'snare', 'hat', 'perc', 'bass', 'keys', 'vocal', 'fx'];
 // windows paths use \, a mac's use /. the tree and folder matching build keys with this
 const MAC = window.shelf.platform === 'darwin';
+// the phone app (../mobile): same pages, its own window.shelf
+const PHONE = !!window.shelf.phone;
 const SEP = MAC ? '/' : '\\';
 // the "add to the selection" key: ctrl on windows, cmd on a mac (ctrl-click is right-click there)
 const addKey = (e) => (MAC ? e.metaKey : e.ctrlKey);
@@ -269,13 +271,13 @@ function prep(r) {
 function sortFn() {
   const { key, dir } = state.sort;
   const get = {
-    name: (r) => r.name,
+    name: (r) => r._nameAt,
     bpm: (r) => r.bpm,
     key: (r) => (r.key ? PITCH_IDX[r.key] * 2 + (r.scale === 'minor' ? 1 : 0) : null),
     duration: (r) => r.duration,
     kind: (r) => r._kind,
     sound: (r) => r._sound,
-    folder: (r) => r.folder,
+    folder: (r) => r._folderAt,
     added: (r) => r.added,
   }[key];
   return (a, b) => {
@@ -283,18 +285,40 @@ function sortFn() {
     if (x == null && y == null) return 0;
     if (x == null) return 1;
     if (y == null) return -1;
-    if (typeof x === 'string') return natural.compare(x, y) * dir;
     return (x < y ? -1 : x > y ? 1 : 0) * dir;
   };
 }
 
+// names and folders in reading order, worked out once and kept as numbers: comparing the words themselves on every
+// key press took 100+ ms on a 28k shelf. also how many places each file is in
+let orderSig = '', dupes = new Map();
+function order() {
+  const sig = state.all.length + '|' + state.orderV;
+  if (sig === orderSig) return;
+  orderSig = sig;
+  const rank = (get, put) => {
+    const at = new Map([...new Set(state.all.map(get))].sort(natural.compare).map((s, i) => [s, i]));
+    for (const r of state.all) r[put] = at.get(get(r));
+  };
+  rank((r) => r.name, '_nameAt'); rank((r) => r.folder, '_folderAt');
+  dupes = new Map();
+  for (const r of state.all) if (r.qhash) dupes.set(r.qhash, (dupes.get(r.qhash) || 0) + 1);
+}
+// the shelf in the list's order. name, folder and length don't change under you, so those are kept between searches
+let kept = null, keptSig = '';
+function sorted() {
+  const { key, dir } = state.sort;
+  if (!['name', 'folder', 'duration', 'added'].includes(key)) return state.all.slice().sort(sortFn());
+  const sig = orderSig + '|' + key + dir;
+  if (sig !== keptSig) { kept = state.all.slice().sort(sortFn()); keptSig = sig; }
+  return kept;
+}
 function refilter() {
   const f = buildFilter();
+  order();
   // same file in two places = one row
-  const dupes = new Map();
-  for (const r of state.all) if (r.qhash) dupes.set(r.qhash, (dupes.get(r.qhash) || 0) + 1);
   const seen = new Set();
-  state.view = state.all.filter(f).sort(sortFn()).filter((r) => {
+  state.view = sorted().filter(f).filter((r) => {
     r._dupes = r.qhash ? dupes.get(r.qhash) - 1 : 0;
     if (!r.qhash) return true;
     if (seen.has(r.qhash)) return false;
@@ -1195,7 +1219,7 @@ function waveImage(p, W, H, dpr, hot) {
   let top = 0;
   for (const v of p.pk) top = Math.max(top, v);
   const k = (mid - 2 * dpr) / (top || 1);
-  g.fillStyle = hot ? shine(g, W) : '#7fa6b4';
+  g.fillStyle = hot ? shine(g, W) : '#8db9d2';
   for (let x = 0; x < W; x++) {
     const a = Math.max(0.5 * dpr, p.pk[x] * k), b = Math.min(a, p.rms[x] * k * 1.25);
     g.globalAlpha = p.col[x] * 0.5; g.fillRect(x, mid - a, 1, a * 2);
@@ -1247,7 +1271,7 @@ function drawWave() {
     wg.font = `600 ${Math.round(11 * dpr)}px Archivo, sans-serif`;
     const tw = wg.measureText(label).width + 8 * dpr;
     const lx = x + tw + 6 * dpr > W ? x - tw - 3 * dpr : x + 3 * dpr;
-    wg.fillStyle = 'rgba(20, 44, 54, .94)'; wg.fillRect(lx, 2 * dpr, tw, 15 * dpr);
+    wg.fillStyle = 'rgba(10, 38, 66, .94)'; wg.fillRect(lx, 2 * dpr, tw, 15 * dpr);
     wg.fillStyle = '#e4f4f3'; wg.fillText(label, lx + 4 * dpr, 13.5 * dpr);
   }
 }
@@ -1737,10 +1761,12 @@ function statLine(s) {
 let pending = null;
 window.shelf.on('scan:record', (rec) => {
   if (rec.feat) map.zDirty = true;
+  state.orderV = (state.orderV || 0) + 1;
   const cur = state.byId.get(rec.id);
   if (cur) {
     const stale = cur.wav !== rec.wav || cur.mtime !== rec.mtime;
     Object.assign(cur, rec);
+    if (rec.feat) cur._z = null;
     if (stale) { cur.pk = undefined; cur._pk = null; cur._pkReq = false; }
     prep(cur);
   }
