@@ -1,9 +1,9 @@
-// on an android emulator: node ci/android.js <test.apk> <app.apk> <out folder>
-// 1. the self test. 2. the real app: pick a folder with android's own picker, scan it, start again, play from it
+// on an android emulator: node ci/android.js self|real <apk> <out folder>
+// self = the self test. real = the app you'd install: pick a folder with android's own picker, scan it, start again, play from it
 const { execFileSync, spawn } = require('child_process');
 const fs = require('fs'), path = require('path');
 const follow = require('./log');
-const [, , testApk, apk, out] = process.argv, ID = 'com.flahmusic.sampleshelf';
+const [, , what, apk, out] = process.argv, ID = 'com.flahmusic.sampleshelf';
 fs.mkdirSync(out, { recursive: true });
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1e8, timeout: 90e3 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -23,14 +23,16 @@ async function find(rx, secs) { for (const t = Date.now(); Date.now() - t < secs
 (async () => {
   const lines = [];
   const check = (name, ok, more = '') => { lines.push(`${ok ? 'ok    ' : 'FAIL  '}${name}${more ? ' · ' + more : ''}`); console.log(lines[lines.length - 1]); };
-  adb('install', '-r', testApk);
-  adb('logcat', '-c');
-  const log = spawn('adb', ['logcat', '-v', 'raw', 'Capacitor/Console:*', 'Capacitor:*', 'AndroidRuntime:E', 'chromium:E', '*:S']);
-  const first = follow(log, out, shot, 300);
-  start();
-  const selfOk = await first;
-  try { fs.writeFileSync(path.join(out, 'logcat.txt'), adb('logcat', '-d', '-v', 'brief').split('\n').filter((l) => /apacitor|chromium|AndroidRuntime|sampleshelf|WebView/.test(l)).slice(-300).join('\n')); } catch (e) { console.log(e.message); }
-  try { adb('uninstall', ID); } catch (e) { console.log(e.message); }
+  if (what === 'self') {
+    adb('install', '-r', apk);
+    adb('logcat', '-c');
+    const log = spawn('adb', ['logcat', '-v', 'raw', 'Capacitor/Console:*', 'Capacitor:*', 'AndroidRuntime:E', 'chromium:E', '*:S']);
+    const first = follow(log, out, shot, 300);
+    start();
+    const selfOk = await first;
+    try { fs.writeFileSync(path.join(out, 'logcat.txt'), adb('logcat', '-d', '-v', 'brief').split('\n').filter((l) => /apacitor|chromium|AndroidRuntime|sampleshelf|WebView/.test(l)).slice(-300).join('\n')); } catch (e) { console.log(e.message); }
+    process.exit(selfOk ? 0 : 1);
+  }
 
   try {
     adb('install', '-r', apk);
@@ -81,5 +83,5 @@ async function find(rx, secs) { for (const t = Date.now(); Date.now() - t < secs
     shot('real-share');
   } catch (e) { check('real app test ran', false, e.message.slice(0, 300)); shot('real-stuck'); }
   fs.appendFileSync(path.join(out, 'results.txt'), '\n' + lines.join('\n') + '\n');
-  process.exit(selfOk && !lines.some((l) => l.startsWith('FAIL')) ? 0 : 1);
+  process.exit(!lines.some((l) => l.startsWith('FAIL')) ? 0 : 1);
 })();

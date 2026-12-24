@@ -7,6 +7,9 @@
   const until = async (fn, secs) => { for (const t = Date.now(); Date.now() - t < secs * 1000; await sleep(120)) { try { if (fn()) return true; } catch { /* not yet */ } } return false; };
   const errors = [];
   window.addEventListener('error', (e) => errors.push(e.message)); window.addEventListener('unhandledrejection', (e) => errors.push(String(e.reason && e.reason.message || e.reason)));
+  // where it is, every 5 s: tells slow from stuck
+  let doing = 'opening';
+  const beat = setInterval(() => console.log(`NOW ${((Date.now() - t00) / 1000).toFixed(0)} s ${doing} · ${state.all.length} heard, scanning ${!!state.scanning}, map ${JSON.stringify(map.progress || null)}${errors.length ? ' · ' + errors.slice(-2).join(' / ') : ''}`), 5000);
   const stage = async (s, ms = 0) => { window.selfStage = s; console.log('STAGE ' + s); await sleep(ms); };
   // a tap on the map: the pointer events a finger makes. a made-up finger can't be captured, so that one call is off
   canvas.setPointerCapture = () => {};
@@ -19,6 +22,7 @@
     await stage('start', 2500);
     $('#start').hidden = true;
     const list = await (await fetch('test/list.json')).json(), good = list.filter((s) => s.type);
+    doing = 'reading the test sounds';
     if (!db.roots.length) {
       // the test's sounds come with the app. on android the real folder picker is tested apart from this
       for (const s of list) s.size = (await (await fetch('test/' + encodeURIComponent(s.name))).arrayBuffer()).byteLength;
@@ -29,9 +33,11 @@
       db.roots.push({ id: 'test', path: '/pack' }); saveDb();
       void was;
     }
+    doing = 'starting the scan';
     applySettings(await window.shelf.init());
     const t0 = Date.now();
     await toggleScan();
+    doing = 'scanning';
     check('scan finds every sound', await until(() => state.all.length >= list.length && !state.scanning && state.all.filter((r) => r.mx != null).length >= good.length && !map.progress, 240), `${state.all.filter((r) => !r.error).length} in ${((Date.now() - t0) / 1000).toFixed(0)} s · ${state.all.filter((r) => r.error && r.name !== 'broken.wav').slice(0, 2).map((r) => r.error).join(', ')}`);
     check('a broken file is only marked', state.all.filter((r) => r.error).length === 1);
     const own = state.all.filter((r) => /\.(mp3|flac)$/.test(r.name));
@@ -74,6 +80,7 @@
     openSettings(true); await stage('settings', 2500); openSettings(false);
   } catch (err) { check('test ran', false, err.stack || err); }
   check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));
+  clearInterval(beat);
   const bad = results.filter((r) => !r.ok).length;
   window.selfTest = { agent: navigator.userAgent, secs: Math.round((Date.now() - t00) / 1000), bad, results };
   console.log('SELFTEST ' + JSON.stringify(window.selfTest));

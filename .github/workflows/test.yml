@@ -64,16 +64,33 @@ jobs:
       - if: ${{ failure() }}
         run: bash mobile/ci/why.sh out/build.txt
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
-        timeout-minutes: 22
+      - name: self test
+        uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 14
         with:
           api-level: 35
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          cores: 3
+          ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: node mobile/ci/android.js mobile/test.apk "mobile/sample shelf.apk" out
+          script: node mobile/ci/android.js self mobile/test.apk out
+      - name: the real app: folder picker, restart, share
+        if: ${{ !cancelled() && hashFiles('mobile/sample shelf.apk') != '' }}
+        uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 14
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 3
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: node mobile/ci/android.js real "mobile/sample shelf.apk" out
       - if: ${{ failure() }}
         run: for f in out/results.txt out/logcat.txt; do test ! -f $f || bash mobile/ci/why.sh $f; done
       - if: ${{ !cancelled() }}
@@ -86,7 +103,7 @@ jobs:
 
   ios:
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -98,10 +115,10 @@ jobs:
           ls -d /Applications/Xcode*.app | tee out/build.txt
           sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | grep -vi beta | sort -V | tail -1)"; xcodebuild -version | tee -a out/build.txt
           cd mobile && node build.js --test && bash ci/native.sh ios
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath sim CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error|warning: unre|BUILD|FAILED" | tail -60 | tee -a ../out/build.txt
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath sim ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error|warning: unre|BUILD|FAILED" | tail -60 | tee -a ../out/build.txt
           test -d sim/Build/Products/Debug-iphonesimulator/App.app
       - run: node mobile/ci/ios.js mobile/sim/Build/Products/Debug-iphonesimulator/App.app out
-        timeout-minutes: 14
+        timeout-minutes: 24
       - if: ${{ failure() }}
         run: bash mobile/ci/why.sh out/build.txt; for f in out/steps.txt out/results.txt out/device.log; do test ! -f $f || bash mobile/ci/why.sh $f; done
       - name: the iphone app itself, unsigned

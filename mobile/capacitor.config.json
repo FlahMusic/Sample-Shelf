@@ -3,5 +3,13 @@
   "appName": "sample shelf",
   "webDir": "www",
   "backgroundColor": "#123a5e",
-  "ios": { "contentInset": "never" }
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
 }
