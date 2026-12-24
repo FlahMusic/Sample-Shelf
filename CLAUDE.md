@@ -1,6 +1,6 @@
 # sample shelf
 
-electron app (windows 11) that scans flah's sample folders, converts everything to wav, sorts by bpm/key/type, previews, and drags wavs into his daw (fender studio pro 8, formerly studio one).
+electron app (windows 11) that scans flah's sample folders where they are (never copies), sorts by bpm/key/type, previews, and drags wavs into his daw (fender studio pro 8, formerly studio one).
 
 current task: read `HANDOFF-sound-map.md` first. it has the plan, the open questions for flah, and what's verified vs not.
 
@@ -9,6 +9,7 @@ current task: read `HANDOFF-sound-map.md` first. it has the plan, the open quest
 - simplest thing that works first. no unrequested abstractions or options.
 - don't touch code unrelated to the current task.
 - flag uncertainty out loud. check sources, never guess.
+- a scan never writes audio. only the convert button and dragging a stretched loop do.
 - running isn't working: test that it's actually usable on this pc with real samples (playable, findable, drags into studio pro).
 - never change a design just to make a test pass. fix the thing, then the test.
 - ui copy: short, plain, lowercase, no flavour text, no ai words.
@@ -31,9 +32,9 @@ current task: read `HANDOFF-sound-map.md` first. it has the plan, the open quest
 ## layout
 - `main.js`: window, db, ipc, cleanup, drag (`webContents.startDrag`)
 - `preload.js`: `window.shelf` api
-- `lib/worker.js`: scan / convert (ffmpeg-static) / tags / detect (essentia.js). its own process, starts threads + `lib/model.js` (sound model, gpu or cpu)
+- `lib/worker.js`: scan / the convert button (ffmpeg-static) / tags / detect (essentia.js). its own process, starts threads + `lib/model.js` (sound model, gpu or cpu)
 - `lib/hear.js`: audio for measuring. `lib/decode.js`: any file as wav bytes. `lib/stretch.js`: renders (rubber band)
 - `lib/keys.js`, `lib/classify.js`: shared helpers (node + window)
 - `lib/beats.js` (beat model input + onnx), `lib/tempo.js` (bpm from its beats): tempo detection
-- `renderer/`: ui. neo-y2k (flah's pick): light pearl + ice, liquid chrome, seafoam gel, capsules, michroma. never near-black, never flat and plain. no clutter / hint text. options go in the settings panel
+- `renderer/`: ui. neo-y2k at dusk (flah's pick): deep muted seafoam blues, smoked chrome, seafoam gel, capsules, michroma. flah hates white and prefers dark, but near-black was "pitch black" too. no clutter / hint text. options go in the settings panel
 - `docs/`: map visual target + sound-map prototype

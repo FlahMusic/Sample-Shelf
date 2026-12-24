@@ -11,9 +11,11 @@ double-click `start.bat`. first run installs stuff (needs node.js from nodejs.or
 ## what it does
 - scans the folders you pick in **settings** (the cog, top right). add a whole drive (like `D:\`) to scan all of it. skips Windows, recycle bin, system folders
 - untick a folder to hide its files (nothing gets deleted, scans skip it). tick it again and they're back. the trash icon takes the folder and its files off the shelf
-- everything stays where it is and plays and drags as it is, whatever the format. tick **make wav copies** (start screen, before scanning, or settings) to get wav or aiff copies of non-wavs too, in the folder you pick. it's off unless you tick it. tick it later and the next scan makes the missing copies
-- same file in two places = converted once, shown once
-- copies keep sample rate, channels and bit depth. lossy files (mp3/ogg/aac) come out 16-bit
+- everything stays where it is and plays and drags as it is, whatever the format. a scan never copies or converts anything.
+- **convert** (top right): drop or pick files or folders, get wav or aiff in the folder you choose. it says how big it gets first. originals are only read.
+- copies made by old versions (0.1): settings → **delete duplicates** clears them. ones whose original is gone stay
+- same file in two places = shown once
+- converted files keep sample rate, channels and bit depth unless you pick one. lossy files (mp3/ogg/aac) come out 16-bit
 - studio one .audioloop / .musicloop: audio gets pulled out of the loop file, tempo kept
 - a bare number in a name ("Juno 106", "Perc 117") only counts as bpm when the length is within 25 ms of a whole number of bars at it. "128bpm" / "bpm128" always count
 - bpm/key: file tags, then file name, then (loops only) folder name, then detected. anything not stated in the name, tags or by you is a guess and shows dimmer
@@ -21,7 +23,7 @@ double-click `start.bat`. first run installs stuff (needs node.js from nodejs.or
 - one-shots get a note, not a key: from the name, else detected (yin pitch). on 476 one-shots with the note in the name it answered 85% of the time and was right on 96% of those. no confident pitch = no note
 - no tempo detection on files under 1.5s
 - rescans only touch new or changed files
-- scan checks first, without converting: how many new sounds each folder has and about how much room their wav copies take (a few files of each type get probed, the rest scaled by size. on Sample Packs: 6.81 gb estimated, 6.79 gb exact), and free space on the drive. folders with program files (exe, dll, vst3, game paks), an instrument's own samples (the same sound at 3+ notes, like serum's multisamples) or preset previews (.nksf.ogg), or long files (songs, mixes) start unticked. mp3/ogg copies are 16-bit (a third smaller than 24, and the encoder already dropped more than 16-bit loses). unticked folders get skipped from then on. it only asks when copies are on and come to 1 gb or more, a folder got flagged, or the drive would get under 5 gb free. it also says how much room wav copies of samples outside your folders take, with a button to remove them
+- scan checks first: how many new sounds each folder has. it asks when a folder looks like a program's or holds songs
 
 ## license
 free software, GNU AGPL 3.0 or later (`LICENSE`). what it's built on and those licenses: `THIRD-PARTY.txt`. the stretch engine (rubber band, GPL) and the key detection (essentia, AGPL) need that: if you share the app, share the source with it.

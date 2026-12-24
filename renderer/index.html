@@ -11,6 +11,7 @@
   <button id="homeBtn" class="brand" title="show everything">sample shelf</button>
   <div id="viewSeg" class="seg"><button data-v="list" class="on">list</button><button data-v="map">map</button></div>
   <input id="q" type="text" spellcheck="false" autocomplete="off" placeholder="search">
+  <button id="convBtn" class="btn">convert</button>
   <button id="cog" class="icon" title="settings"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-2.88 1.2V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-2.9-1.2l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0-1.2-2.88H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.2-2.9l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.54V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 2.9 1.2l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.54 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></button>
 </header>
 
@@ -66,6 +67,7 @@
     <div id="mapWrap">
       <canvas id="map"></canvas>
       <canvas id="mapOver"></canvas>
+      <button id="recenter" class="btn" title="back to the middle"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>recenter</button>
       <div id="mapTip" hidden></div>
       <div id="legend"></div>
       <div id="mapNote"></div>
@@ -107,11 +109,8 @@
   </section>
   <section>
     <h2>files</h2>
-    <div class="conv always"></div>
-    <div id="outMore">
-      <div id="outFormat" class="seg"><button data-v="wav">wav</button><button data-v="aiff">aiff</button></div>
-      <div id="outDepth" class="seg"><button data-v="source">original</button><button data-v="16">16 bit</button><button data-v="24">24</button><button data-v="32">32 float</button></div>
-    </div>
+    <div class="where" id="loopWhere"></div>
+    <button id="copiesDrop" class="btn" hidden></button>
   </section>
   <section>
     <h2>playing</h2>
@@ -132,7 +131,9 @@
       <kbd>f</kbd><span>favourite</span>
       <kbd>t</kbd><span>tag</span>
       <kbd>s</kbd><span>solo on the map</span>
+      <kbd>drag</kbd><span>move the map</span>
       <kbd>right-drag</kbd><span>turn the map</span>
+      <kbd>drag off a star</kbd><span>play what you pass</span>
       <kbd>ctrl + drag</kbd><span>a star into your daw</span>
       <kbd>double-click</kbd><span>fix a bpm or key</span>
     </div>
@@ -145,12 +146,19 @@
   </section>
 </aside>
 
+<div id="convPop" class="pop" hidden>
+  <div id="convDrop"><b></b><span></span></div>
+  <div class="poprow"><button id="convFiles" class="btn">files…</button><button id="convFolder" class="btn">folder…</button><button id="convClear" class="link" hidden>clear</button></div>
+  <div class="poprow"><div id="outFormat" class="seg"><button data-v="wav">wav</button><button data-v="aiff">aiff</button></div></div>
+  <div class="poprow"><div id="outDepth" class="seg"><button data-v="source">original</button><button data-v="16">16 bit</button><button data-v="24">24</button><button data-v="32">32 float</button></div></div>
+  <div class="where" id="convWhere"></div>
+  <button id="convGo" class="btn primary">convert</button>
+</div>
+
 <div id="scanPop" class="pop modal" hidden>
   <div id="scanSum"></div>
   <div id="scanList"></div>
-  <div class="conv"></div>
   <div id="scanFree"></div>
-  <div id="scanOld" class="poprow" hidden><span></span><button id="scanPrune" class="link">remove them</button></div>
   <div class="poprow"><button id="scanGo" class="btn primary">scan</button><button id="scanCancel" class="link">cancel</button></div>
 </div>
 
@@ -160,7 +168,6 @@
     <div class="starttitle">where are your samples?</div>
     <div id="startRoots"></div>
     <button id="startAdd" class="btn">add folder…</button>
-    <div class="conv"></div>
     <button id="startGo" class="btn">scan</button>
     <button id="startClose" class="link">not now</button>
   </div>

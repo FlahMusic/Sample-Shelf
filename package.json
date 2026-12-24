@@ -1,6 +1,6 @@
 {
   "name": "sample-shelf",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "sorts samples by bpm, key and type, previews them and drags them into your daw",
   "author": "FlahMusic",
   "license": "AGPL-3.0-or-later",

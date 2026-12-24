@@ -15,10 +15,10 @@ const { VERSION: TEMPO } = require('./lib/tempo');
 
 const DB_FILE = path.join(app.getPath('userData'), 'shelf.json');
 // hidden = scan folders that are unticked: their files stay on the shelf but don't show, and scans skip them
-// skip = folders inside scan folders that you unticked before a scan: never scanned, nothing copied
+// skip = folders inside scan folders that you unticked before a scan: never scanned
 let db = { libDir: null, roots: [], hidden: [], skip: [], prefs: { autoplay: true, sync: false, syncBpm: 120 }, setups: {}, files: {} };
-// copies of non-wavs: only when convert is on. wav or aiff (aiff by default on a mac), bit depth "source" / 16 / 24 / 32
-const outOf = () => ({ format: process.platform === 'darwin' ? 'aiff' : 'wav', depth: 'source', convert: false, ...(db.out || {}) });
+// what the converter makes: wav or aiff (aiff by default on a mac), bit depth "source" / 16 / 24 / 32
+const outOf = () => { const o = db.out || {}; return { format: o.format || (process.platform === 'darwin' ? 'aiff' : 'wav'), depth: o.depth || 'source' }; };
 let win = null;
 let worker = null;
 let mapper = null; // map layout worker
@@ -39,6 +39,13 @@ function load() {
   // "._" macOS metadata files got onto older shelves as unreadable entries. scans skip them now
   const junk = Object.values(db.files).filter((r) => r.name.startsWith('._')).map((r) => r.id);
   if (junk.length) drop(junk);
+  // copies older versions made that a later scan took for sounds of their own: the original's entry is the one to keep
+  // (only the entry goes, not the file. ones you tagged or changed stay)
+  const made = new Set(Object.values(db.files).filter((r) => r.wav && r.wav !== r.path).map((r) => r.wav.toLowerCase()));
+  const twice = Object.values(db.files).filter((r) => r.wav === r.path && made.has(r.path.toLowerCase()) && !(r.tags || []).length && !r.fav && !r.kindUser && !r.xposeUser && r.bpmSrc !== 'user' && r.keySrc !== 'user').map((r) => r.id);
+  if (twice.length) drop(twice);
+  // a copy that's been deleted: back to the original
+  for (const r of Object.values(db.files)) if (r.wav && r.wav !== r.path && !fs.existsSync(r.wav) && fs.existsSync(r.path)) r.wav = r.path;
 }
 // keys from file/folder names get re-read every start, so parser fixes reach old records without a rescan.
 // a record whose only key came from a name the parser no longer believes gets detected again next scan
@@ -96,13 +103,15 @@ function merge(rec) {
     if (prev.bpmSrc === 'user') { rec.bpm = prev.bpm; rec.bpmSrc = 'user'; }
     if (prev.keySrc === 'user') { rec.key = prev.key; rec.scale = prev.scale; rec.keySrc = 'user'; }
   }
+  // the file changed since an older version copied it: that copy is out of date
+  if (prev && prev.wav && prev.wav !== prev.path && rec.wav === rec.path && !Object.values(db.files).some((r) => r.id !== rec.id && r.wav === prev.wav)) fs.rm(prev.wav, { force: true }, () => {});
   rec.tags = rec.tags || [];
   rec.added = rec.added || Date.now();
   db.files[rec.id] = rec;
   return rec;
 }
 
-// remove entries; delete the wav copies we made for them (never an original file)
+// remove entries; delete the wav copies older versions made for them (never an original file)
 function drop(ids) {
   const gone = new Set(ids);
   const inUse = new Set();
@@ -139,15 +148,15 @@ const under = (p, root) => {
   return rel && !rel.startsWith('..') && !path.isAbsolute(rel);
 };
 
-// where the copies go until he picks somewhere else
-// (scans skip that folder, so if it holds a scan folder the copies get their own folder inside it)
+// where stretched loops go when they're dragged out
+// (scans skip that folder, so if it holds a scan folder they get their own folder inside it)
 function libOf() {
   const lib = db.libDir || path.join(app.getPath('music'), 'Sample Shelf');
-  return db.roots.some((r) => r.toLowerCase() === lib.toLowerCase() || under(r, lib)) ? path.join(lib, 'sample shelf copies') : lib;
+  return db.roots.some((r) => r.toLowerCase() === lib.toLowerCase() || under(r, lib)) ? path.join(lib, 'stretched loops') : lib;
 }
 async function pickLib() {
   const r = await dialog.showOpenDialog(win, {
-    title: 'pick a folder for the copies',
+    title: 'pick a folder for stretched loops',
     defaultPath: libOf(),
     properties: ['openDirectory', 'createDirectory'],
   });
@@ -166,26 +175,26 @@ async function confirm(message, detail, okLabel) {
 function createWindow() {
   win = new BrowserWindow({
     width: 1320, height: 820, minWidth: 900, minHeight: 460,
-    backgroundColor: '#e9f3f4',
+    backgroundColor: '#1d3a45',
     title: 'Sample Shelf',
     // the header is the title bar. windows draws its buttons on top at the right, in the header's colours;
     // a mac keeps its three buttons at the left, inside the header
     ...(process.platform === 'darwin'
       ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 17 } }
-      : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#e9f3f4', symbolColor: '#0a263c', height: 50 } }),
+      : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#1d3a45', symbolColor: '#d8ebea', height: 50 } }),
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 }
 
-const settings = () => ({ libDir: libOf(), out: outOf(), roots: db.roots, hidden: db.hidden, prefs: db.prefs, setups: db.setups });
+const settings = () => ({ libDir: libOf(), convDir: convDir(), out: outOf(), roots: db.roots, hidden: db.hidden, prefs: db.prefs, setups: db.setups });
 
 ipcMain.handle('init', () => ({ ...settings(), records: Object.values(db.files), scanning: !!worker, mapping: !!(mapper || setupMapper) }));
 ipcMain.handle('pick-lib', () => pickLib());
 ipcMain.handle('set-out', (_e, o) => {
   const cur = outOf();
-  db.out = { format: o.format === 'aiff' ? 'aiff' : o.format === 'wav' ? 'wav' : cur.format, depth: ['source', 16, 24, 32].includes(o.depth) ? o.depth : cur.depth, convert: 'convert' in o ? !!o.convert : cur.convert };
+  db.out = { format: o.format === 'aiff' ? 'aiff' : o.format === 'wav' ? 'wav' : cur.format, depth: ['source', 16, 24, 32].includes(o.depth) ? o.depth : cur.depth };
   save(true);
   return outOf();
 });
@@ -230,19 +239,14 @@ const underSkip = (p) => db.skip.some((x) => p.toLowerCase() === x.toLowerCase()
 // on the shelf but not in a scan folder (or in one you skipped)
 const outside = (r) => !db.roots.some((root) => under(r.path, root)) || underSkip(r.path);
 
-// before a scan: what's new under each folder and roughly how big its wav copies get, plus free space.
-// nothing gets converted here
+// before a scan: what's new under each folder, plus free space
 let surveyor = null;
 ipcMain.handle('scan-check', async () => {
   if (worker || surveyor) return { ok: false, why: 'already scanning' };
   const roots = scanRoots();
   if (!roots.length) return { ok: false, why: db.roots.length ? 'tick a folder to scan' : 'pick a folder to scan first', needRoots: true };
-  const lib = libOf();
-  let free = null;
-  for (let d = lib; d; d = path.dirname(d) === d ? null : path.dirname(d)) {
-    try { const st = await fs.promises.statfs(d); free = st.bavail * st.bsize; break; } catch {}
-  }
-  const wavs = [...new Set(Object.values(db.files).filter((r) => r.wav && r.wav !== r.path && outside(r)).map((r) => r.wav))];
+  const lib = app.getPath('userData');
+  const free = await freeOn(lib);
   surveyor = startWorker();
   const res = await new Promise((resolve) => {
     surveyor.stopped = () => resolve({ type: 'stopped' });
@@ -251,7 +255,7 @@ ipcMain.handle('scan-check', async () => {
       else resolve(m);
     });
     surveyor.on('error', (err) => resolve({ type: 'fatal', error: String(err) }));
-    surveyor.postMessage({ type: 'survey', libDir: libOf(), known: knownFiles(true).known, roots, wavs, out: outOf() });
+    surveyor.postMessage({ type: 'survey', libDir: libOf(), ...knownFiles(true), roots });
   });
   if (surveyor) surveyor.terminate();
   surveyor = null;
@@ -381,15 +385,15 @@ async function tempoPass() {
   }
 }
 
-// what the worker needs to know about the shelf: unchanged files get skipped, copies get reused
+// what the worker needs to know about the shelf: unchanged files get skipped, and so do copies older versions made
 // all = also files waiting to be detected again (they count as on the shelf, for the check)
 function knownFiles(all) {
   const model = haveModel();
   const known = {};
-  const hashList = [];
+  const copies = [];
   for (const [id, r] of Object.entries(db.files)) {
-    if (r.qhash && r.wav && r.wav !== r.path) hashList.push([r.qhash, r.wav]);
-    if (r.redetect && !all) continue; // not "known" = processed again (its wav copy is reused via hashList)
+    if (r.wav && r.wav !== r.path) copies.push(r.wav.toLowerCase());
+    if (r.redetect && !all) continue; // not "known" = processed again
     known[id] = { path: r.path, size: r.size, mtime: r.mtime, error: r.error, wav: r.wav, qhash: r.qhash };
     // not measured for the map yet, or a detected tempo whose onsets weren't counted: the worker does
     // that after it's walked the folders
@@ -397,8 +401,86 @@ function knownFiles(all) {
       known[id].need = { wav: r.wav, name: r.name, folder: r.folder, ext: r.ext, duration: r.duration, bpm: r.bpm, bpmSrc: r.bpmSrc, acidOneShot: r.acidOneShot, kindUser: r.kindUser, keySrc: r.keySrc, ana: r.ana, onsets: r.onsets };
     }
   }
-  return { known, hashList };
+  return { known, copies };
 }
+
+// ---------- the converter: files or folders you pick or drop, written as wav / aiff into one folder ----------
+const convDir = () => db.convDir || path.join(app.getPath('music'), 'converted');
+async function freeOn(dir) {
+  for (let d = dir; d; d = path.dirname(d) === d ? null : path.dirname(d)) {
+    try { const st = await fs.promises.statfs(d); return st.bavail * st.bsize; } catch {}
+  }
+  return null;
+}
+let converter = null;
+const goodPaths = (list) => (list || []).filter((p) => typeof p === 'string' && path.isAbsolute(p) && fs.existsSync(p));
+ipcMain.handle('conv-pick', async (_e, folders) => {
+  const r = await dialog.showOpenDialog(win, { title: folders ? 'pick folders to convert' : 'pick files to convert', properties: [folders ? 'openDirectory' : 'openFile', 'multiSelections'] });
+  return r.canceled ? [] : r.filePaths;
+});
+ipcMain.handle('conv-dest', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'where the converted files go', defaultPath: convDir(), properties: ['openDirectory', 'createDirectory'] });
+  if (!r.canceled && r.filePaths[0]) { db.convDir = r.filePaths[0]; save(true); }
+  return convDir();
+});
+ipcMain.handle('conv-open', () => { fs.mkdirSync(convDir(), { recursive: true }); shell.openPath(convDir()); return true; });
+// step 'convert-check' = how many and about how big, 'convert' = do it. a newer ask replaces a running check
+let convNo = 0;
+ipcMain.handle('conv-run', async (_e, step, list) => {
+  if (converter) { if (converter.step === 'convert') return null; converter.stopped(); }
+  const mine = ++convNo;
+  const ps = startWorker();
+  converter = { step, stopped: null };
+  const res = await new Promise((resolve) => {
+    converter.stopped = () => resolve({ type: 'stopped' });
+    ps.on('message', (m) => { if (m.type === 'progress') send('conv:progress', m); else resolve(m); });
+    ps.on('error', (err) => resolve({ type: 'fatal', error: String(err) }));
+    ps.postMessage({ type: step === 'convert' ? 'convert' : 'convert-check', paths: goodPaths(list), dest: convDir(), out: outOf() });
+  });
+  ps.terminate();
+  if (mine === convNo) converter = null;
+  return { ...res, free: await freeOn(convDir()) };
+});
+ipcMain.handle('conv-stop', () => { if (converter) converter.stopped(); return true; });
+
+// ---------- copies older versions made of everything that wasn't a wav ----------
+// a copy can go when every sample on it still has its original (then that gets used instead). a copy whose
+// original is gone, or on a drive that isn't plugged in, stays: it's the only one there is
+function oldCopies() {
+  const by = new Map(), originals = new Set();
+  for (const r of Object.values(db.files)) {
+    originals.add(r.path.toLowerCase());
+    if (r.wav && r.wav !== r.path) { const k = r.wav.toLowerCase(); if (!by.has(k)) by.set(k, { file: r.wav, recs: [] }); by.get(k).recs.push(r); }
+  }
+  return [...by].filter(([k, c]) => !originals.has(k) && c.recs.every((r) => fs.existsSync(r.path))).map(([, c]) => c);
+}
+async function sizeOf(copies) {
+  let bytes = 0, count = 0;
+  for (let i = 0; i < copies.length; i += 64) await Promise.all(copies.slice(i, i + 64).map((c) => fs.promises.stat(c.file).then((s) => { bytes += s.size; count++; }, () => {})));
+  return { bytes, count };
+}
+ipcMain.handle('copies', () => sizeOf(oldCopies()));
+ipcMain.handle('copies-drop', async () => {
+  if (worker) return { why: 'wait for the scan to finish' };
+  const list = oldCopies(), { bytes, count } = await sizeOf(list);
+  if (!count) return { count: 0, bytes: 0, ids: [] };
+  if (!(await confirm(`delete ${count.toLocaleString()} duplicates? frees ${(bytes / 1e9).toFixed(1)} gb`, "an older version of this app made them. your own samples stay where they are. a song that uses one of the duplicates won't find it any more.", 'delete duplicates'))) return null;
+  if (worker) return { why: 'wait for the scan to finish' };
+  const ids = [], dirs = new Set();
+  let gone = 0;
+  for (let i = 0; i < list.length; i += 64) {
+    await Promise.all(list.slice(i, i + 64).map(async (c) => {
+      try { await fs.promises.rm(c.file, { force: true }); } catch { return; } // in use: it stays, and so does its entry
+      for (const r of c.recs) { if (r.pkw === r.wav + ':' + r.mtime) r.pkw = r.path + ':' + r.mtime; r.wav = r.path; ids.push(r.id); }
+      dirs.add(path.dirname(c.file));
+      gone++;
+    }));
+    save();
+  }
+  for (const d of dirs) { try { fs.rmdirSync(d); } catch {} } // only empty ones go
+  save(true);
+  return { count: gone, left: list.length - gone, bytes, ids };
+});
 
 // skip / unskip = folders from the check you unticked / ticked
 ipcMain.handle('scan', async (_e, opts = {}) => {
@@ -414,7 +496,6 @@ ipcMain.handle('scan', async (_e, opts = {}) => {
   // no model (offline?): scan anyway, the map numbers come next scan
   const model = (await getModel()) ? modelFile() : null;
   if (tempoers.length) { stopTempo(); send('tempo:progress', { paused: true }); }
-  const { known, hashList } = knownFiles();
   onMap = Object.values(db.files).filter((r) => r.mx != null).length;
   sinceMap = 0;
   firstMap = !onMap;
@@ -435,7 +516,7 @@ ipcMain.handle('scan', async (_e, opts = {}) => {
     }
   });
   worker.on('error', (err) => { send('scan:done', { type: 'fatal', error: String(err) }); worker = null; });
-  worker.postMessage({ type: 'scan', libDir: db.libDir, known, roots, hashList, skip: db.skip, model, beats: have(BEATS) ? fileOf(BEATS) : null, out: outOf() });
+  worker.postMessage({ type: 'scan', libDir: db.libDir, ...knownFiles(), roots, skip: db.skip, model, beats: have(BEATS) ? fileOf(BEATS) : null });
   return { ok: true };
 });
 
@@ -469,13 +550,15 @@ function runLayout(items, rebuild, guess, done) {
   w.on('error', (err) => send('map:progress', { what: 'map broke: ' + String(err.message || err) }));
   return w;
 }
+const SOUNDS = 2; // how sounds get told apart (lib/layout.js): a shelf from before gets them worked out again
 function layout(rebuild) {
   if (mapper) return false;
   const items = Object.values(db.files).filter((r) => r.feat && !r.error);
-  if (!items.length || (!rebuild && items.every((r) => r.mx != null && r.br !== undefined))) return false;
+  if (!items.length || (!rebuild && db.sounds === SOUNDS && items.every((r) => r.mx != null && r.br !== undefined))) return false;
   mapper = runLayout(items.map((r) => slim(r, rebuild || r.mx == null ? null : [r.mx, r.my])), rebuild, true, (m) => {
     for (const [id, [x, y]] of Object.entries(m.pos)) { const r = db.files[id]; if (r) { r.mx = x; r.my = y; } }
     for (const r of Object.values(db.files)) { if (m.sound[r.id]) r.soundGuess = m.sound[r.id]; else delete r.soundGuess; }
+    db.sounds = SOUNDS;
     save(true);
     send('map:done', { pos: m.pos, sound: m.sound, br: m.br });
   });
@@ -708,4 +791,4 @@ ipcMain.handle('read-audio', async (_e, file) => {
 
 app.whenReady().then(() => { load(); createWindow(); win.webContents.once('did-finish-load', () => { layout(false); setTimeout(tempoPass, 3000); }); });
 app.on('window-all-closed', () => app.quit());
-app.on('before-quit', () => { stopTempo(); for (const w of renderers) w.th.terminate(); if (worker) worker.terminate(); if (mapper) mapper.terminate(); if (setupMapper) setupMapper.terminate(); save(true); });
+app.on('before-quit', () => { stopTempo(); for (const w of renderers) w.th.terminate(); if (worker) worker.terminate(); if (converter) converter.stopped(); if (mapper) mapper.terminate(); if (setupMapper) setupMapper.terminate(); save(true); });

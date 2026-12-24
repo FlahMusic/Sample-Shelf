@@ -3,10 +3,10 @@ const $ = (s) => document.querySelector(s);
 const ROW = 34;
 const PITCH_IDX = Object.fromEntries(Keys.PITCHES.map((p, i) => [p, i]));
 // the map's sound colours
-const COLORS = { kick: '#f03a2e', snare: '#ee7a00', hat: '#2c5a78', perc: '#7d9a00', bass: '#6a45f0', keys: '#0a90e0', vocal: '#e0379f', fx: '#6c8796', loop: '#3f9a4a', none: '#7f98a3' };
-const HOT = '#009b86';
+const COLORS = { kick: '#ff6f61', snare: '#ffa94d', hat: '#f4e27a', perc: '#a5d65a', bass: '#a78bfa', keys: '#4db5f5', vocal: '#ff7cc0', fx: '#a3b8c2', loop: '#6fd07c', none: '#86a2aa' };
+const HOT = '#70e2cb';
 // what waveforms are drawn in: seafoam to ice blue to violet, left to right
-const shine = (g, w) => { const s = g.createLinearGradient(0, 0, w, 0); s.addColorStop(0, '#00a88f'); s.addColorStop(0.55, '#0a9fe0'); s.addColorStop(1, '#7a5cf0'); return s; };
+const shine = (g, w) => { const s = g.createLinearGradient(0, 0, w, 0); s.addColorStop(0, '#5fdcc3'); s.addColorStop(0.55, '#55aee6'); s.addColorStop(1, '#9c8af2'); return s; };
 const SOUND_NAMES = ['kick', 'snare', 'hat', 'perc', 'bass', 'keys', 'vocal', 'fx'];
 // windows paths use \, a mac's use /. the tree and folder matching build keys with this
 const MAC = window.shelf.platform === 'darwin';
@@ -253,6 +253,9 @@ function buildFilter() {
   return (r) => tests.every((fn) => fn(r));
 }
 
+// what it is: a word in its own name, else what the audio says, else a word in its folders
+// (the audio only speaks up against a folder's word when it's sure, see lib/layout.js)
+const hearSound = (r) => soundOf(r, true) || r.soundGuess || r._soundWord || null;
 function prep(r) {
   r._pl = r.path.toLowerCase();
   r._hay = `${r.name} ${r.folder} ${(r.tags || []).join(' ')}`.toLowerCase();
@@ -260,7 +263,7 @@ function prep(r) {
   r._drum = isDrum(r);
   r._vocal = isVocal(r);
   r._soundWord = soundOf(r);
-  r._sound = r._soundWord || r.soundGuess || null;
+  r._sound = hearSound(r);
 }
 
 function sortFn() {
@@ -415,10 +418,10 @@ function drawRowWave(cv, r, lit) {
   const g = cv.getContext('2d');
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
-  if (!r.pk) { g.fillStyle = 'rgba(10,38,60,.2)'; g.fillRect(0, h / 2 - 0.5, w, 1); return; }
+  if (!r.pk) { g.fillStyle = 'rgba(222, 242, 242, .2)'; g.fillRect(0, h / 2 - 0.5, w, 1); return; }
   if (!r._pk) r._pk = Uint8Array.from(atob(r.pk), (ch) => ch.charCodeAt(0));
   const bins = r._pk.length, bw = w / bins;
-  g.fillStyle = shine(g, w); g.globalAlpha = lit ? 1 : 0.42;
+  g.fillStyle = shine(g, w); g.globalAlpha = lit ? 1 : 0.55;
   for (let b = 0; b < bins; b++) {
     const a = Math.max(0.5, (r._pk[b] / 255) * (h / 2 - 1));
     g.fillRect(b * bw, h / 2 - a, Math.max(1, bw - 0.6), a * 2);
@@ -1040,13 +1043,13 @@ window.addEventListener('resize', () => document.querySelectorAll('.pop:not(.mod
 // everything that isn't finding or playing sounds sits in one panel behind the cog
 function openSettings(on = true) {
   document.querySelectorAll('.pop').forEach((p) => { p.hidden = true; });
-  if (on) { renderFolders(); renderOut(); renderSetups(); }
+  if (on) { renderFolders(); renderOut(); renderSetups(); renderCopies(); }
   $('#settings').hidden = !on;
   $('#cog').classList.toggle('on', on);
 }
 $('#cog').addEventListener('click', () => openSettings($('#settings').hidden));
 document.addEventListener('mousedown', (e) => {
-  if (!e.target.closest('.pop') && !e.target.closest('#keyBtn, #soundBtn, #bpmBtn, #kKey')) document.querySelectorAll('.pop').forEach((p) => { p.hidden = true; });
+  if (!e.target.closest('.pop') && !e.target.closest('#keyBtn, #soundBtn, #bpmBtn, #kKey, #convBtn')) document.querySelectorAll('.pop').forEach((p) => { p.hidden = true; });
   if (!e.target.closest('#settings, #cog, .pop') && !$('#settings').hidden) openSettings(false);
 });
 
@@ -1192,7 +1195,7 @@ function waveImage(p, W, H, dpr, hot) {
   let top = 0;
   for (const v of p.pk) top = Math.max(top, v);
   const k = (mid - 2 * dpr) / (top || 1);
-  g.fillStyle = hot ? shine(g, W) : '#4f7d95';
+  g.fillStyle = hot ? shine(g, W) : '#7fa6b4';
   for (let x = 0; x < W; x++) {
     const a = Math.max(0.5 * dpr, p.pk[x] * k), b = Math.min(a, p.rms[x] * k * 1.25);
     g.globalAlpha = p.col[x] * 0.5; g.fillRect(x, mid - a, 1, a * 2);
@@ -1212,7 +1215,7 @@ function drawWave() {
   wg.setTransform(1, 0, 0, 1, 0, 0);
   wg.clearRect(0, 0, W, H);
   const mid = H / 2;
-  wg.fillStyle = 'rgba(10, 38, 60, .2)';
+  wg.fillStyle = 'rgba(222, 242, 242, .2)';
   wg.fillRect(0, Math.round(mid), W, Math.max(1, Math.round(dpr)));
   if (!last) return;
   if (!last.peaks || last.peaks.length !== W) last.peaks = peaksOf(last.buf, W);
@@ -1224,7 +1227,7 @@ function drawWave() {
     if (W / n > 5 * dpr) for (let i = 1; i <= n; i++) {
       const x = Math.round((i * beat * W) / dur);
       if (i % 4) continue;
-      wg.fillStyle = 'rgba(10, 38, 60, .14)';
+      wg.fillStyle = 'rgba(222, 242, 242, .14)';
       wg.fillRect(x, 0, Math.max(1, Math.round(dpr)), H);
     }
   }
@@ -1234,18 +1237,18 @@ function drawWave() {
   const c0 = playing ? Math.max(0, Math.min(W, Math.floor(cut))) : 0;
   if (c0 < W) wg.drawImage(waveImage(last.peaks, W, H, dpr), c0, 0, W - c0, H, c0, 0, W - c0, H);
   if (c0 > 0) wg.drawImage(waveImage(last.peaks, W, H, dpr, true), 0, 0, c0, H, 0, 0, c0, H);
-  if (playing) { wg.fillStyle = '#0a263c'; wg.fillRect(Math.round(cut), 0, Math.max(1, Math.round(dpr)), H); }
+  if (playing) { wg.fillStyle = '#e4f4f3'; wg.fillRect(Math.round(cut), 0, Math.max(1, Math.round(dpr)), H); }
   if (waveHover >= 0) {
     const x = Math.round(waveHover * dpr);
-    wg.fillStyle = 'rgba(10, 38, 60, .45)';
+    wg.fillStyle = 'rgba(222, 242, 242, .45)';
     wg.fillRect(x, 0, Math.max(1, Math.round(dpr)), H);
     const t = (waveHover / cw) * dur;
     const label = t >= 60 ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : t.toFixed(2) + ' s';
     wg.font = `600 ${Math.round(11 * dpr)}px Archivo, sans-serif`;
     const tw = wg.measureText(label).width + 8 * dpr;
     const lx = x + tw + 6 * dpr > W ? x - tw - 3 * dpr : x + 3 * dpr;
-    wg.fillStyle = 'rgba(255, 255, 255, .92)'; wg.fillRect(lx, 2 * dpr, tw, 15 * dpr);
-    wg.fillStyle = '#0a263c'; wg.fillText(label, lx + 4 * dpr, 13.5 * dpr);
+    wg.fillStyle = 'rgba(20, 44, 54, .94)'; wg.fillRect(lx, 2 * dpr, tw, 15 * dpr);
+    wg.fillStyle = '#e4f4f3'; wg.fillText(label, lx + 4 * dpr, 13.5 * dpr);
   }
 }
 function waveLoop() {
@@ -1338,32 +1341,100 @@ $('#showAll').addEventListener('change', (e) => { setShowAll(e.target.checked); 
 function applySettings(s) { if (s) state.settings = { ...state.settings, ...s }; }
 $('#addRoot').addEventListener('click', async () => { applySettings(await window.shelf.addRoot()); refilter(); renderFolders(); });
 
-// ---------- output: where the copies go, wav or aiff, bit depth ----------
-// non-wavs play and drag as they are. copies are only made when the box is ticked. the box and its folder show in
-// three places (start, before scanning, folders), all kept the same
-for (const el of document.querySelectorAll('.conv')) {
-  el.innerHTML = '<label class="check"><input type="checkbox"><span></span></label><div class="convwhere"><span class="ficon">' + FOLDER + '</span><div title="open it"><div class="rname"></div><div class="rinfo"></div></div><button class="pill">change…</button></div>';
-  el.querySelector('input').addEventListener('change', (e) => setOut({ convert: e.target.checked }));
-  el.querySelector('button').addEventListener('click', async (e) => { e.stopPropagation(); const d = await window.shelf.pickLib(); if (d) { state.settings.libDir = d; renderOut(); } });
-  el.querySelector('.convwhere > div').addEventListener('click', () => window.shelf.openLib());
+// a folder with a change… button, clicking its name opens it
+function whereRow(el, label, open, change) {
+  el.innerHTML = '<span class="ficon">' + FOLDER + '</span><div title="open it"><div class="rname"></div><div class="rinfo"></div></div><button class="pill">change…</button>';
+  el.querySelector('div').addEventListener('click', open);
+  el.querySelector('button').addEventListener('click', async (e) => { e.stopPropagation(); await change(); renderOut(); });
+  el._label = label;
 }
+whereRow($('#loopWhere'), 'stretched loops go here', () => window.shelf.openLib(), async () => { const d = await window.shelf.pickLib(); if (d) state.settings.libDir = d; });
+whereRow($('#convWhere'), 'converted files go here', () => window.shelf.convOpen(), async () => { state.settings.convDir = await window.shelf.convDest(); convCheck(); });
 function renderOut() {
-  const s = state.settings, o = s.out || { format: 'wav', depth: 'source' };
-  for (const el of document.querySelectorAll('.conv')) {
-    el.querySelector('input').checked = !!o.convert;
-    el.querySelector('label span').textContent = `make ${o.format} copies of other formats`;
-    el.querySelector('.convwhere').hidden = !o.convert && !el.classList.contains('always');
-    folderText(el, s.libDir || '');
-    if (el.classList.contains('always')) el.querySelector('.rname').textContent = o.convert ? 'copies + stretched loops go here' : 'stretched loops go here';
-  }
-  $('#outMore').hidden = !o.convert;
+  const s = state.settings, o = s.out || {};
+  for (const [el, dir] of [[$('#loopWhere'), s.libDir], [$('#convWhere'), s.convDir]]) { folderText(el, dir || ''); el.querySelector('.rname').textContent = el._label; }
   document.querySelectorAll('#outFormat button').forEach((b) => b.classList.toggle('on', b.dataset.v === o.format));
   document.querySelectorAll('#outDepth button').forEach((b) => b.classList.toggle('on', b.dataset.v === String(o.depth)));
-  if (check) checkSummary();
 }
-async function setOut(change) { applySettings({ out: await window.shelf.setOut({ ...state.settings.out, ...change }) }); renderOut(); if (check) renderCheck(); }
-$('#outFormat').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setOut({ format: b.dataset.v }); });
-$('#outDepth').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setOut({ depth: b.dataset.v === 'source' ? 'source' : +b.dataset.v }); });
+// wav copies from before (0.1 made one of everything): one button to get the room back
+async function renderCopies() {
+  const b = $('#copiesDrop'), c = await window.shelf.copies();
+  b.hidden = !c.count;
+  b.textContent = `delete ${n(c.count)} duplicates · ${size(c.bytes)}`;
+}
+$('#copiesDrop').addEventListener('click', async () => {
+  const b = $('#copiesDrop');
+  b.disabled = true;
+  const res = await window.shelf.copiesDrop();
+  b.disabled = false;
+  if (!res) return;
+  if (res.why) { setStatus(res.why); return; }
+  for (const id of res.ids) { const r = state.byId.get(id); if (r) r.wav = r.path; }
+  setStatus(`${size(res.bytes)} freed` + (res.left ? ` · ${n(res.left)} in use, still there` : ''));
+  renderCopies();
+});
+
+// ---------- convert: files or folders you pick or drop, written as wav or aiff into one folder ----------
+const conv = { paths: [], check: null, busy: null, ask: 0 }; // busy = 'check' | 'convert'
+function openConv() {
+  openSettings(false);
+  document.querySelectorAll('.pop').forEach((p) => { p.hidden = true; });
+  renderOut(); renderConv();
+  togglePop($('#convPop'), $('#convBtn'));
+}
+function convAdd(paths) {
+  if (!paths.length || conv.busy === 'convert') return;
+  conv.paths = [...new Set([...conv.paths, ...paths])];
+  convCheck();
+}
+async function convCheck() {
+  if (!conv.paths.length || conv.busy === 'convert') { renderConv(); return; }
+  const mine = ++conv.ask;
+  conv.busy = 'check'; conv.check = null; conv.said = '';
+  renderConv();
+  const c = await window.shelf.convRun('convert-check', conv.paths);
+  if (mine !== conv.ask) return;
+  conv.busy = null;
+  if (c && c.type === 'checked') conv.check = c; else if (c && c.type === 'fatal') conv.said = "couldn't read those";
+  renderConv();
+}
+function renderConv() {
+  const c = conv.check, [big, small] = $('#convDrop').children, run = conv.busy === 'convert';
+  const names = conv.paths.length === 1 ? folderName(conv.paths[0]) : `${n(conv.paths.length)} picked`;
+  const full = c && c.free != null && c.bytes > c.free - 1e9;
+  big.textContent = run ? 'converting…' : conv.paths.length ? names : 'drop files or folders here';
+  small.textContent = conv.busy === 'check' ? 'checking…' : conv.said || (c ? (c.count ? `${n(c.count)} file${c.count === 1 ? '' : 's'} · about ${size(c.bytes)}` + (full ? ' · not enough room' : '') : 'nothing to convert') + (c.same ? ` · ${n(c.same)} already ${state.settings.out.format}` : '') : '');
+  $('#convClear').hidden = !conv.paths.length || run;
+  for (const s of ['#convFiles', '#convFolder']) $(s).disabled = run;
+  $('#convPop').classList.toggle('run', run);
+  $('#convGo').textContent = run ? 'stop' : 'convert';
+  $('#convGo').disabled = !run && !(c && c.count && !full);
+  if (!run) $('#convBtn').textContent = 'convert';
+}
+$('#convBtn').addEventListener('click', (e) => { e.stopPropagation(); if ($('#convPop').hidden) openConv(); else $('#convPop').hidden = true; });
+$('#convFiles').addEventListener('click', async () => convAdd(await window.shelf.convPick(false)));
+$('#convFolder').addEventListener('click', async () => convAdd(await window.shelf.convPick(true)));
+$('#convClear').addEventListener('click', () => { conv.ask++; window.shelf.convStop(); Object.assign(conv, { paths: [], check: null, busy: null, said: '' }); renderConv(); });
+$('#convGo').addEventListener('click', async () => {
+  if (conv.busy === 'convert') { window.shelf.convStop(); return; }
+  conv.busy = 'convert'; conv.said = '';
+  renderConv();
+  const r = await window.shelf.convRun('convert', conv.paths);
+  conv.busy = null; conv.check = null;
+  const s = r && r.stats;
+  conv.said = !r || r.type === 'fatal' ? 'that broke, try again' : r.type === 'stopped' ? 'stopped' : `${n(s.made)} converted` + (s.had ? ` · ${n(s.had)} were there already` : '') + (s.failed ? ` · ${n(s.failed)} couldn't be read` : '');
+  if (r && r.type === 'done') conv.paths = [];
+  renderConv();
+  setStatus(conv.said);
+});
+window.shelf.on('conv:progress', (m) => {
+  if (conv.busy !== 'convert') return;
+  $('#convBtn').textContent = Math.floor((100 * m.done) / Math.max(1, m.total)) + '%';
+  $('#convDrop').children[1].textContent = `${n(m.done)} / ${n(m.total)}`;
+});
+async function setOut(change) { applySettings({ out: await window.shelf.setOut({ ...state.settings.out, ...change }) }); renderOut(); convCheck(); }
+$('#outFormat').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && conv.busy !== 'convert') setOut({ format: b.dataset.v }); });
+$('#outDepth').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && conv.busy !== 'convert') setOut({ depth: b.dataset.v === 'source' ? 'source' : +b.dataset.v }); });
 $('#prune').addEventListener('click', async () => dropLocal(await window.shelf.prune()));
 $('#clearAll').addEventListener('click', async () => dropLocal(await window.shelf.clear()));
 
@@ -1586,8 +1657,8 @@ function renderProg() {
 }
 const MODEL_BYTES = 117528416;
 const size = (b) => (b >= 1e9 ? (b / 1e9).toFixed(1) + ' gb' : Math.max(1, Math.round(b / 1e6)) + ' mb');
-// pressing scan first checks what's new and how much room copies would take. it only asks when copies are on and
-// take 1 gb or more, a folder looks like a program's or holds songs, or the drive would get tight
+// pressing scan first checks what's new. it only asks when a folder looks like a program's or holds songs, or there's
+// no room for the sound model
 let checking = false, check = null;
 async function toggleScan() {
   if (state.scanning) { await window.shelf.stopScan(); setScanning(false); setStatus('stopped'); return; }
@@ -1606,24 +1677,16 @@ async function toggleScan() {
   }
   check = c;
   for (const g of c.groups) g.on = !g.skipped && !g.program && !g.factory && !g.long;
-  const { bytes } = checkTotals();
-  const tight = c.free != null && c.free - bytes - c.model < 5e9 && bytes + c.model > 0;
-  if (bytes < 1e9 && !tight && !c.groups.some((g) => !g.skipped && (g.program || g.factory || g.long))) { startScan(); return; }
+  const tight = c.free != null && c.model > 0 && c.free < c.model + 5e8;
+  if (!tight && !c.groups.some((g) => !g.skipped && (g.program || g.factory || g.long))) { startScan(); return; }
   renderCheck();
-  renderOut();
   openSettings(false);
   $('#scanPop').hidden = false;
 }
-function checkTotals() {
-  let fresh = 0, copy = 0, bytes = 0;
-  const conv = !!(state.settings.out && state.settings.out.convert);
-  let late = 0; // on the shelf already, only missing its copy
-  for (const g of check.groups) if (g.on) { fresh += g.fresh; if (conv) { copy += g.copy; bytes += g.bytes; late += g.late; } }
-  return { fresh, copy, bytes, late, conv };
-}
+const checkFresh = () => check.groups.reduce((s, g) => s + (g.on ? g.fresh : 0), 0);
 function renderCheck() {
-  const c = check, conv = checkTotals().conv;
-  const rows = c.groups.filter((g) => g.fresh || (conv && g.copy)).sort((a, b) => a.on - b.on || b.fresh - a.fresh).map((g) => {
+  const c = check;
+  const rows = c.groups.sort((a, b) => a.on - b.on || b.fresh - a.fresh).map((g) => {
     const d = document.createElement('label');
     d.className = 'rootrow' + (g.on ? '' : ' off');
     d.innerHTML = '<input type="checkbox"><div><div class="rname"></div><div class="rinfo"></div></div><span class="rcount"></span>';
@@ -1634,27 +1697,22 @@ function renderCheck() {
     text.lastChild.innerHTML = why ? '<span class="why"></span>' : '';
     if (why) text.lastChild.firstChild.textContent = '‎' + why + '‎'; else text.lastChild.textContent = '‎' + g.path + '‎';
     text.title = g.path;
-    count.textContent = `${n(g.fresh)} new` + (conv && g.copy ? ` · ${size(g.bytes)}` : '');
+    count.textContent = `${n(g.fresh)} new`;
     box.addEventListener('change', () => { g.on = box.checked; d.classList.toggle('off', !g.on); checkSummary(); });
     return d;
   });
   $('#scanList').replaceChildren(...rows);
-  $('#scanOld').hidden = !c.oldBytes;
-  $('#scanOld span').textContent = `${size(c.oldBytes)} of old copies from folders you don't scan any more`;
   checkSummary();
 }
 function checkSummary() {
-  const c = check, t = checkTotals();
-  $('#scanSum').textContent = `${n(t.fresh)} new sound${t.fresh === 1 ? '' : 's'}` + (t.copy ? ` · ${n(t.copy)} copies, about ${size(t.bytes)}` : '');
-  const need = t.bytes + c.model;
-  const after = c.free - need;
-  $('#scanFree').textContent = c.free == null || !need || (!t.copy && after >= 5e9) ? '' : `${size(c.free)} free on ${c.drive}` + (after < 0 ? ' · not enough room' : ` · ${size(after)} after`);
-  $('#scanFree').classList.toggle('low', c.free != null && need > 0 && after < 5e9);
-  $('#scanGo').disabled = c.free != null && after < 0;
+  const c = check, fresh = checkFresh(), full = c.free != null && c.free < c.model;
+  $('#scanSum').textContent = `${n(fresh)} new sound${fresh === 1 ? '' : 's'}`;
+  $('#scanFree').textContent = full ? `not enough room for the sound model (${size(c.model)}) on ${c.drive}` : '';
+  $('#scanGo').disabled = full;
 }
 async function startScan(opts) {
   // how many sounds this scan works through, for the bar (new ones + ones measured for the map)
-  prog.total = check ? checkTotals().fresh + checkTotals().late + check.measure : null;
+  prog.total = check ? checkFresh() + check.measure : null;
   $('#scan').textContent = 'starting…';
   check = null;
   if (!state.all.length && state.mode !== 'map') { setMode('map'); state.prefs.view = 'map'; savePrefs(); } // watch it fill
@@ -1671,20 +1729,10 @@ $('#scanGo').addEventListener('click', () => {
   startScan({ skip: check.groups.filter((g) => !g.on).map((g) => g.path), unskip: check.groups.filter((g) => g.on && g.skipped).map((g) => g.path) });
 });
 $('#scanCancel').addEventListener('click', () => { $('#scanPop').hidden = true; });
-$('#scanPrune').addEventListener('click', async () => {
-  const res = await window.shelf.prune();
-  if (!res || !res.removed) return;
-  const gone = new Set(res.removed);
-  check.measure = state.all.filter((r) => !gone.has(r.id) && r.ana !== check.ana && r.wav && !r.error).length;
-  dropLocal(res);
-  check.oldBytes = 0;
-  $('#scanOld').hidden = true;
-  checkSummary();
-});
 $('#emptyBtn').addEventListener('click', (e) => { e.stopPropagation(); openStart(); });
 
 function statLine(s) {
-  return `${n(s.done)} added` + (s.copied ? ` · ${n(s.copied)} copied` : '') + (s.analysed ? ` · ${n(s.analysed)} measured` : '') + (s.failed ? ` · ${n(s.failed)} couldn't be read` : '');
+  return `${n(s.done)} added` + (s.analysed ? ` · ${n(s.analysed)} measured` : '') + (s.failed ? ` · ${n(s.failed)} couldn't be read` : '');
 }
 let pending = null;
 window.shelf.on('scan:record', (rec) => {
@@ -1704,7 +1752,7 @@ window.shelf.on('scan:progress', (m) => {
   if (m.checking) { progSet('check', `checking folders · ${n(m.stats.seen)} files`, null); return; }
   if (m.model != null) { progSet('model', `downloading the sound model · ${size(MODEL_BYTES)}`, m.model / 100); return; }
   if (m.modelError) { progDone('model'); setStatus(`couldn't get the sound model (${m.modelError}). scanning anyway, the map gets its sounds next scan`); return; }
-  const s = m.stats, did = s.done + s.failed + s.analysed + s.copied;
+  const s = m.stats, did = s.done + s.failed + s.analysed;
   progSet('scan', prog.total ? `${n(Math.min(did, prog.total))} / ${n(prog.total)}` : `${n(did)} sounds`, prog.total ? did / prog.total : null);
   const root = m.current ? rootMatcher()(m.current.toLowerCase()) : null;
   if (root !== state.scanRoot) { state.scanRoot = root; if (!$('#settings').hidden) renderFolders(); }
@@ -1725,11 +1773,10 @@ window.shelf.on('scan:done', (m) => {
   setStatus('done · ' + statLine(m.stats) + (cd ? ` · skipped ${cd} (can't decode)` : ''));
 });
 
-// ---------- start: which folders, copies or not, scan. shows when there are no folders yet ----------
+// ---------- start: which folders, then scan. shows when there are no folders yet ----------
 function openStart() {
   document.querySelectorAll('.pop').forEach((p) => { p.hidden = true; });
   renderStart();
-  renderOut();
   $('#start').hidden = false;
   sky();
 }
@@ -1751,7 +1798,8 @@ function renderStart() {
 $('#startAdd').addEventListener('click', async () => { applySettings(await window.shelf.addRoot()); renderStart(); });
 $('#startClose').addEventListener('click', () => { $('#start').hidden = true; });
 $('#startGo').addEventListener('click', (e) => { e.stopPropagation(); $('#start').hidden = true; refilter(); if (!state.scanning && !checking) toggleScan(); });
-// folders dropped anywhere on the window get added
+// folders dropped anywhere on the window get added. with the convert panel open (or on its button) they get converted,
+// and so do loose files
 let ownDrag = false; // a row dragged out of here isn't a folder coming in
 window.addEventListener('dragstart', () => { ownDrag = true; });
 window.addEventListener('mousedown', () => { ownDrag = false; });
@@ -1759,9 +1807,12 @@ window.addEventListener('dragover', (e) => { e.preventDefault(); });
 window.addEventListener('drop', async (e) => {
   e.preventDefault();
   if (ownDrag || !e.dataTransfer.files.length) return;
+  const files = [...e.dataTransfer.files], paths = window.shelf.pathsOf(files); // read now: the drop is gone after an await
+  const toConv = () => { if ($('#convPop').hidden) openConv(); convAdd(paths); };
+  if (!$('#convPop').hidden || e.target.closest?.('#convBtn')) { toConv(); return; }
   const had = state.settings.roots.length;
-  applySettings(await window.shelf.addRoots([...e.dataTransfer.files]));
-  if (state.settings.roots.length === had) return;
+  applySettings(await window.shelf.addRoots(files));
+  if (state.settings.roots.length === had) { if ($('#start').hidden && files.some((f) => /\.[a-z0-9]{2,9}$/i.test(f.name))) toConv(); return; }
   refilter();
   if ($('#start').hidden) { renderFolders(); renderOut(); openSettings(); } else renderStart();
 });
@@ -1816,7 +1867,7 @@ void main() {
   c = mix(c, vec3(0.88, 0.96, 1.0), pow(1.0 - max(dot(n, -d), 0.0), 4.0) * 0.55);
   c += 0.8 * pow(max(dot(reflect(d, n), normalize(vec3(-0.5, 0.75, 0.6))), 0.0), 60.0);
   c = min(c, 1.0);
-  gl_FragColor = vec4(c * a, a);
+  gl_FragColor = vec4(c * 0.62 * a, a);
 }`]]) {
     const s = g.createShader(type);
     g.shaderSource(s, src); g.compileShader(s);

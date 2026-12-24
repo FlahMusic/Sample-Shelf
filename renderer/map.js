@@ -1,4 +1,4 @@
-/* global addKey, state, Keys, play, stop, select, scrollTo, fmtBpm, fmtBpmShown, fmtKey, fmtKeyShown, fmtSemis, xposeFor, rateFor, savePrefs, n, rowMenu, dragOut, soundOf, guessed, COLORS, SOUND_NAMES, toggleSound, HOT, keyNow, playsIn, activeSetup, setupIds, progSet, progDone, setStatus */
+/* global addKey, state, Keys, play, stop, select, scrollTo, fmtBpm, fmtBpmShown, fmtKey, fmtKeyShown, fmtSemis, xposeFor, rateFor, savePrefs, n, rowMenu, dragOut, hearSound, guessed, COLORS, SOUND_NAMES, toggleSound, HOT, keyNow, playsIn, activeSetup, setupIds, progSet, progDone, setStatus */
 // map view, in 3d: every shown sample placed by how it sounds. across the floor = the sound model's
 // neighbours (umap), height = how high or low it sounds (spectral centroid, lib/bright.js). every star is
 // evenly lit until something's picked: then brightness = how well it matches the picks, with contour lines
@@ -6,7 +6,7 @@
 // click a dot = it becomes the anchor, lines go to its list: similar (by sound) or matches (by key + bpm).
 // solo = only the anchor and its list, laid out as a star chart round it (see chart()).
 // up/down steps through it, shift = 5. left/right = back/forward through what you played.
-// plain drag = sweep (plays what it passes). ctrl+drag (cmd on a mac) a dot = drag it out. right drag (or
+// drag on empty space = move the map, drag off a dot = sweep (plays what it passes). ctrl+drag (cmd on a mac) a dot = drag it out. right drag (or
 // alt + drag) = orbit, middle (or shift + right) drag = pan, wheel = zoom towards the pointer, double-click = centre on it.
 const canvas = $('#map');
 const over = $('#mapOver');
@@ -29,6 +29,7 @@ const map = {
   ptOf: new Map(),
   edges: [], // the star chart's constellation lines (indexes into pts)
   hover: null,
+  homeDist: 4, homeT: [0, 0, 0],
   history: [],
   hpos: -1,
   zDirty: true,
@@ -277,7 +278,7 @@ function relist() {
 const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true });
 const SPREAD = 1.5; // the floor runs -SPREAD..SPREAD both ways
 const HEIGHT = 2.2; // the cloud this tall
-const SIZE = 0.021; // a dot's size in world units
+const SIZE = 0.05; // a dot's size in world units
 const FOV = (50 * Math.PI) / 180;
 const HOME = { yaw: 0.6, pitch: 0.42, dist: 4, t: [0, 0, 0] };
 
@@ -298,12 +299,12 @@ function program(vs, fs) {
 // thousands of overlapping glows turned the zoomed-out map into a white blur
 const dotProg = program(`
 attribute vec3 pos; attribute vec3 col; attribute float mt; attribute float ring;
-uniform mat4 mvp; uniform float px;
+uniform mat4 mvp; uniform float px; uniform float dpr;
 varying vec3 vCol; varying float vM; varying float vRing; varying float vBig;
 void main() {
   gl_Position = mvp * vec4(pos, 1.0);
   float m = max(mt, 0.0);
-  gl_PointSize = clamp(px / gl_Position.w * 0.46, 2.5, 40.0) * (mt < 0.0 ? 1.0 : mix(0.85, 1.45, m)) * mix(1.0, 1.15, ring);
+  gl_PointSize = clamp(px / gl_Position.w * 0.46, 6.4 * dpr, 46.0 * dpr) * (mt < 0.0 ? 1.0 : mix(0.7, 1.7, m)) * mix(1.0, 1.15, ring);
   vCol = col; vM = mt; vRing = ring; vBig = smoothstep(4.0, 9.0, gl_PointSize);
 }`, `
 precision mediump float;
@@ -312,12 +313,12 @@ void main() {
   float d = length(gl_PointCoord - 0.5) * 2.0;
   float a = (1.0 - smoothstep(0.78, 1.0, d)) * mix(1.0, smoothstep(0.42, 0.6, d), vRing);
   vec3 hue = vCol;
-  if (vM < 0.0) a *= 0.85;
+  if (vM < 0.0) a *= 0.9;
   else {
-    // a poor match: faint and grey-green. a good one: its own colour, full strength. the best: a touch darker
-    a *= mix(0.34, 1.0, vM);
-    hue = mix(vec3(0.55, 0.65, 0.67), vCol, smoothstep(0.0, 0.45, vM));
-    hue = mix(hue, vec3(0.04, 0.15, 0.24), 0.25 * smoothstep(0.75, 1.0, vM));
+    // a poor match: sinks into the backdrop. a good one: its own colour, full strength. the best: lit up
+    a *= mix(0.3, 1.0, smoothstep(0.0, 0.5, vM));
+    hue = mix(vec3(0.30, 0.44, 0.49), vCol, smoothstep(0.0, 0.35, vM));
+    hue = mix(hue, vec3(1.0), 0.22 * smoothstep(0.6, 1.0, vM));
   }
   // a gel bead: darker towards the rim, a glint up left. only once it's big enough to see
   float bead = vBig * (1.0 - vRing);
@@ -336,7 +337,7 @@ const gridBuf = gl.createBuffer();
 const loc = {
   pos: gl.getAttribLocation(dotProg, 'pos'), col: gl.getAttribLocation(dotProg, 'col'), mt: gl.getAttribLocation(dotProg, 'mt'),
   ring: gl.getAttribLocation(dotProg, 'ring'),
-  mvp: gl.getUniformLocation(dotProg, 'mvp'), px: gl.getUniformLocation(dotProg, 'px'),
+  mvp: gl.getUniformLocation(dotProg, 'mvp'), px: gl.getUniformLocation(dotProg, 'px'), dpr: gl.getUniformLocation(dotProg, 'dpr'),
   lpos: gl.getAttribLocation(lineProg, 'pos'), lmvp: gl.getUniformLocation(lineProg, 'mvp'), lcol: gl.getUniformLocation(lineProg, 'col'),
 };
 // the floor (a radar: rings and spokes), and the low → high post in the back corner
@@ -385,6 +386,12 @@ function matrix(w, h) {
   for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += proj[k * 4 + r] * view[c * 4 + k]; m[c * 4 + r] = s; }
   return { m, right: x, up: y };
 }
+// the camera stays on the sounds: what it looks at can't leave the box they sit in, it can't back off further than
+// a bit past seeing all of it, and never goes under the floor
+const NEAR = 0.3;
+const far = () => (map.solo ? 6.6 : map.homeDist * 1.15);
+const tilt = (v) => Math.max(0.08, Math.min(1.45, v));
+const inBox = (t) => { const s = map.solo ? 2.2 : SPREAD, c = (v, k) => Math.max(-k, Math.min(k, v)); return [c(t[0], s), c(t[1], HEIGHT / 2), c(t[2], s)]; };
 // a smooth move of the camera (centring on a dot, going home)
 let anim = null;
 function moveCam(to, ms = 520) {
@@ -408,8 +415,8 @@ function stepGlide(now) {
   }
   if (spin && !drag) {
     map.cam.yaw -= spin.yaw * dt;
-    map.cam.pitch = Math.max(-1.45, Math.min(1.45, map.cam.pitch + spin.pitch * dt));
-    const d = Math.exp(-dt / 420);
+    map.cam.pitch = tilt(map.cam.pitch + spin.pitch * dt);
+    const d = Math.exp(-dt / 180);
     spin.yaw *= d; spin.pitch *= d;
     if (Math.abs(spin.yaw) + Math.abs(spin.pitch) < 2e-5) spin = null; else moving = true;
   }
@@ -448,7 +455,11 @@ function home() {
   c.forEach((v, i) => { c[i] = v / pts.length; });
   const d = pts.map((p) => Math.hypot(p.x - c[0], p.y - c[1], p.z - c[2])).sort((a, b) => a - b);
   const reach = d[Math.floor(d.length * 0.95)] || 0.5;
-  moveCam({ yaw: HOME.yaw, pitch: HOME.pitch, t: c, dist: Math.max(0.5, Math.min(HOME.dist + 1, reach * 2.9)) });
+  map.homeT = inBox(c);
+  map.homeDist = Math.max(1, Math.min(HOME.dist + 1, reach * 2.6));
+  // turned the short way round, however many times it's been spun
+  const yaw = HOME.yaw + Math.round((map.cam.yaw - HOME.yaw) / (2 * Math.PI)) * 2 * Math.PI;
+  moveCam({ yaw, pitch: HOME.pitch, t: map.homeT, dist: map.homeDist });
 }
 // move so r sits in the middle, a little closer if it's far out
 function centerOn(r) {
@@ -602,9 +613,9 @@ let pxScale = 1; // css px per world unit at distance 1
 // further back), and a little bigger the better it matches the pick
 // fewer stars = bigger ones: 1x from 6,000 up, 3x at 75 and below
 const crowd = () => Math.max(1, Math.min(3, (6000 / Math.max(1, map.cloud.length)) ** 0.25));
-const soloSize = () => (1 + 4.5 * map.soloK) * crowd();
-const matchSize = (p) => (p.m == null || p.m < 0 ? 1 : 0.85 + 0.6 * p.m);
-const radiusOf = (p) => Math.max(2.5, Math.min(20, ((pxScale * SIZE * soloSize() * matchSize(p)) / p.w) * 0.23));
+const soloSize = () => (1 + 2 * map.soloK) * crowd();
+const matchSize = (p) => (p.m == null || p.m < 0 ? 1 : 0.7 + p.m);
+const radiusOf = (p) => Math.max(3.2, Math.min(23, ((pxScale * SIZE * soloSize()) / p.w) * 0.23)) * matchSize(p);
 function paint(now = performance.now()) {
   const dpr = window.devicePixelRatio || 1;
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -630,7 +641,7 @@ function paint(now = performance.now()) {
   gl.uniformMatrix4fv(loc.lmvp, false, m);
   // floor + post (fade out in solo)
   const fl = 0.22 * (1 - map.soloK);
-  if (fl > 0.005) lines(gridBuf, floorLines.length / 3, 0.04, 0.15, 0.24, fl * 0.55);
+  if (fl > 0.005) lines(gridBuf, floorLines.length / 3, 0.55, 0.80, 0.82, fl * 0.75);
   // the match field's contour lines on the floor, under the dots. they spread out from the best matches
   // when something's picked (innermost first), and fade out in solo
   const since = (now - (map.fieldT || 0)) / 1000;
@@ -638,13 +649,14 @@ function paint(now = performance.now()) {
   if (map.contours && map.soloK < 0.99) map.contours.forEach((c, i) => {
     const show = Math.min(1, Math.max(0, (since - i * 0.16) / 0.45));
     const al = (0.75 - i * 0.15) * show * (1 - map.soloK);
-    const wh = 0.55 - i * 0.18; // inner lines darker, outer ones teal
-    if (al > 0.005 && c.n) lines(c.buf, c.n, 0.04 * wh, 0.61 - 0.46 * wh, 0.53 - 0.29 * wh, al);
+    const wh = 0.55 - i * 0.18; // inner lines whiter, outer ones seafoam
+    if (al > 0.005 && c.n) lines(c.buf, c.n, 0.38 + 0.6 * wh, 0.84 + 0.16 * wh, 0.76 + 0.24 * wh, al);
   });
   // dots
   gl.useProgram(dotProg);
   gl.uniformMatrix4fv(loc.mvp, false, m);
   gl.uniform1f(loc.px, pxScale * SIZE * soloSize() * dpr);
+  gl.uniform1f(loc.dpr, dpr);
   gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf);
   for (const [l, size, off] of [[loc.pos, 3, 0], [loc.col, 3, 12], [loc.mt, 1, 24], [loc.ring, 1, 28]]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 32, off); }
   gl.drawArrays(gl.POINTS, 0, dotCount);
@@ -662,7 +674,7 @@ function paint(now = performance.now()) {
   g2.clearRect(0, 0, w, h);
   // the post's labels
   g2.font = '600 11px Archivo, sans-serif';
-  g2.fillStyle = 'rgba(75, 103, 114, .85)';
+  g2.fillStyle = 'rgba(158, 192, 198, .85)';
   const top = proj(-SPREAD, HEIGHT / 2 + 0.03, -SPREAD), bot = proj(-SPREAD, FLOOR, -SPREAD);
   if (map.soloK < 0.5) {
     if (top && map.range) g2.fillText('high', top[0] + 6, top[1]);
@@ -713,7 +725,7 @@ function paint(now = performance.now()) {
   if (map.contours && map.soloK < 0.5) {
     g2.save();
     g2.setLineDash([2, 4]); g2.lineWidth = 1;
-    g2.strokeStyle = `rgba(10, 38, 60, ${0.8 * (1 - 2 * map.soloK)})`;
+    g2.strokeStyle = `rgba(222,242,242, ${0.8 * (1 - 2 * map.soloK)})`;
     for (const r of picks()) {
       const p = r._pt, f = p && p.w && proj(p.x, FLOOR, p.z);
       if (!f) continue;
@@ -727,15 +739,30 @@ function paint(now = performance.now()) {
   const a = map.anchor;
   const pa = a && map.pts.includes(a._pt) ? at(a) : null;
   if (pa && map.soloK > 0.01) drawChart(proj, pa, now);
+  // the top picks glow in their own colour, the best ones most
+  if (pa) {
+    g2.save();
+    g2.globalCompositeOperation = 'lighter';
+    [a, ...map.list.slice(0, 16)].forEach((r, i) => {
+      const q = at(r);
+      if (!q || !map.pts.includes(q)) return;
+      const R = radiusOf(q) * (i ? 3.4 : 4.2) + 8, c = colorOf(r);
+      const glow = g2.createRadialGradient(q.sx, q.sy, 0, q.sx, q.sy, R);
+      glow.addColorStop(0, c + (i < 9 ? 'b0' : '60')); glow.addColorStop(0.4, c + (i < 9 ? '48' : '22')); glow.addColorStop(1, c + '00');
+      g2.fillStyle = glow;
+      g2.beginPath(); g2.arc(q.sx, q.sy, R, 0, Math.PI * 2); g2.fill();
+    });
+    g2.restore();
+  }
   // lines from the anchor to its list: the closest matches brightest
   if (pa && !map.solo && map.soloK < 0.01) {
     map.list.forEach((r, i) => {
       const q = at(r);
       if (!q) return;
-      const k = i < 8 ? 0.75 : i < 16 ? 0.4 : 0.18;
+      const k = i < 8 ? 0.45 : i < 16 ? 0.22 : 0.1;
       const grad = g2.createLinearGradient(pa.sx, pa.sy, q.sx, q.sy);
-      grad.addColorStop(0, `rgba(10, 38, 60, ${k})`);
-      grad.addColorStop(1, `rgba(0, 155, 134, ${k * 0.8})`);
+      grad.addColorStop(0, `rgba(222,242,242, ${k})`);
+      grad.addColorStop(1, `rgba(112, 226, 203, ${k * 0.8})`);
       g2.strokeStyle = grad;
       g2.lineWidth = i < 8 ? 1.6 : 1;
       g2.beginPath(); g2.moveTo(pa.sx, pa.sy); g2.lineTo(q.sx, q.sy); g2.stroke();
@@ -746,12 +773,14 @@ function paint(now = performance.now()) {
     if (!q) return;
     const rad = radiusOf(q);
     dot2(q, r, rad);
-    g2.strokeStyle = i < 8 ? 'rgba(10,38,60,.95)' : i < 16 ? 'rgba(10,38,60,.55)' : 'rgba(10,38,60,.3)';
-    g2.lineWidth = i < 8 ? 1.8 : 1.2;
+    g2.globalAlpha = i < 8 ? 0.9 : i < 16 ? 0.5 : 0.25;
+    g2.strokeStyle = colorOf(r);
+    g2.lineWidth = i < 8 ? 1.6 : 1.1;
     g2.beginPath(); g2.arc(q.sx, q.sy, rad + 3, 0, Math.PI * 2); g2.stroke();
+    g2.globalAlpha = 1;
   });
   // favourites: a gold ring
-  g2.strokeStyle = '#8a6a00'; g2.lineWidth = 1.5;
+  g2.strokeStyle = '#ffd45e'; g2.lineWidth = 1.5;
   g2.beginPath();
   for (const p of map.pts) {
     if (!p.r.fav || !p.w) continue;
@@ -779,7 +808,7 @@ function paint(now = performance.now()) {
     if (q) {
       const R = radiusOf(q) + 4;
       g2.save();
-      g2.strokeStyle = '#0a263c'; g2.lineWidth = 1.5;
+      g2.strokeStyle = '#e4f4f3'; g2.lineWidth = 1.5;
       g2.beginPath(); g2.arc(q.sx, q.sy, R, 0, Math.PI * 2); g2.stroke();
       g2.lineWidth = 1.2;
       for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2 + Math.PI / 4; g2.beginPath(); g2.moveTo(q.sx + Math.cos(a) * (R + 3), q.sy + Math.sin(a) * (R + 3)); g2.lineTo(q.sx + Math.cos(a) * (R + 8), q.sy + Math.sin(a) * (R + 8)); g2.stroke(); }
@@ -803,14 +832,14 @@ function reticle(p, rad, t, w) {
   g2.save();
   g2.translate(p.sx, p.sy);
   g2.lineWidth = 1.6;
-  g2.strokeStyle = 'rgba(0, 155, 134, .95)';
+  g2.strokeStyle = 'rgba(112, 226, 203, .95)';
   g2.rotate(t * 0.7);
   for (let i = 0; i < 3; i++) { g2.beginPath(); g2.arc(0, 0, R, (i * 2 * Math.PI) / 3 + 0.25, ((i + 1) * 2 * Math.PI) / 3 - 0.25); g2.stroke(); }
   g2.rotate(-t * 1.4);
-  g2.lineWidth = 1; g2.strokeStyle = 'rgba(10, 38, 60, .6)';
+  g2.lineWidth = 1; g2.strokeStyle = 'rgba(222,242,242, .6)';
   g2.setLineDash([2, 5]); g2.beginPath(); g2.arc(0, 0, R + 7, 0, Math.PI * 2); g2.stroke(); g2.setLineDash([]);
   g2.rotate(t * 0.7);
-  g2.strokeStyle = 'rgba(0, 155, 134, .9)'; g2.lineWidth = 1.4;
+  g2.strokeStyle = 'rgba(112, 226, 203, .9)'; g2.lineWidth = 1.4;
   for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2; g2.beginPath(); g2.moveTo(Math.cos(a) * (R + 11), Math.sin(a) * (R + 11)); g2.lineTo(Math.cos(a) * (R + 19), Math.sin(a) * (R + 19)); g2.stroke(); }
   g2.restore();
   // tag: up and to the right, flipped left near the edge
@@ -823,12 +852,12 @@ function reticle(p, rad, t, w) {
   const flip = p.sx + R + 40 + tw2 > w;
   const ex = p.sx + (flip ? -1 : 1) * (R + 26), ey = p.sy - R - 18;
   const bx = flip ? ex - tw2 : ex;
-  g2.strokeStyle = 'rgba(0, 155, 134, .8)'; g2.lineWidth = 1;
+  g2.strokeStyle = 'rgba(112, 226, 203, .8)'; g2.lineWidth = 1;
   g2.beginPath(); g2.moveTo(p.sx + (flip ? -1 : 1) * (R * 0.72), p.sy - R * 0.72); g2.lineTo(ex + (flip ? -12 : 12), ey - 4); g2.stroke();
-  g2.fillStyle = 'rgba(255, 255, 255, .94)';
+  g2.fillStyle = 'rgba(20, 44, 54, .94)';
   g2.beginPath(); g2.roundRect(bx, ey - 42, tw2, 38, 14); g2.fill(); g2.stroke();
-  g2.fillStyle = '#0a263c'; g2.fillText(line1, bx + 12, ey - 26);
-  g2.fillStyle = 'rgba(75, 103, 114, .95)'; g2.fillText(line2, bx + 12, ey - 11);
+  g2.fillStyle = '#e4f4f3'; g2.fillText(line1, bx + 12, ey - 26);
+  g2.fillStyle = 'rgba(158, 192, 198, .95)'; g2.fillText(line2, bx + 12, ey - 11);
 }
 
 // solo: the wheel (rings, key names round the edge), the constellation lines and the brightest stars' names
@@ -850,7 +879,7 @@ function drawChart(proj, pa, now) {
   };
   g2.lineWidth = 1;
   const rings = map.tab === 'similar' ? [0.97, 1.53, 2.1] : [1, 2, 3, 4].map(ringR);
-  rings.forEach((R, i) => ring(R, `rgba(30, 84, 98, ${(0.32 - i * 0.05) * k})`, i % 2 ? [3, 6] : null));
+  rings.forEach((R, i) => ring(R, `rgba(150, 200, 206, ${(0.32 - i * 0.05) * k})`, i % 2 ? [3, 6] : null));
   // spokes for the 12 slots, and their names
   g2.font = '600 11px Archivo, sans-serif';
   g2.textAlign = 'center';
@@ -858,7 +887,7 @@ function drawChart(proj, pa, now) {
   for (let s = 0; s < 12; s++) {
     const ang = (s * Math.PI) / 6;
     const q0 = proj(Math.sin(ang) * 0.2, y, -Math.cos(ang) * 0.2), q1 = proj(Math.sin(ang) * outer, y, -Math.cos(ang) * outer);
-    if (q0 && q1) { g2.strokeStyle = `rgba(30, 84, 98, ${0.12 * k})`; g2.beginPath(); g2.moveTo(q0[0], q0[1]); g2.lineTo(q1[0], q1[1]); g2.stroke(); }
+    if (q0 && q1) { g2.strokeStyle = `rgba(150, 200, 206, ${0.12 * k})`; g2.beginPath(); g2.moveTo(q0[0], q0[1]); g2.lineTo(q1[0], q1[1]); g2.stroke(); }
     if (!t) continue;
     const ql = proj(Math.sin(ang) * (outer + 0.22), y, -Math.cos(ang) * (outer + 0.22));
     if (!ql) continue;
@@ -868,15 +897,15 @@ function drawChart(proj, pa, now) {
       const num = ((f + 7) % 12) + 1;
       label = t.scale === 'minor' ? `${num}A ${fmtKey({ key: Keys.PITCHES[(maj + 9) % 12], scale: 'minor' })}` : `${num}B ${fmtKey({ key: Keys.PITCHES[maj], scale: 'major' })}`;
     } else label = Keys.PITCHES[(Keys.pitchClass(t.key) + s) % 12];
-    g2.fillStyle = s === 0 ? `rgba(0, 155, 134, ${k})` : s === 1 || s === 11 ? `rgba(10, 38, 60, ${0.85 * k})` : `rgba(75, 103, 114, ${0.6 * k})`;
+    g2.fillStyle = s === 0 ? `rgba(112, 226, 203, ${k})` : s === 1 || s === 11 ? `rgba(222,242,242, ${0.85 * k})` : `rgba(158, 192, 198, ${0.6 * k})`;
     g2.fillText(label, ql[0], ql[1]);
   }
   // ring numbers (matches: how far off)
-  if (map.tab !== 'similar') [1, 2, 3, 4].forEach((c) => { const q = proj(0.06, y, -ringR(c) + 0.02); if (q) { g2.fillStyle = `rgba(75, 103, 114, ${0.7 * k})`; g2.fillText(String(c), q[0] + 8, q[1] - 3); } });
+  if (map.tab !== 'similar') [1, 2, 3, 4].forEach((c) => { const q = proj(0.06, y, -ringR(c) + 0.02); if (q) { g2.fillStyle = `rgba(158, 192, 198, ${0.7 * k})`; g2.fillText(String(c), q[0] + 8, q[1] - 3); } });
   g2.textAlign = 'left';
   // constellation: thin lines
   if (map.solo && map.pts.length > 1) {
-    for (const [wid, col] of [[1, `rgba(10, 38, 60, ${0.6 * k})`]]) {
+    for (const [wid, col] of [[1, `rgba(222,242,242, ${0.6 * k})`]]) {
       g2.lineWidth = wid; g2.strokeStyle = col;
       g2.beginPath();
       for (const [i, j] of map.edges) {
@@ -900,7 +929,7 @@ function drawChart(proj, pa, now) {
         const bx = p.sx + radiusOf(p) + 7, by = p.sy - 8, bw = g2.measureText(text).width, bh = 15;
         if (taken.some((b) => bx < b[0] + b[2] && bx + bw > b[0] && by < b[1] + b[3] && by + bh > b[1])) return;
         taken.push([bx, by, bw, bh]);
-        g2.fillStyle = i === map.step ? HOT : 'rgba(10, 38, 60, .85)';
+        g2.fillStyle = i === map.step ? HOT : 'rgba(222,242,242, .85)';
         g2.fillText(text, bx, p.sy + 4);
       });
     }
@@ -963,6 +992,7 @@ function renderSide() {
     return d;
   });
   $('#sideList').replaceChildren(...rows);
+  if (a) fitSide();
   const on = $('#sideList').children[map.step];
   if (on) on.scrollIntoView({ block: 'nearest' });
 }
@@ -975,7 +1005,18 @@ $('#sideTabs').addEventListener('click', (e) => {
 });
 // the side list's width: drag its left edge (remembered)
 const side = $('#side');
-function setSideW(w) { side.style.width = Math.round(Math.max(260, Math.min(760, w))) + 'px'; }
+// at most what leaves the map 340 px
+function setSideW(w) { side.style.width = Math.round(Math.max(260, Math.min(Math.max(260, $('#mapView').clientWidth - 340), w))) + 'px'; }
+// wide enough to read the longest name in it. it only ever grows, so the map doesn't jump around as you click
+const ruler = document.createElement('canvas').getContext('2d');
+let sideWant = 0;
+function fitSide() {
+  ruler.font = '450 13px Archivo, sans-serif';
+  let w = 0;
+  for (const r of map.list) w = Math.max(w, ruler.measureText((r.fav ? '★ ' : '') + r.name.replace(/\.[^.]+$/, '')).width);
+  sideWant = Math.max(sideWant, state.prefs.sideW || 0, Math.ceil(w) + 172); // 172 = dot, bpm, key, gaps, scrollbar
+  setSideW(sideWant);
+}
 $('#sideGrip').addEventListener('mousedown', (e) => {
   e.preventDefault();
   const right = side.getBoundingClientRect().right;
@@ -985,7 +1026,7 @@ $('#sideGrip').addEventListener('mousedown', (e) => {
     window.removeEventListener('mousemove', move);
     window.removeEventListener('mouseup', up);
     $('#sideGrip').classList.remove('on');
-    state.prefs.sideW = side.offsetWidth;
+    state.prefs.sideW = sideWant = side.offsetWidth;
     savePrefs();
   };
   window.addEventListener('mousemove', move);
@@ -1092,7 +1133,7 @@ canvas.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return;
   // a click that only closes a menu or the settings doesn't let go of anything
   const menu = !$('#settings').hidden || [...document.querySelectorAll('.pop')].some((el) => !el.hidden);
-  drag = { mode: 'sweep', x, y, moved: false, last: p && p.r, empty: !p && !e.shiftKey && !menu };
+  drag = { mode: p ? 'sweep' : 'pan', x, y, moved: false, last: p && p.r, empty: !p && !e.shiftKey && !menu };
   if (p) {
     if (e.shiftKey) { state.sel.has(p.r.id) ? state.sel.delete(p.r.id) : state.sel.add(p.r.id); drawMap(); return; }
     setAnchor(p.r);
@@ -1112,12 +1153,12 @@ window.addEventListener('mousemove', (e) => {
     const dx = x - drag.x, dy = y - drag.y;
     if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
     if (drag.mode === 'orbit') {
-      map.cam.yaw -= dx * 0.008;
-      map.cam.pitch = Math.max(-1.45, Math.min(1.45, map.cam.pitch + dy * 0.008));
+      map.cam.yaw -= dx * 0.006;
+      map.cam.pitch = tilt(map.cam.pitch + dy * 0.006);
       // how fast it's turning, smoothed: let go mid-move and it carries on
       const t = performance.now(), dt = Math.max(1, t - (drag.t || t - 16));
-      drag.vy = 0.6 * (drag.vy || 0) + 0.4 * ((dx * 0.008) / dt);
-      drag.vp = 0.6 * (drag.vp || 0) + 0.4 * ((-dy * 0.008) / dt);
+      drag.vy = 0.6 * (drag.vy || 0) + 0.4 * ((dx * 0.006) / dt);
+      drag.vp = 0.6 * (drag.vp || 0) + 0.4 * ((-dy * 0.006) / dt);
       drag.t = t;
       drag.x = x; drag.y = y;
       drawMap();
@@ -1126,7 +1167,7 @@ window.addEventListener('mousemove', (e) => {
     if (drag.mode === 'pan') {
       const { right, up } = matrix(b.width, b.height);
       const k = (map.cam.dist * 2 * Math.tan(FOV / 2)) / b.height;
-      map.cam.t = map.cam.t.map((v, i) => v - right[i] * dx * k + up[i] * dy * k);
+      map.cam.t = inBox(map.cam.t.map((v, i) => v - right[i] * dx * k + up[i] * dy * k));
       drag.x = x; drag.y = y;
       drawMap();
       return;
@@ -1170,13 +1211,17 @@ canvas.addEventListener('wheel', (e) => {
   anim = null;
   const k = Math.exp(e.deltaY * 0.0012);
   if (!glide) glide = { dist: map.cam.dist, t: [...map.cam.t] };
-  glide.dist = Math.max(0.06, Math.min(9, glide.dist * k));
+  const was = glide.dist;
+  glide.dist = Math.max(NEAR, Math.min(far(), glide.dist * k));
+  // backing off heads for the middle, so all the way out is always the whole map, centred
+  if (glide.dist > was) { const mid = map.solo ? [0, map.cam.t[1], 0] : map.homeT, f = Math.min(1, (glide.dist - was) / Math.max(1e-6, far() - was)); glide.t = glide.t.map((v, i) => v + (mid[i] - v) * f); }
   const p = k < 1 && hit(e.offsetX, e.offsetY);
   if (p) { const f = Math.min(0.5, (1 - k) * 1.6); glide.t = glide.t.map((v, i) => v + ([p.x, p.y, p.z][i] - v) * f); }
   drawMap();
 }, { passive: false });
+$('#recenter').addEventListener('click', () => { if (map.solo) soloOff(); else home(); });
 canvas.addEventListener('dblclick', (e) => { const p = hit(e.offsetX, e.offsetY); if (p) centerOn(p.r); else home(); });
-window.addEventListener('resize', () => drawMap());
+window.addEventListener('resize', () => { if (map.anchor) setSideW(sideWant); drawMap(); });
 
 // ---------- keys (only while the map shows) ----------
 function mapKey(e) {
@@ -1254,7 +1299,7 @@ window.shelf.on('map:done', (m) => {
     const p = m.pos[r.id];
     if (p) { r.mx = p[0]; r.my = p[1]; }
     r.soundGuess = m.sound[r.id];
-    r._sound = r._soundWord || r.soundGuess || null;
+    r._sound = hearSound(r);
   }
   map.progress = '';
   if (state.mode !== 'map') { mapStatus(); return; }
