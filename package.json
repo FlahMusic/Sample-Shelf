@@ -1,6 +1,6 @@
 {
   "name": "sample-shelf",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "sorts samples by bpm, key and type, previews them and drags them into your daw",
   "author": "FlahMusic",
   "license": "AGPL-3.0-or-later",
@@ -55,8 +55,7 @@
     },
     "nsis": {
       "oneClick": false,
-      "perMachine": false,
-      "allowElevation": false,
+      "perMachine": true,
       "include": "build/installer.nsh",
       "installerLanguages": [
         "en_US"

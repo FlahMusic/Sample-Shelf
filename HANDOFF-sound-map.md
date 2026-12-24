@@ -442,3 +442,6 @@ flah: "make a mac compatible version of the latest version, keep them both maint
 - three floating shells on a gradient; chrome player with a ring that turns while it plays (`body.playing`); sunk screens for search, waveform and the locks; gel = on. materials are css variables at the top of style.css (`--chrome`, `--ring`, `--gel`, `--glass`, `--screen`, `--sunk`).
 - waveforms run seafoam to blue to violet (`shine` in app.js). map: bead dots, radar floor instead of the square grid. start screen: raymarched liquid chrome (`sky()`), stops when the screen closes.
 - the player's waveform went blank after a resize while stopped: redrawn by a ResizeObserver now, one frame later (drawing inside the observer didn't show).
+
+### 0.3.1 (2026-12-24): installs to program files
+- flah: appdata is a weird, hard to find spot. nsis `perMachine: true` -> `C:\Program Files\sample shelf`, asks for admin once. setup removes the old per-user copy itself (builder template: uninstallOldVersion HKEY_CURRENT_USER). shelf data stays in `%APPDATA%\sample-shelf`.

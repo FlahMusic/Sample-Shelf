@@ -6,7 +6,7 @@ finds the samples in your folders, sorts them by bpm, key and sound, and lays th
 double-click `start.bat`. first run installs stuff (needs node.js from nodejs.org).
 
 ## installer
-`npm run dist` makes `dist\sample shelf Setup <version>.exe`. copy that one file to any windows pc and run it. no node needed. it's a normal setup: welcome, folder, shortcuts, finish. installs for that user (no admin). windows warns about it the first time ("windows protected your pc") because it isn't signed: more info → run anyway.
+`npm run dist` makes `dist\sample shelf Setup <version>.exe`. copy that one file to any windows pc and run it. no node needed. it's a normal setup: welcome, folder, shortcuts, finish. installs to `C:\Program Files\sample shelf`, so windows asks for permission first. windows warns about it the first time ("windows protected your pc") because it isn't signed: more info → run anyway.
 
 ## what it does
 - scans the folders you pick in **settings** (the cog, top right). add a whole drive (like `D:\`) to scan all of it. skips Windows, recycle bin, system folders
