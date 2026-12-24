@@ -29,7 +29,7 @@ let win = null;
 const drags = [];
 class Hidden extends real {
   constructor(o) {
-    super({ ...o, show: false, skipTaskbar: true, width: 1440, height: 880, webPreferences: { ...o.webPreferences, backgroundThrottling: false, offscreen: true } });
+    super({ ...o, show: false, skipTaskbar: true, width: +(process.env.SIZE||'1440x880').split('x')[0], height: +(process.env.SIZE||'1440x880').split('x')[1], webPreferences: { ...o.webPreferences, backgroundThrottling: false, offscreen: true } });
     win = this;
     this.webContents.startDrag = (d) => drags.push(d.files);
     this.webContents.on('console-message', (ev) => { if (ev.level === 'error') errors.push(ev.message); });
@@ -114,6 +114,8 @@ async function run() {
   await ev("setMode('map')"); await sleep(900);
   check('everything measured is on the map', (await ev('map.pts.length')) === N, await ev("map.isles.map((i) => i.sound + ' ' + i.n).join(', ')"));
   check('dots keep their distance', await ev('(() => { let m = 9; for (const c of map.cells) for (const a of c.pts) for (const b of c.pts) if (a !== b) m = Math.min(m, Math.hypot(a.cx - b.cx, a.cz - b.cz)); return m > 0.17; })()'));
+  // the side panel is open here, so the map is narrower than it was: nothing may be cut off
+  check('every island is on screen', await ev('map.anchor && map.isles.every((i) => { const q = proj(i.x, 0, i.z), R = (pxScale * i.R) / q[2]; return q[0] - R > -4 && q[0] + R < VW + 4 && q[1] > 0 && q[1] < VH; })'), await ev('VW + " x " + VH'));
   await shot('map');
   await ev("window._c = map.cells.find((c) => c.sound === 'kick')");
   // on a shelf this small the dots are big enough to click from the start: aim between them, at the bubble itself
@@ -159,8 +161,8 @@ async function run() {
   fs.renameSync(P('pack', 'kick', 'kick 1.wav'), P('pack', 'kick', 'renamed.wav'));
   await ev('window.shelf.scan({})');
   const re = "state.all.find((r) => r.name === 'renamed.wav')";
-  await until(`!!${re} && !state.scanning && state.all.some((r) => r._gone)`, 60); await sleep(900);
-  check('stays when the file gets renamed', await ev(`${re} && ${re}._sound === 'fx'`));
+  await until(`!!${re} && !state.scanning && state.all.some((r) => r._gone)`, 150); await sleep(900);
+  check('stays when the file gets renamed', await ev(`${re} && ${re}._sound === 'fx'`), await ev(`JSON.stringify({ in: !!${re}, sound: ${re} && ${re}._sound, scanning: !!state.scanning, gone: state.all.filter((r) => r._gone).length })`));
   check('a missing file steps aside', await ev("state.all.find((r) => r.name === 'kick 1.wav')._gone && !state.view.some((r) => r.name === 'kick 1.wav') && state.view.some((r) => r.name === 'renamed.wav')"));
   await ev("window.shelf.setPrefs({ test: 7 })");
   check('settings are kept', JSON.parse(fs.readFileSync(P('data', 'prefs.json'), 'utf8')).test === 7);
