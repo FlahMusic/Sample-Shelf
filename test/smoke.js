@@ -11,11 +11,14 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'shelf-'));
 const P = (...a) => path.join(TMP, ...a);
 fs.mkdirSync(OUT, { recursive: true });
 for (const d of ['data', 'music', 'pack']) fs.mkdirSync(P(d));
-const list = sounds();
+const list = sounds(+process.env.EACH || 10);
 for (const s of list) { fs.mkdirSync(P('pack', s.type), { recursive: true }); fs.writeFileSync(P('pack', s.type, s.name), s.wav); }
 fs.writeFileSync(P('pack', 'broken.wav'), 'not audio');
+// something to convert, kept out of the scan's way (skipped folder)
+fs.mkdirSync(P('pack', 'mp3s'));
+require('child_process').spawnSync(String(require('ffmpeg-static')).replace('app.asar', 'app.asar.unpacked'), ['-v', 'error', '-i', P('pack', 'kick', 'kick 1.wav'), P('pack', 'mp3s', 'a.flac')], { windowsHide: true });
 if (process.env.MODELS) fs.cpSync(process.env.MODELS, P('data', 'models'), { recursive: true });
-fs.writeFileSync(P('data', 'shelf.json'), JSON.stringify({ libDir: P('music', 'Sample Shelf'), roots: [P('pack')], hidden: [], skip: [], prefs: { autoplay: true, view: 'list' }, setups: {}, files: {} }));
+fs.writeFileSync(P('data', 'shelf.json'), JSON.stringify({ libDir: P('music', 'Sample Shelf'), roots: [P('pack')], hidden: [], skip: [P('pack', 'mp3s')], prefs: { autoplay: true, view: 'list' }, setups: {}, files: {} }));
 
 const real = e.BrowserWindow;
 let win = null;
@@ -64,10 +67,10 @@ async function run() {
   check('scan writes no audio', files(P('music')).length === 0, files(P('music')).slice(0, 3).join(', '));
   check('sounds told apart', (await ev("state.all.filter((r) => r._sound).length")) >= N * 0.95);
   const bpms = await ev("state.all.filter((r) => r._kind === 'loop').map((r) => [r.name, r.bpm])");
-  check('loop tempos', bpms.length === 20 && bpms.every(([n, b]) => Math.abs(b - +n.match(/(\d+)bpm/)[1]) < 0.6), bpms.length);
+  check('loop tempos', bpms.length === 2 * (+process.env.EACH || 10) && bpms.every(([n, b]) => Math.abs(b - +n.match(/(\d+)bpm/)[1]) < 0.6), bpms.length);
   await shot('list');
   await ev("$('#q').value = 'kick'; refilter()");
-  check('search', (await ev('state.view.length')) === 10);
+  check('search', (await ev('state.view.length')) === (+process.env.EACH || 10));
   await ev("$('#q').value = ''; refilter()");
 
   await ev("setMode('map')"); await sleep(900);
@@ -75,13 +78,22 @@ async function run() {
   check('dots keep their distance', await ev('(() => { let m = 9; for (const c of map.cells) for (const a of c.pts) for (const b of c.pts) if (a !== b) m = Math.min(m, Math.hypot(a.cx - b.cx, a.cz - b.cz)); return m > 0.17; })()'));
   await shot('map');
   await ev("window._c = map.cells.find((c) => c.sound === 'kick')");
-  for (let i = 0; i < 3 && !(await ev('(() => { const q = proj(_c.x, _c.y, _c.z); return (pxScale * _c.R) / q[2] > Math.min(VW, VH) * 0.26; })()')); i++) { await click(...await spot('_c')); await sleep(900); }
-  check('clicking a bubble goes in', await ev('(() => { const q = proj(_c.x, _c.y, _c.z); return (pxScale * _c.R) / q[2] > Math.min(VW, VH) * 0.26; })()'));
+  // on a shelf this small the dots are big enough to click from the start: aim between them, at the bubble itself
+  const inside = '(() => { const q = proj(_c.x, _c.y, _c.z); return (pxScale * _c.R) / q[2] >= Math.min(VW, VH) * 0.26; })()';
+  const glass = () => ev('(() => { const q = proj(_c.x, _c.y + _c.R * 0.1, _c.z), R = (pxScale * _c.R) / q[2], b = canvas.getBoundingClientRect(); for (let r = 0; r < R; r += 2) for (let a = 0; a < 6.3; a += 0.3) { const x = q[0] + Math.cos(a) * r, y = q[1] + Math.sin(a) * r; if (!hit(x, y, 7) && hitCell(x, y) === _c) return [b.left + x, b.top + y]; } return null; })()');
+  for (let i = 0; i < 3 && !(await ev(inside)); i++) { const g = await glass(); if (!g) { console.log('      no glass to click'); break; } await click(...g); await sleep(900); if (process.env.DEBUG) console.log('      ' + g, await ev('JSON.stringify({ d: map.cam.dist, home: map.homeDist, a: !!map.anchor, r: _c.R, live: map.cells.includes(_c), at: hitCell(' + g[0] + ' - canvas.getBoundingClientRect().left, ' + g[1] + ' - canvas.getBoundingClientRect().top) === _c })')); }
+  check('clicking a bubble goes in', await ev(inside));
   await click(...await spot('_c.pts[3]')); await sleep(900);
   check('clicking a dot picks that dot', await ev('map.anchor === _c.pts[3].r'));
   check('and plays it', await until('last && last.rec === map.anchor', 8));
   check('similar finds its own kind', await ev("map.list.slice(0, 5).filter((r) => r._sound === 'kick').length >= 3"), await ev("map.list.slice(0, 5).map((r) => r.name).join(', ')"));
   await shot('pick');
+  // the graphics card resets: the map has to come back by itself
+  await ev("window._x = gl.getExtension('WEBGL_lose_context'); _x.loseContext()"); await sleep(400);
+  await ev('_x.restoreContext()'); await sleep(900);
+  await ev('paint()');
+  check('the map survives a graphics reset', await ev("!gl.isContextLost() && canvas.style.visibility === '' && gl.getError() === 0 && (() => { paint(); const b = new Uint8Array(canvas.width * canvas.height * 4); gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, b); let n = 0; for (let i = 3; i < b.length; i += 4) if (b[i]) n++; return n > 2000; })()"));
+  await shot('after-reset');
   // a spot with nothing under it
   const empty = await ev('(() => { const b = canvas.getBoundingClientRect(); for (let y = 80; y < VH - 60; y += 9) for (let x = 12; x < VW - 12; x += 9) if (!hit(x, y, 14) && !hitCell(x, y)) return [b.left + x, b.top + y]; })()');
   await click(...empty); await sleep(500);
@@ -96,12 +108,14 @@ async function run() {
   const got = await ev("(async () => { const r = state.all.find((r) => r.name.startsWith('synth loop 100')); const o = await window.shelf.render(r.id, 'test', { rate: 1.25, semis: 3, formant: false, drums: false }); const x = o.chans[0]; let p = 0; for (const v of x) p = Math.max(p, Math.abs(v)); return { n: x.length / o.rate, was: r.duration, p }; })()");
   check('stretch makes the right length', Math.abs(got.n - got.was / 1.25) < 0.002 && got.p > 0.1, `${got.was.toFixed(2)} s to ${got.n.toFixed(2)} s`);
 
-  const conv = await ev(`window.shelf.convRun('convert', ${JSON.stringify([P('pack', 'kick')])})`).catch((x) => ({ error: x.message }));
-  check('convert runs only when asked', !conv.error && files(P('music')).every((f) => /converted/.test(f)), JSON.stringify(conv).slice(0, 120));
+  const conv = await ev(`window.shelf.convRun('convert', ${JSON.stringify([P('pack', 'mp3s')])})`).catch((x) => ({ error: x.message }));
+  check('convert runs only when asked', !conv.error && conv.stats.made === 1 && files(P('music')).every((f) => /converted/.test(f)), JSON.stringify(conv).slice(0, 120));
 
   await ev("setAnchor(null); setMode('map'); window._ms = []; for (let i = 0; i < 30; i++) { const t = performance.now(); hover({ x: 300 + i * 20, y: 400, on: true }); paint(); _ms.push(performance.now() - t); }");
   const ms = await ev('_ms.sort((a, b) => a - b)[15]');
   check('a frame is quick', ms < 16, ms.toFixed(1) + ' ms');
+  await ev("window.shelf.setPrefs({ test: 7 })");
+  check('settings are kept', JSON.parse(fs.readFileSync(P('data', 'prefs.json'), 'utf8')).test === 7);
   check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));
 }
 const late = setTimeout(() => { check('finished in time', false); finish(); }, 400e3);

@@ -242,8 +242,12 @@ function program(vs, fs) {
   gl.linkProgram(p);
   return p;
 }
+// everything that lives on the graphics card. made again if the card resets (a game, a driver update, sleep): without
+// that the map stays a white box
+let dotProg, bubProg, flatProg, dl, bl, fl, dotBuf, matchBuf, bubBuf, discBuf;
+const RIM = 96;
 // dots: beads (a loop is a ring), sized by distance. mt = how well it matches the picks, -1 = nothing picked
-const dotProg = program(`
+const DOT_GL = [`
 attribute vec3 pos; attribute vec3 col; attribute float mt; attribute float ring;
 uniform mat4 mvp; uniform float px; uniform float dpr;
 varying vec3 vCol; varying float vM; varying float vRing; varying float vBig;
@@ -273,9 +277,9 @@ void main() {
   hue = mix(hue, vec3(1.0), 0.8 * bead * smoothstep(0.24, 0.10, length((gl_PointCoord - vec2(0.5, 0.24)) * vec2(0.62, 1.3))));
   if (a < 0.004) discard;
   gl_FragColor = vec4(hue * a, a);
-}`);
+}`];
 // bubbles: a rim in the type's colour, a glossy cap, clear in the middle. they fade away as you get inside one
-const bubProg = program(`
+const BUB_GL = [`
 attribute vec4 pos; attribute vec4 col;
 uniform mat4 mvp; uniform float px; uniform float dpr; uniform float dim;
 varying vec3 vCol; varying float vA; varying float vPx;
@@ -301,24 +305,28 @@ void main() {
   vec3 c = vCol * (0.07 + 0.62 * rim * rim + 0.20 * pool) + vec3(0.85, 0.97, 1.0) * (0.26 * max(cap, 0.0) + 0.22 * rim * rim * smoothstep(0.2, -0.9, q.y));
   float a = 0.05 + 0.5 * rim * rim + 0.10 * pool + 0.16 * max(cap, 0.0);
   gl_FragColor = vec4(c, a) * edge * vA;
-}`);
-const flatProg = program(`
+}`];
+const FLAT_GL = [`
 attribute vec3 pos; uniform mat4 mvp; uniform vec4 at; varying float vD;
 void main() { vD = length(pos.xz); gl_Position = mvp * vec4(pos * at.w + at.xyz, 1.0); }`, `
 precision mediump float; uniform vec4 col; uniform float line; varying float vD;
-void main() { gl_FragColor = col * mix(0.35 + 0.65 * vD * vD, 1.0, line); }`);
+void main() { gl_FragColor = col * mix(0.35 + 0.65 * vD * vD, 1.0, line); }`];
 const locs = (p, as, us) => Object.fromEntries([...as.map((k) => [k, gl.getAttribLocation(p, k)]), ...us.map((k) => [k, gl.getUniformLocation(p, k)])]);
-const dl = locs(dotProg, ['pos', 'col', 'mt', 'ring'], ['mvp', 'px', 'dpr']);
-const bl = locs(bubProg, ['pos', 'col'], ['mvp', 'px', 'dpr', 'dim']);
-const fl = locs(flatProg, ['pos'], ['mvp', 'at', 'col', 'line']);
-const dotBuf = gl.createBuffer(), matchBuf = gl.createBuffer(), bubBuf = gl.createBuffer(), discBuf = gl.createBuffer();
-const RIM = 96;
-{
+function glInit() {
+  dotProg = program(...DOT_GL); bubProg = program(...BUB_GL); flatProg = program(...FLAT_GL);
+  dl = locs(dotProg, ['pos', 'col', 'mt', 'ring'], ['mvp', 'px', 'dpr']);
+  bl = locs(bubProg, ['pos', 'col'], ['mvp', 'px', 'dpr', 'dim']);
+  fl = locs(flatProg, ['pos'], ['mvp', 'at', 'col', 'line']);
+  [dotBuf, matchBuf, bubBuf, discBuf] = [0, 0, 0, 0].map(() => gl.createBuffer());
   const v = [0, 0, 0];
   for (let i = 0; i <= RIM; i++) v.push(Math.cos((i / RIM) * 2 * Math.PI), 0, Math.sin((i / RIM) * 2 * Math.PI));
   gl.bindBuffer(gl.ARRAY_BUFFER, discBuf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
 }
+if (!gl.isContextLost()) glInit();
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); canvas.style.visibility = 'hidden'; });
+canvas.addEventListener('webglcontextrestored', () => { glInit(); upload(); uploadBubbles(); canvas.style.visibility = ''; drawMap(); });
+
 const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
 const RGB = {};
 const rgbOf = (r) => { const c = colorOf(r); return RGB[c] || (RGB[c] = hex(c)); };
@@ -330,12 +338,15 @@ function upload() {
     const p = map.pts[i], c = rgbOf(p.r);
     dotData[o++] = p.x; dotData[o++] = p.y; dotData[o++] = p.z; dotData[o++] = c[0]; dotData[o++] = c[1]; dotData[o++] = c[2]; dotData[o++] = isLoop(p.r) ? 1 : 0;
   }
+  dotCount = k;
+  if (gl.isContextLost()) return;
   gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf);
   gl.bufferData(gl.ARRAY_BUFFER, dotData.subarray(0, k * 7), gl.DYNAMIC_DRAW);
   dotCount = k;
   uploadMatch();
 }
 function uploadMatch() {
+  if (gl.isContextLost()) return;
   const k = map.pts.length;
   if (matchData.length < k) matchData = new Float32Array(k);
   for (let i = 0; i < k; i++) { const m = map.pts[i].m; matchData[i] = m == null ? -1 : m; }
@@ -343,6 +354,7 @@ function uploadMatch() {
   gl.bufferData(gl.ARRAY_BUFFER, matchData.subarray(0, k), gl.DYNAMIC_DRAW);
 }
 function uploadBubbles() {
+  if (gl.isContextLost()) return;
   const a = new Float32Array(map.cells.length * 8);
   map.cells.forEach((c, i) => { const k = RGB[COLORS[c.sound] || COLORS.none] || hex(COLORS[c.sound] || COLORS.none); a.set([c.x, c.y + c.R * 0.1, c.z, c.R, k[0], k[1], k[2], c === map.hoverCell ? 1 : 0], i * 8); });
   gl.bindBuffer(gl.ARRAY_BUFFER, bubBuf);
@@ -655,7 +667,7 @@ const screenR = (x, y, z, R) => { const q = proj(x, y, z); return q ? (pxScale *
 function paint(now = performance.now()) {
   const dpr = Math.min(PHONE ? 2 : 3, window.devicePixelRatio || 1);
   const w = canvas.clientWidth, h = canvas.clientHeight;
-  if (!w || !h) return;
+  if (!w || !h || gl.isContextLost()) return;
   for (const c of [canvas, over]) if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
   const { m } = matrix(w, h);
   VM = m; VW = w; VH = h;
@@ -680,7 +692,7 @@ function paint(now = performance.now()) {
       const near = 1 - Math.min(1, Math.max(0, screenR(i.x, 0, i.z, i.R) / Math.max(w, h) - 0.5) / 0.35);
       if (near <= 0) continue;
       const put = (al, line) => { gl.uniform4f(fl.col, c[0] * al, c[1] * al, c[2] * al, al * 0.8); gl.uniform1f(fl.line, line); };
-      gl.uniform4f(fl.at, i.x, -0.45, i.z, i.R);
+      gl.uniform4f(fl.at, i.x, -0.1, i.z, i.R);
       put(0.13 * cloudK * picked * near, 0); gl.drawArrays(gl.TRIANGLE_FAN, 0, RIM + 2);
       put(0.4 * cloudK * picked * near, 1); gl.drawArrays(gl.LINE_STRIP, 1, RIM + 1);
     }
@@ -1221,6 +1233,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (touch) { if (p) holdT = setTimeout(() => { if (drag && !drag.moved && drag.p) { drag = null; pickOnly(p.r); drawMap(); rowMenu(p.r); } }, 480); return; }
   if (p && drag.mode === 'sweep') {
     if (e.shiftKey) { state.sel.has(p.r.id) ? state.sel.delete(p.r.id) : state.sel.add(p.r.id); drawMap(); return; }
+    clearHover();
     setAnchor(p.r);
     audition(p.r);
   }

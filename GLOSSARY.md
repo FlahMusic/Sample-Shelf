@@ -142,10 +142,18 @@ A sample whose key (or note) is stated. The filter of the same name shows only t
 ## The map
 
 **Map**:
-The 3d view where every shown sample is a dot, placed near samples that sound alike across the floor, with high sounds up top and low ones at the bottom. The other view is the list.
+The 3d view where every shown sample is a dot, in a bubble with samples like it. The other view is the list.
+
+**Island**:
+All the samples of one sound type (kick, bass, keys...) on the map, in one colour. One-shots sit on the left, loops on the right.
+_Avoid_: cluster, group
+
+**Bubble**:
+Up to 36 samples on an island that belong together: close in sound, how high they are, key and bpm. Click one to go in.
+_Avoid_: cell, cluster
 
 **High / low**:
-How high a sample sounds: the centre of its spectrum (spectral centroid). The map's height.
+How high a sample sounds: the centre of its spectrum (spectral centroid). Two loops about as high as each other clash, so they rank lower in matches.
 _Avoid_: brightness, pitch (that's a note)
 
 **Anchor**:
@@ -157,10 +165,6 @@ The anchor, plus any dots shift-clicked with it.
 
 **Match**:
 How well a sample goes with the picks, 0 to 1. Similar tab: by sound, close to all of them. Matches tab: by key and bpm. On the map it's the only thing brightness shows; with nothing picked every dot is evenly lit.
-
-**Contours**:
-Lines on the map's floor round where the best matches sit, like a height map of the match. Four levels, innermost = best.
-_Avoid_: glow, rings
 
 **Similar**:
 The samples that sound most like the anchor, nearest first. Lines go from the anchor to them, the closest brightest.
