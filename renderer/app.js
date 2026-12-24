@@ -150,8 +150,9 @@ function startDeck(r, buf, keepPos, at) {
   if (!last || last.buf !== buf) last = { rec: r, buf, peaks: null };
   waveLoop();
   if (!loop) {
-    const p = live;
-    p.timer = setTimeout(() => { if (live === p) stop(); }, (t0 - ctx.currentTime + (buf.duration - input0) / rate) * 1000 + 50);
+    const p = live, token = playToken;
+    // over. if the next one is loading meanwhile, that one isn't called off
+    p.timer = setTimeout(() => { if (live !== p) return; if (token === playToken) stop(); else live = null; }, (t0 - ctx.currentTime + (buf.duration - input0) / rate) * 1000 + 50);
   }
 }
 // one sound going on one deck

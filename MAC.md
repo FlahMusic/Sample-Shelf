@@ -1,6 +1,6 @@
 # sample shelf on a mac
 
-Same app as the windows one. Nobody has tried it on a mac yet, so this first run is a test.
+Same app as the windows one. It passes its automatic test on a real mac, but nobody has used it on one yet.
 
 ## first time
 
