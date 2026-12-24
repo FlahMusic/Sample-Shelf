@@ -471,6 +471,16 @@ function setHome() {
   if (map.isles.length && !fits(lo)) { for (let n = 0; n < 30; n++) { const m = (lo + hi) / 2; if (fits(m)) hi = m; else lo = m; } lo = hi; }
   map.homeDist = lo;
 }
+// the map got wider or narrower (the side panel, the window). seeing all of it stays seeing all of it, and a picked
+// sound stays on screen
+function refit(w, h) {
+  if (!map.cloud.length || map.solo) return;
+  const at = anim ? anim.to : glide || map.cam, all = Math.abs(at.dist / map.homeDist - 1) < 0.01 && Math.hypot(at.t[0], at.t[2]) < map.R * 0.02;
+  setHome();
+  if (all) { if (Math.abs(map.homeDist / at.dist - 1) > 0.002) moveCam({ t: [0, 0, 0], dist: map.homeDist }, 240); return; }
+  const p = !anim && map.anchor && map.ptOf.get(map.anchor), q = p && proj(p.x, p.y, p.z);
+  if (p && (!q || q[0] < 30 || q[0] > w - 30 || q[1] < 30 || q[1] > h - 30)) centerOn(map.anchor);
+}
 // move so r sits in the middle, close enough to click round it
 function centerOn(r) {
   const p = map.ptOf.get(r);
@@ -672,8 +682,10 @@ function paint(now = performance.now()) {
   if (!w || !h || gl.isContextLost()) return;
   for (const c of [canvas, over]) if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
   const { m } = matrix(w, h);
+  const sized = VW !== w || VH !== h;
   VM = m; VW = w; VH = h;
   pxScale = h / 2 / Math.tan(FOV / 2);
+  if (sized) refit(w, h);
   gl.viewport(0, 0, canvas.width, canvas.height);
   gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT);
@@ -1367,7 +1379,7 @@ function zoomAt(k, g, now) {
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); anim = null; zoomAt(Math.exp(e.deltaY * 0.0016), ground(e.offsetX, e.offsetY)); }, { passive: false });
 $('#recenter').addEventListener('click', () => { if (map.solo) soloOff(); home(); });
 canvas.addEventListener('dblclick', (e) => { const p = hit(e.offsetX, e.offsetY); if (p) centerOn(p.r); });
-window.addEventListener('resize', () => { if (map.anchor) setSideW(sideWant); if (map.cloud.length) setHome(); drawMap(); });
+window.addEventListener('resize', () => { if (map.anchor) setSideW(sideWant); drawMap(); });
 
 // ---------- keys (only while the map shows) ----------
 function mapKey(e) {
