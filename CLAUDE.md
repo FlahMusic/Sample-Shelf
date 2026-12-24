@@ -25,7 +25,7 @@ current task: read `HANDOFF-sound-map.md` first. it has the plan, the open quest
 ## run
 - `start.bat` (npm install on first run, then downloads electron.exe — electron 44 doesn't fetch it during npm install)
 - dev: `npm start`
-- installer: `npm run dist` (electron-builder, nsis wizard, pages in `build/installer.nsh`, config in package.json `build`) -> `dist\sample shelf Setup <version>.exe`. build it yourself when the app changed, never tell flah to. unsigned. win x64 only: mac/linux/arm binaries of onnxruntime-node and ffprobe-static are left out. ffmpeg, ffprobe, onnxruntime sit in app.asar.unpacked (worker.js `fix`)
+- installer: `npm run dist` (electron-builder, nsis wizard, installs to program files so it needs admin, pages in `build/installer.nsh`, config in package.json `build`) -> `dist\sample shelf Setup <version>.exe`. build it yourself when the app changed, never tell flah to. unsigned. win x64 only: mac/linux/arm binaries of onnxruntime-node and ffprobe-static are left out. ffmpeg, ffprobe, onnxruntime sit in app.asar.unpacked (worker.js `fix`)
 - db: `%APPDATA%\sample-shelf\shelf.json`
 
 ## layout

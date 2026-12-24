@@ -16,18 +16,6 @@
   !define MUI_FINISHPAGE_RUN_TEXT "open sample shelf"
 !macroend
 
-; just for this user, always: skips the "who is this for" page and never asks for admin
-!macro customInstallMode
-  StrCpy $isForceCurrentInstall "1"
-!macroend
-
-; up to 0.1.0 it went into "sample-shelf". without this the new folder would end up inside the old one
-!macro customInit
-  ${If} $INSTDIR == "$LOCALAPPDATA\Programs\sample-shelf"
-    StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${APP_FILENAME}"
-  ${EndIf}
-!macroend
-
 ; our own folder page, not the builder's (allowToChangeInstallationDirectory): that one can't check the folder first
 !macro customPageAfterChangeDir
   !include StrContains.nsh
@@ -61,7 +49,7 @@
       ${Loop}
       FindClose $R2
     ${EndIf}
-    ; no admin, so some folders (program files) can't be written to
+    ; some folders can't be written to even with admin
     StrCpy $R4 "0"
     ${IfNot} ${FileExists} "$R1\*.*"
       StrCpy $R4 "1"
@@ -123,6 +111,12 @@
 !macroend
 
 !macro customInstall
+  ; up to 0.3.0 it lived in the user's appdata. setup already removed that copy, this clears the empty folder it sat in
+  ; (no /r: a folder with anything in it stays)
+  SetShellVarContext current
+  RMDir "$LOCALAPPDATA\Programs\sample-shelf"
+  SetShellVarContext all
+
   ${If} $wantDesk == "0"
     Delete "$newDesktopLink"
   ${ElseIf} $wantDesk == "1"
