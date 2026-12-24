@@ -1,0 +1,21 @@
+{
+  "name": "sample-shelf-phone",
+  "version": "0.5.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "description": "sample shelf for android and ios: the same pages as the desktop app (../renderer) with a phone backend",
+  "scripts": {
+    "build": "node build.js"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/ios": "9.2.1",
+    "sample-shelf-folders": "file:plugin"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1",
+    "buffer": "6.0.3",
+    "esbuild": "0.28.2"
+  }
+}

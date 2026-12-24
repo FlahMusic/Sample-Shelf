@@ -1,0 +1,7 @@
+{
+  "appId": "com.flahmusic.sampleshelf",
+  "appName": "sample shelf",
+  "webDir": "www",
+  "backgroundColor": "#123a5e",
+  "ios": { "contentInset": "never" }
+}

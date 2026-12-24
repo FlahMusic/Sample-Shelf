@@ -1,0 +1,119 @@
+# builds and tests every version on github's machines after each push: windows, mac, android (emulator), iphone
+# (simulator). results + screenshots land in the test-results branch, the apps under the run's artifacts
+name: test
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+concurrency: { group: test, cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  pc:
+    strategy: { fail-fast: false, matrix: { include: [{ os: windows-latest, name: windows }, { os: macos-latest, name: mac }] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: node node_modules/electron/install.js
+      - name: test
+        run: |
+          mkdir -p out
+          EACH=5 npx electron test/smoke.js out 2>&1 | grep -v "DevTools\| in, " | tee out/results.txt; exit ${PIPESTATUS[0]}
+      - name: build the mac app
+        if: ${{ !cancelled() && matrix.name == 'mac' }}
+        run: |
+          npx electron-builder --mac dmg --publish never 2>&1 | tail -30 | tee out/build.txt; test ${PIPESTATUS[0]} = 0
+      - name: test the built mac app
+        if: ${{ !cancelled() && matrix.name == 'mac' }}
+        run: |
+          A=$(ls -d dist/mac*/*.app | head -1); codesign -dv "$A" 2>&1 | tail -4 | tee -a out/build.txt
+          mkdir -p out/built; EACH=5 SHELF="$PWD/$A/Contents/Resources/app.asar" npx electron test/smoke.js out/built 2>&1 | grep -v "DevTools\| in, " | tee out/built/results.txt; exit ${PIPESTATUS[0]}
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with: { name: "results-${{ matrix.name }}", path: out }
+      - if: ${{ !cancelled() && matrix.name == 'mac' }}
+        uses: actions/upload-artifact@v4
+        with: { name: sample shelf mac, path: dist/*.dmg }
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci --ignore-scripts && cd mobile && npm ci
+      - name: build
+        run: |
+          mkdir -p out; set -o pipefail
+          which convert || sudo apt-get install -y imagemagick
+          cd mobile && node build.js --test && cp -r www/renderer/test test-sounds && rm -f test-sounds/list.json
+          bash ci/native.sh android
+          cd android && (./gradlew assembleDebug 2>&1 | tail -60 | tee ../../out/build.txt) && cp app/build/outputs/apk/debug/app-debug.apk ../test.apk
+          cd .. && node build.js && npx cap copy android
+          cd android && (./gradlew assembleDebug 2>&1 | tail -30 | tee -a ../../out/build.txt) && cp app/build/outputs/apk/debug/app-debug.apk "../sample shelf.apk"
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: node mobile/ci/android.js mobile/test.apk "mobile/sample shelf.apk" out
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with: { name: results-android, path: out }
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with: { name: sample shelf android, path: "mobile/sample shelf.apk" }
+
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci --ignore-scripts && cd mobile && npm ci
+      - name: build
+        run: |
+          mkdir -p out; set -o pipefail
+          ls -d /Applications/Xcode*.app | tee out/build.txt
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | grep -vi beta | sort -V | tail -1)"; xcodebuild -version | tee -a out/build.txt
+          cd mobile && node build.js --test && bash ci/native.sh ios
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath sim CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error|warning: unre|BUILD|FAILED" | tail -60 | tee -a ../out/build.txt
+          test -d sim/Build/Products/Debug-iphonesimulator/App.app
+      - run: node mobile/ci/ios.js mobile/sim/Build/Products/Debug-iphonesimulator/App.app out
+      - name: the iphone app itself, unsigned
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail; cd mobile && node build.js && npx cap copy ios
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath dev CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error|BUILD|FAILED" | tail -30 | tee -a ../out/build.txt
+          mkdir Payload && cp -r dev/Build/Products/Release-iphoneos/App.app Payload/ && zip -qr "sample shelf.ipa" Payload
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with: { name: results-ios, path: out }
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with: { name: sample shelf iphone, path: "mobile/sample shelf.ipa" }
+
+  # one branch with only the newest results in it, so it never grows
+  results:
+    needs: [pc, android, ios]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: results-*, path: all }
+      - run: |
+          cd all && echo "${{ github.sha }} pc ${{ needs.pc.result }} android ${{ needs.android.result }} ios ${{ needs.ios.result }}" > run.txt
+          git init -q -b test-results && git config user.name "github-actions" && git config user.email "github-actions@users.noreply.github.com"
+          git add -A && git commit -qm "test results" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" test-results

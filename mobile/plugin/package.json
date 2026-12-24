@@ -1,0 +1,10 @@
+{
+  "name": "sample-shelf-folders",
+  "version": "0.5.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "description": "pick folders, list what's in them, share files. reads them where they are",
+  "main": "dist/index.js",
+  "files": ["android/src/main/", "android/build.gradle", "dist/", "ios/Sources", "Package.swift"],
+  "capacitor": { "ios": { "src": "ios" }, "android": { "src": "android" } }
+}

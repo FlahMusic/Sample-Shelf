@@ -1,6 +1,5 @@
 /* global spread, Keys, kindOf, isDrum, isVocal, soundOf, SignalsmithStretch, map, mapRefilter, drawMap, renderSide, mapPlayed, mapKey, mapStatus, setMode, relist, centerOn */
 const $ = (s) => document.querySelector(s);
-const ROW = 34;
 const PITCH_IDX = Object.fromEntries(Keys.PITCHES.map((p, i) => [p, i]));
 // the map's sound colours
 const COLORS = { kick: '#ff6b5e', snare: '#ffa63f', hat: '#ffe45c', perc: '#9be04a', bass: '#a98bff', keys: '#3fc1ff', vocal: '#ff78c8', fx: '#c3d6e2', loop: '#5fdc84', none: '#8fb0c4' };
@@ -12,7 +11,8 @@ const SOUND_NAMES = ['kick', 'snare', 'hat', 'perc', 'bass', 'keys', 'vocal', 'f
 const MAC = window.shelf.platform === 'darwin';
 // the phone app (../mobile): same pages, its own window.shelf
 const PHONE = !!window.shelf.phone;
-const SEP = MAC ? '/' : '\\';
+const SEP = MAC || PHONE ? '/' : '\\';
+const ROW = PHONE ? 46 : 34; // same as --row in the css
 // the "add to the selection" key: ctrl on windows, cmd on a mac (ctrl-click is right-click there)
 const addKey = (e) => (MAC ? e.metaKey : e.ctrlKey);
 // names sort like people read them: "kick 2" before "kick 10"
@@ -63,16 +63,17 @@ function engine() {
     // load the worklet from the package file instead of its default blob: url, so the csp stays 'self'
     SignalsmithStretch.moduleUrl = new URL('../node_modules/signalsmith-stretch/SignalsmithStretch.js', location.href).href;
     for (let i = 0; i < 2; i++) {
-      const node = await SignalsmithStretch(ctx);
-      await node.configure({ blockMs: BLOCK_MS });
+      const node = ctx.audioWorklet ? await SignalsmithStretch(ctx) : null; // some phones don't have it: play() waits for the render then
+      if (node) await node.configure({ blockMs: BLOCK_MS });
       const gain = ctx.createGain();
       gain.gain.value = 0;
-      node.connect(gain).connect(master);
+      if (node) node.connect(gain);
+      gain.connect(master);
       decks.push({ node, gain });
     }
     // latency() is input + output latency; only the output part needs covering.
     // measured on this pc: half of it starts sounds with nothing cut off
-    lead = (await decks[0].node.latency()) / 2 + 0.01;
+    if (decks[0].node) lead = (await decks[0].node.latency()) / 2 + 0.01;
   })();
   return engineReady;
 }
@@ -455,7 +456,7 @@ function drawRowWave(cv, r, lit) {
 // ---------- folder tree: picked folders (and everything in them) ----------
 const dirKey = (p) => p.toLowerCase().replace(/[\\/]+$/, '') + SEP;
 // what samples outside every scan folder hang off: their drive on windows (C:), the top folder on a mac (/Users)
-const topOf = (folder) => (MAC ? '/' + (folder.split('/').filter(Boolean)[0] || '') : folder.split(/[\\/]/)[0]);
+const topOf = (folder) => (SEP === '/' ? '/' + (folder.split('/').filter(Boolean)[0] || '') : folder.split(/[\\/]/)[0]);
 let tree = [];
 function buildTree() {
   const match = rootMatcher();
@@ -548,7 +549,7 @@ function showTree(on) {
 $('#treeBtn').addEventListener('click', () => {
   const on = !state.prefs.tree;
   showTree(on); savePrefs();
-  if (!on && state.filt.dirs.size) { state.filt.dirs.clear(); refilter(); }
+  if (!on && state.filt.dirs.size && !PHONE) { state.filt.dirs.clear(); refilter(); }
 });
 
 // ---------- even volume: every sound at about the same loudness ----------
@@ -653,6 +654,7 @@ function knobs() {
   put('#kPitch', !!p.transpose, fmtSemis(p.transpose || 0), r && p.transpose && semisFor(r) !== p.transpose ? 'total ' + fmtSemis(semisFor(r)) : '');
 }
 function nowText(r) {
+  document.body.classList.add('picked');
   $('#pname').textContent = r.name;
   $('#pmeta').textContent = [r._kind === 'loop' ? 'loop' : 'one-shot', r._sound, fmtLen(r.duration)].filter(Boolean).join(' · ');
   knobs();
@@ -680,6 +682,8 @@ async function play(r, { toggle = true, at = null } = {}) {
     await engine();
     if (ctx.state !== 'running') await ctx.resume();
     const buf = last && last.rec === r ? last.buf : await decode(r);
+    const w = decks[0].node ? null : wantProcessed(r);
+    if (w) await processed(r, w);
     if (token !== playToken) return; // something else got picked while this loaded
     startDeck(r, buf, false, at);
   } catch (err) {
@@ -768,7 +772,7 @@ async function dragOut(recs) {
   if (wants.every((w) => !w || inMemory(w))) files = ok.map((r, i) => (wants[i] ? forDrag(procCache.get(wants[i].key)) : r.wav));
   else {
     dragKeys = wants.filter(Boolean).map((w) => w.key);
-    setStatus('rendering, keep holding…');
+    setStatus(PHONE ? 'rendering…' : 'rendering, keep holding…');
     try {
       const got = await Promise.all(ok.map((r, i) => (wants[i] ? processed(r, wants[i]) : r.wav)));
       if (no !== dragNo) return;
@@ -776,7 +780,7 @@ async function dragOut(recs) {
       files = got.map((g) => (g.chans ? forDrag(g) : g));
     } catch (err) { setStatus(`couldn't render it: ${err.message}`); return; }
     finally { if (no === dragNo) dragKeys = []; }
-    if (!mouseDown) { setStatus('ready. drag it again'); return; }
+    if (!mouseDown && !PHONE) { setStatus('ready. drag it again'); return; }
     setStatus('');
   }
   stop();
@@ -824,7 +828,7 @@ function processed(r, w) {
 }
 const procFailed = new Map(); // key -> why, so a file that can't render isn't tried over and over
 // decodeAudioData resamples to the sound card's rate properly. playing a 44.1k buffer at 48k doesn't
-function toBuffer({ rate, chans }) {
+function wavBytes({ rate, chans }) {
   const ch = chans.length, len = chans[0].length;
   const b = new DataView(new ArrayBuffer(44 + len * ch * 4));
   const str = (o, s) => { for (let i = 0; i < s.length; i++) b.setUint8(o + i, s.charCodeAt(i)); };
@@ -833,8 +837,9 @@ function toBuffer({ rate, chans }) {
   b.setUint16(32, ch * 4, true); b.setUint16(34, 32, true); str(36, 'data'); b.setUint32(40, len * ch * 4, true);
   const d = new Float32Array(b.buffer, 44);
   for (let c = 0; c < ch; c++) for (let i = 0, s = chans[c]; i < len; i++) d[i * ch + c] = s[i];
-  return ctx.decodeAudioData(b.buffer);
+  return b.buffer;
 }
+const toBuffer = (got) => ctx.decodeAudioData(wavBytes(got));
 // the playing loop first, then the selected ones. anything else still waiting its turn gets dropped
 let procTimer = 0;
 function queueProcessed() {
@@ -1167,6 +1172,7 @@ function retime() {
   if (rate === live.rate && semis === live.semis) return;
   const w = wantProcessed(r);
   const made = w && procCache.get(w.key);
+  if (!live.deck.node && w && !(made && made.buf)) { processed(r, w).then((got) => { if (got) retime(); }, () => {}); return; }
   if (live.src || !w || (made && made.buf)) { startDeck(r, live.buf, true); return; } // plain or rendered <-> live stretcher
   const t = ctx.currentTime + lead;
   live.input0 = posAt(live, t);
@@ -1921,6 +1927,24 @@ void main() {
 }
 $('#licenses').addEventListener('click', () => window.shelf.licenses());
 
+// ---------- phone: a share button instead of dragging, settings fill the screen ----------
+function shareSelected() { dragOut([...state.sel].map((id) => state.byId.get(id))); }
+if (PHONE) {
+  const share = document.createElement('button');
+  share.id = 'share'; share.title = 'share';
+  share.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M8 7.5 12 3.5l4 4M6 11H5v9h14v-9h-1"/></svg>';
+  share.addEventListener('click', () => { const r = current(); if (r) dragOut([r]); });
+  const knobRow = document.createElement('div');
+  knobRow.id = 'knobs';
+  knobRow.append($('#kBpm'), $('#kKey'), $('#kPitch'));
+  $('#player').append(knobRow, share);
+  const x = document.createElement('button');
+  x.id = 'settingsX'; x.textContent = '×'; x.addEventListener('click', () => openSettings(false));
+  $('#settings').prepend(x);
+  $('#pinfo').draggable = false;
+  document.addEventListener('click', (e) => { if (!e.target.closest('#tree, #treeBtn') && state.prefs.tree) { state.prefs.tree = false; showTree(false); savePrefs(); } });
+}
+
 // ---------- boot ----------
 (async () => {
   // map.js loads after this file: wait for it
@@ -1934,7 +1958,7 @@ $('#licenses').addEventListener('click', () => window.shelf.licenses());
   }
   const init = await window.shelf.init();
   applySettings(init);
-  state.prefs = { ...state.prefs, ...(init.prefs || {}) };
+  state.prefs = { ...state.prefs, ...(init.prefs || {}), ...(PHONE ? { tree: false, volume: 1 } : {}) };
   $('#autoplay').checked = state.prefs.autoplay;
   // max shift (semitones); before it there was an "only matching key" box: off = any key
   map.maxShift = state.prefs.maxShift ?? (state.prefs.matchKey === false ? 6 : 2);

@@ -1,0 +1,90 @@
+/* the phone layout, on top of ../../renderer/style.css: bigger targets, folders and similar sounds slide over the map */
+html { -webkit-text-size-adjust: 100%; }
+:root { --row: 46px; }
+body.phone { font-size: 14px; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); -webkit-touch-callout: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+.phone header, .phone.on-ios header { height: 54px; padding: 0 12px; gap: 10px; }
+.phone .brand { font-size: 0; gap: 0; }
+.phone .brand::before { width: 32px; height: 32px; }
+.phone #viewSeg button { height: 32px; padding: 0 12px; }
+.phone #viewSeg { border-radius: 20px; }
+.phone #q { height: 38px; font-size: 16px; border-radius: 19px; } /* under 16px an iphone zooms into the box */
+.phone #convBtn, .phone #kVol, .phone #vol, .phone #rnd, .phone #legend, .phone #mapTip, .phone #head { display: none; }
+.phone #cog, .phone #treeBtn { width: 38px; height: 38px; }
+.phone #filters { height: 48px; gap: 16px; padding: 0 12px 6px; overflow-x: auto; scrollbar-width: none; }
+.phone #filters::-webkit-scrollbar { display: none; }
+.phone #filters > * { flex: none; }
+.phone #kindSeg button { height: 34px; border-radius: 17px; }
+.phone .flt { height: 38px; padding: 0 4px; }
+.phone #status { flex: 1 0 auto; }
+.phone #status:empty { display: none; }
+.phone #prog { padding: 2px 16px 11px; }
+.phone #middle { padding: 0 8px; position: relative; }
+.phone main { border-radius: 22px; }
+
+/* folders: over the map, from the left */
+.phone #tree { position: absolute; z-index: 6; left: 8px; top: 0; bottom: 0; width: min(300px, 80vw); background: var(--panel); }
+.phone .tnode { height: 42px; border-radius: 21px; }
+
+/* the list */
+.phone .row { --cols: 1fr 46px 42px 34px !important; gap: 10px; }
+.phone .row > div:nth-child(1), .phone .row > div:nth-child(3), .phone .row > div:nth-child(6), .phone .row > div:nth-child(7), .phone .row > div:nth-child(8) { display: none; }
+.phone #list .row { padding: 0 4px 0 14px; }
+.phone .star { color: #8cc4dc; text-align: center; font-size: 17px; }
+.phone .star.on { color: var(--hott); }
+
+/* the map, with similar + matches as a sheet under it */
+.phone.mapmode #mapView { flex-direction: column; }
+.phone #side { width: auto !important; height: 38%; border-left: 0; border-top: 1px solid var(--line); }
+.phone #sideGrip { display: none; }
+.phone .sidetop { height: 46px; }
+.phone .sidetop .seg button { height: 34px; border-radius: 17px; }
+.phone .srow { height: 42px; border-radius: 21px; }
+.phone #recenter { left: auto; right: 10px; top: 10px; transform: none; height: 38px; width: 38px; padding: 0; justify-content: center; font-size: 0; gap: 0; }
+.phone #recenter:active { transform: translateY(1px); }
+
+/* player: name and wave on top, locks under */
+.phone #player { display: grid; grid-template: "pp info share" auto "wave wave wave" 44px "knobs knobs knobs" auto / 54px 1fr 44px; gap: 10px 12px; height: auto; margin: 8px; padding: 10px 14px 12px; border-radius: 30px; }
+.phone #pp { grid-area: pp; width: 54px; height: 54px; }
+.phone #pinfo { grid-area: info; }
+.phone #share { grid-area: share; width: 44px; height: 44px; border-radius: 50%; background: var(--chrome); color: var(--ink); display: grid; place-items: center; box-shadow: 0 0 0 1px rgba(7, 24, 32, .2), 0 2px 6px rgba(7, 24, 32, .16); }
+.phone #pwave { grid-area: wave; padding: 0 14px; border-radius: 22px; }
+.phone #wave { height: 44px; }
+.phone #knobs { grid-area: knobs; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding-bottom: 10px; }
+.phone .knob { touch-action: none; }
+.phone .knob b { padding: 10px 0; border-radius: 18px; }
+body.phone:not(.picked) #player { display: none; } /* nothing picked yet */
+body.phone:not(.picked) #middle { padding-bottom: 8px; }
+
+/* settings: the whole screen */
+.phone #settings { left: 0; right: 0; top: 0; bottom: 0; width: auto; max-width: none; border-radius: 0; padding: calc(env(safe-area-inset-top) + 50px) 22px calc(env(safe-area-inset-bottom) + 22px); }
+.phone #settings section:nth-of-type(2), .phone #settings section:nth-of-type(5) { display: none; } /* files, keys: pc things */
+.phone #settings .rootrow, .phone #settings .check { min-height: 40px; }
+.phone #settingsX { position: fixed; z-index: 1; right: 16px; top: calc(env(safe-area-inset-top) + 10px); width: 40px; height: 40px; border-radius: 50%; background: var(--chrome); font-size: 20px; line-height: 40px; text-align: center; }
+.phone .btn { height: 44px; border-radius: 22px; }
+.phone .last .link { height: 40px; }
+.phone .check input, .phone .rootrow input[type=checkbox] { width: 46px; height: 26px; border-radius: 13px; }
+.phone .check input::after, .phone .rootrow input[type=checkbox]::after { width: 22px; height: 22px; }
+.phone .check input:checked::after, .phone .rootrow input[type=checkbox]:checked::after { left: 22px; }
+.phone .keygrid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.phone .soundgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.phone .keygrid button, .phone .soundgrid button { height: 44px; border-radius: 22px; }
+.phone .pop:not(.modal) { left: 8px !important; right: 8px; }
+.phone .numbox, .phone .textbox, .phone #tagger input { height: 44px; font-size: 16px; }
+.phone #tagger input { width: calc(100vw - 32px); }
+
+.sheetbg { position: fixed; z-index: 60; inset: 0; background: rgba(4, 20, 40, .55); display: flex; align-items: flex-end; }
+.sheet { flex: 1; display: grid; gap: 2px; margin: 8px; padding: 12px; padding-bottom: calc(env(safe-area-inset-bottom) + 12px); border-radius: 28px; background: var(--panel); box-shadow: var(--shell); }
+.sheet button { height: 48px; border-radius: 24px; font-size: 16px; }
+.sheet button:active { background: var(--field); }
+.sheet .sheetno { color: var(--soft); }
+.sheettitle { padding: 10px 12px 2px; font-weight: 600; font-size: 16px; text-align: center; }
+.sheetmore { padding: 0 12px 10px; color: var(--soft); text-align: center; }
+.licenses { position: fixed; z-index: 70; inset: 0; overflow: auto; padding: calc(env(safe-area-inset-top) + 16px) 16px; background: var(--bg); white-space: pre-wrap; font-size: 12px; }
+/* on its side: the player goes back to one line */
+@media (orientation: landscape) and (max-height: 520px) {
+  .phone header { height: 46px; }
+  .phone #player { grid-template: "pp info wave knobs share" 54px / 54px minmax(90px, 1fr) minmax(90px, 1.2fr) 230px 44px; margin: 6px 8px; padding: 6px 14px; }
+  .phone.mapmode #mapView { flex-direction: row; }
+  .phone #side { height: auto; width: 270px !important; border-top: 0; border-left: 1px solid var(--line); }
+  .phone #knobs { padding: 0; } .phone .knob em { display: none; }
+}

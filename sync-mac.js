@@ -8,7 +8,7 @@ const path = require('path');
 const from = __dirname;
 const to = path.join(path.dirname(from), 'sample shelf mac');
 // windows-only, or not code
-const SKIP = new Set(['node_modules', 'dist', 'build', '.git', '.claude', 'start.bat', 'sync-mac.js', 'CLAUDE.md']);
+const SKIP = new Set(['node_modules', 'dist', 'build', '.git', '.claude', 'start.bat', 'sync-mac.js', 'CLAUDE.md', 'mobile', '.github']);
 // only in the mac folder
 const MAC_ONLY = new Set(['node_modules', 'dist', '.git', '.claude', 'start.command', 'MAC.md', 'CLAUDE.md', '.gitattributes']);
 
