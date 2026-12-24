@@ -20,7 +20,7 @@ A file a sample was found as. The app never changes or deletes it.
 _Avoid_: source
 
 **Wav copy**:
-A wav the app writes for a sample whose original isn't a wav. Only when "make wav copies" is ticked; off by default.
+A wav an old version (0.1) wrote for a sample whose original isn't a wav. Nothing makes these any more; settings → delete duplicates clears them.
 _Avoid_: converted file, cache
 
 **Scan folder**:
@@ -36,7 +36,7 @@ A folder inside a scan folder that you unticked in the check. Scans never go in 
 _Avoid_: excluded, ignored
 
 **Check**:
-The look a scan takes first: what is new under each folder and how much room its wav copies would take. Nothing is converted.
+The look a scan takes first: what is new under each folder.
 _Avoid_: survey, estimate
 
 **Folder**:
@@ -47,15 +47,15 @@ The folders on the left. Picking one shows only what is in it and the folders in
 _Avoid_: browser, explorer
 
 **Library folder**:
-Where the app writes its copies and processed copies. `Music\Sample Shelf` until changed with **change…** (start screen, before scanning, folders panel).
+Where stretched loops go when they are dragged out. `Music\Sample Shelf` until changed in settings.
 _Avoid_: output folder
 
 **Settings**:
-The one place for folders: the scan folders (tick, add folder…, remove), then the "make wav copies" box, the library folder (change…) and, when the box is ticked, the copies' format (wav or aiff; aiff by default on a mac) and bit depth (same as source, 16, 24 or 32 float). Every folder is the same row: icon, name, full path; double-click opens it. Format and depth apply to sounds scanned from then on.
+The one place for folders: the scan folders (tick, add folder…, remove) and where stretched loops go.
 _Avoid_: output (it was its own popover before)
 
 **Copy**:
-What scan writes, when "make wav copies" is ticked, for a sound that isn't already in a format the app reads where it is (a pcm wav, or a pcm aiff when copies are aiff). Originals are never touched.
+What the convert button writes: wav or aiff versions of files you pick, in the folder you choose (`Music\converted`). Scans never write any. Originals are never touched.
 _Avoid_: export, render
 
 **Remove**:
@@ -205,7 +205,7 @@ _Avoid_: whole shelf, reset
 ## First run
 
 **Start screen**:
-Shown while there are no scan folders: add folders (or drop them on the window), copies or not, scan. Nothing else.
+Shown while there are no scan folders: add folders (or drop them on the window), scan. Nothing else.
 _Avoid_: guide, tutorial, onboarding
 
 **Progress bar**:

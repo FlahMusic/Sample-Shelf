@@ -17,7 +17,7 @@ The first start installs packages and downloads Electron (a few minutes, needs i
 - drag the **bpm lock** number, pick a **key lock**, drag **transpose**, then drag a loop out: is it in the new tempo and key?
 - **map** view: do the dots show? two-finger drag (or option + drag) turns it, scroll zooms
 - cmd-click picks more than one (where windows uses ctrl)
-- **settings** (the cog) → tick **make aiff copies**, then scan: do .aif files land in the folder shown (`~/Music/Sample Shelf`), and do they play and drag into Logic? untick it: do mp3s and flacs still play and drag as they are?
+- **convert** (top right) → drop a folder in, press convert: do .aif files land in the folder shown (`~/Music/converted`), and do they play and drag into Logic? mp3s and flacs on the shelf should play and drag as they are
 - is the teal line up top filling during a scan?
 - map: click a star, then **solo**: do the others fade out and a star chart form round it?
 - a minute after start the teal line should say **measuring tempo · x / y** (it downloads a 10 mb beat model first). does it finish? do loops get a bpm
@@ -33,4 +33,4 @@ Send flah:
 ## where things go
 
 - the app's data: `~/Library/Application Support/sample-shelf/shelf.json`
-- copies of non-wav files (only if you tick that box): the folder shown under it
+- files made with the convert button: the folder shown there

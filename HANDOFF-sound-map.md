@@ -445,3 +445,10 @@ flah: "make a mac compatible version of the latest version, keep them both maint
 
 ### 0.3.1 (2026-12-24): installs to program files
 - flah: appdata is a weird, hard to find spot. nsis `perMachine: true` -> `C:\Program Files\sample shelf`, asks for admin once. setup removes the old per-user copy itself (builder template: uninstallOldVersion HKEY_CURRENT_USER). shelf data stays in `%APPDATA%\sample-shelf`.
+
+### 0.4.0 (2026-12-24): no copies, dusk look, easier map
+- flah: 26 gb in Music\Sample Shelf. all of it was wav copies from the 0.1 scan on 2026-10-26, and 2,142 of them had later been scanned in as sounds of their own. scans don't write audio at all now; load() drops the doubled entries and points entries back at their originals when a copy is gone.
+- converter: `convertCheck` / `convertAll` in worker.js, panel `#convPop`. written as .part then renamed, reruns skip what's there.
+- sound types: `lib/layout.js` "what each one is". 82% against 74% before on 1,909 samples never compared with their own pack. `db.sounds` = which way they were worked out.
+- look: light was "burning my eyes": dusk seafoam blues, nothing white, nothing near-black. dots over twice the size, top 16 picks glow.
+- map: drag on empty space moves it, camera can't leave the sounds or zoom past them, recenter button, side list grows to its longest name.
