@@ -1,0 +1,116 @@
+{
+ "platform": "win32 x64",
+ "bad": 0,
+ "results": [
+  {
+   "name": "opens",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "scan finds every sound",
+   "ok": true,
+   "more": "36 in 83 s"
+  },
+  {
+   "name": "a broken file is only marked",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "scan writes no audio",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "sounds told apart",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "loop tempos",
+   "ok": true,
+   "more": "10"
+  },
+  {
+   "name": "search",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "everything measured is on the map",
+   "ok": true,
+   "more": "kick 5, bass 5, hat 5, keys 10, snare 5, perc 5"
+  },
+  {
+   "name": "dots keep their distance",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "clicking a bubble goes in",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "clicking a dot picks that dot",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "and plays it",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "similar finds its own kind",
+   "ok": true,
+   "more": "kick 3.wav, kick 1.wav, kick 2.wav, kick 5.wav, bass G.wav"
+  },
+  {
+   "name": "the map survives a graphics reset",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "clicking space lets go",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "recentre",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "matches",
+   "ok": true,
+   "more": "drum loop 110bpm.wav, drum loop 105bpm.wav, synth loop 105bpm Fm.wav"
+  },
+  {
+   "name": "stretch makes the right length",
+   "ok": true,
+   "more": "4.80 s to 3.84 s"
+  },
+  {
+   "name": "convert runs only when asked",
+   "ok": true,
+   "more": "{\"type\":\"done\",\"stats\":{\"made\":1,\"had\":0,\"failed\":0},\"free\":29244301312}"
+  },
+  {
+   "name": "a frame is quick",
+   "ok": true,
+   "more": "1.6 ms"
+  },
+  {
+   "name": "settings are kept",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "no errors on the page",
+   "ok": true,
+   "more": ""
+  }
+ ]
+}

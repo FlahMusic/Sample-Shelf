@@ -1,0 +1,28 @@
+--------- beginning of main
+Starting BridgeActivity
+Registering plugin instance: CapacitorCookies
+Registering plugin instance: WebView
+Registering plugin instance: CapacitorHttp
+Registering plugin instance: SystemBars
+Registering plugin instance: Folders
+Unable to read file at path public/plugins
+Loading app at https://localhost
+App started
+App resumed
+Handling local request: https://localhost/
+Handling local request: https://localhost/renderer/index.html
+Handling local request: https://localhost/favicon.ico
+Handling local request: https://localhost/renderer/style.css
+Handling local request: https://localhost/renderer/phone.css
+Handling local request: https://localhost/renderer/phone.js
+Handling local request: https://localhost/lib/keys.js
+Handling local request: https://localhost/lib/classify.js
+Handling local request: https://localhost/renderer/aero.webp
+Handling local request: https://localhost/renderer/fonts/michroma-latin.woff2
+Handling local request: https://localhost/renderer/fonts/archivo-latin.woff2
+Handling local request: https://localhost/lib/spread.js
+Handling local request: https://localhost/node_modules/signalsmith-stretch/SignalsmithStretch.js
+Handling local request: https://localhost/renderer/app.js
+Handling local request: https://localhost/renderer/map.js
+[ERROR:page_load_metrics_update_dispatcher.cc(179)] Invalid first_paint (unset) for first_image_paint 1.244 s
+[ERROR:page_load_metrics_update_dispatcher.cc(179)] Invalid first_paint 4.039 s for first_image_paint 1.244 s

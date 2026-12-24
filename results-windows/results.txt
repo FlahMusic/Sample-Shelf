@@ -1,0 +1,24 @@
+
+ok    opens
+ok    scan finds every sound · 36 in 83 s
+ok    a broken file is only marked
+ok    scan writes no audio
+ok    sounds told apart
+ok    loop tempos · 10
+ok    search
+ok    everything measured is on the map · kick 5, bass 5, hat 5, keys 10, snare 5, perc 5
+ok    dots keep their distance
+ok    clicking a bubble goes in
+ok    clicking a dot picks that dot
+ok    and plays it
+ok    similar finds its own kind · kick 3.wav, kick 1.wav, kick 2.wav, kick 5.wav, bass G.wav
+ok    the map survives a graphics reset
+ok    clicking space lets go
+ok    recentre
+ok    matches · drum loop 110bpm.wav, drum loop 105bpm.wav, synth loop 105bpm Fm.wav
+ok    stretch makes the right length · 4.80 s to 3.84 s
+ok    convert runs only when asked · {"type":"done","stats":{"made":1,"had":0,"failed":0},"free":29244301312}
+ok    a frame is quick · 1.6 ms
+ok    settings are kept
+ok    no errors on the page
+all good
