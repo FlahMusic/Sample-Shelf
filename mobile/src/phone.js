@@ -64,7 +64,8 @@ function uriOf(r) {
 }
 async function bytesOf(r) {
   const uri = uriOf(r), res = await fetch(uri.startsWith('http') || uri[0] === '/' ? uri : Capacitor.convertFileSrc(uri));
-  if (!res.ok) throw new Error('can\'t open it');
+  // an iphone gives sounds without a status (0). one that is missing fails in the fetch itself
+  if (!res.ok && res.status !== 0) throw new Error('can\'t open it');
   return res.arrayBuffer();
 }
 
