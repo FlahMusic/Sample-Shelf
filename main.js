@@ -8,7 +8,7 @@ const K = require('./lib/keys');
 const { kindOf, statedKind } = require('./lib/classify');
 const crypto = require('crypto');
 const { wavPeaks, parseWav } = require('./lib/peaks');
-const { change } = require('./lib/patch');
+const { change, keep, edited } = require('./lib/patch');
 const { wavBytes } = require('./lib/decode');
 const { VERSION: ANA, MODEL } = require('./lib/clap');
 const { MODEL: BEATS } = require('./lib/beats');
@@ -26,8 +26,27 @@ let worker = null;
 let mapper = null; // map layout worker
 let saveTimer = null;
 
+// the shelf file, or the copy from the last good start if it's damaged. a damaged one gets put aside, never written over
+function readShelf() {
+  for (const f of [DB_FILE, DB_FILE + '.bak']) {
+    let text;
+    try { text = fs.readFileSync(f, 'utf8'); } catch (err) {
+      if (err.code === 'ENOENT') continue;
+      // it's there but won't open (in use?): starting empty would write over it
+      dialog.showErrorBox("can't open your shelf", `${f}\n${err.message}`);
+      app.exit(1); return null;
+    }
+    try {
+      const got = JSON.parse(text);
+      if (!got || !got.files) throw new Error('not a shelf');
+      if (f === DB_FILE && Object.keys(got.files).length) fs.copyFile(f, f + '.bak.tmp', (err) => { if (!err) fs.rename(f + '.bak.tmp', f + '.bak', () => {}); });
+      return got;
+    } catch { if (f === DB_FILE) fs.renameSync(f, path.join(path.dirname(f), 'shelf.damaged.json')); }
+  }
+  return null;
+}
 function load() {
-  try { db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); } catch {}
+  db = Object.assign(db, readShelf());
   try { db.prefs = { ...db.prefs, ...JSON.parse(fs.readFileSync(PREFS_FILE, 'utf8')) }; } catch {}
   delete db.allDrives; // gone: add a drive as a folder instead
   // entries from before "added" existed: stamp them with when the shelf was first made
@@ -45,7 +64,7 @@ function load() {
   // copies older versions made that a later scan took for sounds of their own: the original's entry is the one to keep
   // (only the entry goes, not the file. ones you tagged or changed stay)
   const made = new Set(Object.values(db.files).filter((r) => r.wav && r.wav !== r.path).map((r) => r.wav.toLowerCase()));
-  const twice = Object.values(db.files).filter((r) => r.wav === r.path && made.has(r.path.toLowerCase()) && !(r.tags || []).length && !r.fav && !r.kindUser && !r.xposeUser && r.bpmSrc !== 'user' && r.keySrc !== 'user').map((r) => r.id);
+  const twice = Object.values(db.files).filter((r) => r.wav === r.path && made.has(r.path.toLowerCase()) && !edited(r)).map((r) => r.id);
   if (twice.length) drop(twice);
   // a copy that's been deleted: back to the original
   for (const r of Object.values(db.files)) if (r.wav && r.wav !== r.path && !fs.existsSync(r.wav) && fs.existsSync(r.path)) r.wav = r.path;
@@ -94,18 +113,27 @@ function save(now) {
 
 const send = (ch, data) => { if (win && !win.isDestroyed()) win.webContents.send(ch, data); };
 
+// sounds you changed whose file is gone, by their audio. worked out once per scan
+let moved = null;
+function movable() {
+  if (!moved) moved = new Map(Object.values(db.files).filter((r) => r.qhash && edited(r) && !fs.existsSync(r.path)).map((r) => [r.qhash, r]));
+  return moved;
+}
+// which files aren't there right now (deleted, moved, or on a drive that isn't plugged in): the list dims those
+async function checkGone() {
+  const gone = [], tops = new Map(), all = Object.values(db.files);
+  const there = (p) => fs.promises.access(p).then(() => true, () => false);
+  for (const r of all) { const t = path.parse(r.path).root; if (!tops.has(t)) tops.set(t, await there(t)); }
+  for (let i = 0; i < all.length; i += 64) await Promise.all(all.slice(i, i + 64).map(async (r) => { if (!tops.get(path.parse(r.path).root) || !(await there(r.wav || r.path))) gone.push(r.id); }));
+  send('gone', gone);
+}
+
 // keep what the user typed in when a file gets re-scanned
 function merge(rec) {
   const prev = db.files[rec.id];
-  if (prev) {
-    rec.tags = prev.tags;
-    rec.added = prev.added;
-    if (prev.kindUser) rec.kindUser = prev.kindUser;
-    if (prev.xposeUser) rec.xposeUser = prev.xposeUser;
-    if (prev.fav) rec.fav = true;
-    if (prev.bpmSrc === 'user') { rec.bpm = prev.bpm; rec.bpmSrc = 'user'; }
-    if (prev.keySrc === 'user') { rec.key = prev.key; rec.scale = prev.scale; rec.keySrc = 'user'; }
-  }
+  // moved or renamed: the same audio, and the old file isn't there any more
+  const old = prev || (rec.qhash && movable().get(rec.qhash));
+  if (old) keep(rec, old);
   // the file changed since an older version copied it: that copy is out of date
   if (prev && prev.wav && prev.wav !== prev.path && rec.wav === rec.path && !Object.values(db.files).some((r) => r.id !== rec.id && r.wav === prev.wav)) fs.rm(prev.wav, { force: true }, () => {});
   rec.tags = rec.tags || [];
@@ -379,11 +407,10 @@ async function tempoPass() {
       } else if (m.type === 'done' || m.type === 'fatal') {
         if (m.type === 'fatal') console.warn('tempo pass:', m.error);
         w.terminate();
-        tempoers = tempoers.filter((x) => x !== w);
-        if (!tempoers.length) { save(true); send('tempo:progress', { done: total, total, end: true }); layout(false); }
+        over();
       }
     });
-    w.on('error', (err) => { console.warn('tempo pass:', err); tempoers = tempoers.filter((x) => x !== w); });
+    w.on('error', (err) => { console.warn('tempo pass:', err); over(); });
     w.postMessage({ type: 'tempo', jobs: part, beats: fileOf(BEATS) });
   }
 }
@@ -502,6 +529,7 @@ ipcMain.handle('scan', async (_e, opts = {}) => {
   onMap = Object.values(db.files).filter((r) => r.mx != null).length;
   sinceMap = 0;
   firstMap = !onMap;
+  moved = null;
   worker = startWorker();
   worker.on('message', (m) => {
     if (m.type === 'record') { send('scan:record', merge(m.rec)); save(); if (m.rec.feat) liveMap(); }
@@ -516,6 +544,7 @@ ipcMain.handle('scan', async (_e, opts = {}) => {
       worker.terminate(); worker = null;
       endMap();
       tempoPass();
+      checkGone();
     }
   });
   worker.on('error', (err) => { send('scan:done', { type: 'fatal', error: String(err) }); worker = null; });
@@ -661,6 +690,10 @@ ipcMain.handle('context-menu', (_e, info) => new Promise((resolve) => {
     { label: n > 1 ? `mark ${n} as loop` : 'mark as loop', click: pick('loop') },
     { label: n > 1 ? `mark ${n} as one-shot` : 'mark as one-shot', click: pick('oneshot') },
     { label: 'let the app decide loop/one-shot', click: pick('autokind') },
+    { label: 'sound', submenu: [...info.sounds.map((s) => ({ label: s, type: 'checkbox', checked: s === info.sound, click: pick('sound:' + s) })), { type: 'separator' }, { label: 'let the app decide', click: pick('sound:') }] },
+    { type: 'separator' },
+    { label: 'add tag (t)', click: pick('tag') },
+    ...(info.tags.length ? [{ label: 'remove tag', submenu: info.tags.map((t) => ({ label: t, click: pick('untag:' + t) })) }] : []),
     { type: 'separator' },
     { label: 'set major', click: pick('major'), enabled: !!info.hasRoot },
     { label: 'set minor', click: pick('minor'), enabled: !!info.hasRoot },
@@ -778,6 +811,6 @@ ipcMain.handle('read-audio', async (_e, file) => {
   return floatWav(w.rate, w.ch, data);
 });
 
-app.whenReady().then(() => { load(); createWindow(); win.webContents.once('did-finish-load', () => { layout(false); setTimeout(tempoPass, 3000); }); });
+app.whenReady().then(() => { load(); createWindow(); win.webContents.once('did-finish-load', () => { layout(false); setTimeout(tempoPass, 3000); setTimeout(checkGone, 1500); }); });
 app.on('window-all-closed', () => app.quit());
 app.on('before-quit', () => { stopTempo(); for (const w of renderers) w.th.terminate(); if (worker) worker.terminate(); if (converter) converter.stopped(); if (mapper) mapper.terminate(); if (setupMapper) setupMapper.terminate(); save(true); });

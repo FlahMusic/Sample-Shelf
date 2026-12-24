@@ -111,7 +111,7 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height:
 .play { text-align: center; font-size: 9px; color: transparent; cursor: pointer; }
 .row:hover .play { color: var(--soft); }
 .row.playing .play, .row.playing .name { color: var(--hott); }
-.name { font-weight: 550; }
+.name { font-weight: 550; font-size: 14px; }
 .chip { margin-left: 10px; font-weight: 450; color: var(--soft); cursor: pointer; }
 .chip:hover { color: var(--ink); }
 .wave canvas { display: block; width: 100%; height: 22px; }
@@ -131,7 +131,7 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height:
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---------- player ---------- */
-#player { display: grid; grid-template-columns: 64px minmax(110px, 26vw) minmax(80px, 1fr) 84px 84px 84px 30px 84px; align-items: center; gap: 16px; height: 88px; margin: 10px 12px 12px; padding: 0 26px 0 12px; border-radius: 44px; background: linear-gradient(180deg, rgba(116, 184, 216, .82) 0, rgba(50, 116, 156, .8) 34%, rgba(14, 62, 100, .84) 51%, rgba(18, 82, 116, .82) 70%, rgba(44, 142, 146, .8) 100%); box-shadow: inset 0 1px 0 rgba(214, 242, 242, .35), inset 0 -1px 0 rgba(190, 230, 232, .14), 0 0 0 1px rgba(9, 28, 36, .45), 0 12px 30px rgba(7, 24, 32, .4); flex: none; }
+#player { display: grid; grid-template-columns: 64px minmax(110px, 26vw) minmax(80px, 1fr) 84px 84px 84px 30px 30px 84px; align-items: center; gap: 16px; height: 88px; margin: 10px 12px 12px; padding: 0 26px 0 12px; border-radius: 44px; background: linear-gradient(180deg, rgba(116, 184, 216, .82) 0, rgba(50, 116, 156, .8) 34%, rgba(14, 62, 100, .84) 51%, rgba(18, 82, 116, .82) 70%, rgba(44, 142, 146, .8) 100%); box-shadow: inset 0 1px 0 rgba(214, 242, 242, .35), inset 0 -1px 0 rgba(190, 230, 232, .14), 0 0 0 1px rgba(9, 28, 36, .45), 0 12px 30px rgba(7, 24, 32, .4); flex: none; }
 /* a chrome ring that turns while it plays, with a gel button in it */
 #pp { position: relative; width: 64px; height: 64px; border-radius: 50%; font-size: 15px; color: #04302a; isolation: isolate; box-shadow: 0 4px 12px rgba(7, 24, 32, .35); }
 #pp::before { content: ""; position: absolute; inset: 0; z-index: -2; border-radius: 50%; background: var(--ring); }
@@ -152,6 +152,8 @@ body.playing #pp::before { animation: spin 2.4s linear infinite; }
 .knob.drag { cursor: ns-resize; }
 .knob i { font-style: normal; font-size: 11.5px; line-height: 1; color: var(--soft); white-space: nowrap; }
 .knob b { display: block; padding: 7px 0; border-radius: 15px; background: var(--screen); box-shadow: var(--sunk); font: 400 15px/1 var(--wide); white-space: nowrap; color: var(--soft); }
+#kPitch b { font-family: Archivo, sans-serif; font-size: 17px; line-height: 15px; font-weight: 600; } /* michroma's 0 looks like a box to tick */
+#hold.on { color: #04302a; background: var(--gel); border-radius: 50%; }
 .knob:hover b { color: var(--ink); }
 .knob em { position: absolute; left: 0; right: 0; bottom: -14px; font-style: normal; font-size: 10.5px; line-height: 1; height: 11px; color: var(--soft); white-space: nowrap; }
 .knob.on i { color: var(--hott); }
@@ -267,7 +269,7 @@ select { background: var(--field); border: 0; border-radius: 4px; padding: 4px 6
 /* small windows */
 @media (max-width: 1080px) {
   body:not(.treeforced) #tree { width: 180px; }
-  #player { gap: 12px; grid-template-columns: 64px minmax(80px, 20vw) minmax(60px, 1fr) 76px 76px 76px 30px 56px; padding: 0 20px 0 12px; }
+  #player { gap: 12px; grid-template-columns: 64px minmax(80px, 20vw) minmax(60px, 1fr) 76px 76px 76px 26px 26px 56px; padding: 0 20px 0 12px; }
   input[type=range] { width: 56px; }
   header { gap: 16px; }
   #filters { gap: 10px; }

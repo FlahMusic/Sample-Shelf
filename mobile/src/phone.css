@@ -49,7 +49,9 @@ body.phone { font-size: 14px; padding: env(safe-area-inset-top) env(safe-area-in
 .phone #share { grid-area: share; width: 44px; height: 44px; border-radius: 50%; background: var(--chrome); color: var(--ink); display: grid; place-items: center; box-shadow: 0 0 0 1px rgba(7, 24, 32, .2), 0 2px 6px rgba(7, 24, 32, .16); }
 .phone #pwave { grid-area: wave; padding: 0 14px; border-radius: 22px; }
 .phone #wave { height: 44px; }
-.phone #knobs { grid-area: knobs; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding-bottom: 10px; }
+.phone #knobs { grid-area: knobs; display: grid; grid-template-columns: 38px repeat(3, 1fr); align-items: end; gap: 12px; padding-bottom: 10px; }
+.phone #hold { width: 38px; height: 38px; border-radius: 50%; background: var(--screen); box-shadow: var(--sunk); }
+.phone #hold.on { background: var(--gel); }
 .phone .knob { touch-action: none; }
 .phone .knob b { padding: 10px 0; border-radius: 18px; }
 body.phone:not(.picked) #player { display: none; } /* nothing picked yet */
@@ -83,7 +85,7 @@ body.phone:not(.picked) #middle { padding-bottom: 8px; }
 /* on its side: the player goes back to one line */
 @media (orientation: landscape) and (max-height: 520px) {
   .phone header { height: 46px; }
-  .phone #player { grid-template: "pp info wave knobs share" 54px / 54px minmax(90px, 1fr) minmax(90px, 1.2fr) 230px 44px; margin: 6px 8px; padding: 6px 14px; }
+  .phone #player { grid-template: "pp info wave knobs share" 54px / 54px minmax(90px, 1fr) minmax(90px, 1.2fr) 280px 44px; margin: 6px 8px; padding: 6px 14px; }
   .phone.mapmode #mapView { flex-direction: row; }
   .phone #side { height: auto; width: 270px !important; border-top: 0; border-left: 1px solid var(--line); }
   .phone #knobs { padding: 0; } .phone .knob em { display: none; }

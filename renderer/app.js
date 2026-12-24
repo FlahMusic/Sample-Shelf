@@ -31,7 +31,7 @@ const state = {
   scanning: false,
   settings: { roots: [], hidden: [], libDir: null },
   scanRoot: null, // folder the scan is in right now
-  prefs: { autoplay: true, sync: false, syncBpm: 120, lockKey: false, lockRoot: 'A', lockScale: 'minor', view: 'list', volume: 0.8, even: false, tree: true, transpose: 0 },
+  prefs: { autoplay: true, sync: false, syncBpm: 120, lockKey: false, lockRoot: 'A', lockScale: 'minor', view: 'list', volume: 0.8, even: true, tree: true, transpose: 0 },
   filt: { loop: true, oneshot: true, fav: false, named: false, keys: new Set(), sounds: new Set(), bpmMin: null, bpmMax: null, dirs: new Set() },
   setups: {},
   treeOpen: new Set(),
@@ -39,11 +39,12 @@ const state = {
 };
 
 // ---------- audio engine (signalsmith stretch) ----------
-// two stretch nodes ("decks"). each play goes to the idle one so the old one can fade out with no gap
+// three stretch nodes ("decks"). each play goes to an idle one so the old one can fade out with no gap, and one can be held
 let ctx = null;
 let decks = [];
 let lead = 0; // how far ahead to schedule so the node's latency is covered
 let live = null; // { deck, rec, t0, input0, rate, dur, loop, timer }
+let held = null; // a loop that keeps going while you try others over it (the hold button). same shape as live
 let master = null; // volume
 let last = null; // { rec, buf, peaks } of the last sound played, for the waveform
 let playToken = 0;
@@ -62,7 +63,7 @@ function engine() {
     master.connect(ctx.destination);
     // load the worklet from the package file instead of its default blob: url, so the csp stays 'self'
     SignalsmithStretch.moduleUrl = new URL('../node_modules/signalsmith-stretch/SignalsmithStretch.js', location.href).href;
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 3; i++) {
       const node = ctx.audioWorklet ? await SignalsmithStretch(ctx) : null; // some phones don't have it: play() waits for the render then
       if (node) await node.configure({ blockMs: BLOCK_MS });
       const gain = ctx.createGain();
@@ -83,6 +84,27 @@ async function decode(r) {
   return ctx.decodeAudioData(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
 }
 
+// decoded sounds: the newest few, plus the next and previous one while you step through, so the arrows don't wait for a file
+const bufs = new Map(); // id -> { sig, buf (a promise) }
+function load(r) {
+  const sig = r.wav + '|' + r.mtime, had = bufs.get(r.id);
+  bufs.delete(r.id);
+  const it = had && had.sig === sig ? had : { sig, buf: decode(r) };
+  bufs.set(r.id, it);
+  it.buf.catch(() => { if (bufs.get(r.id) === it) bufs.delete(r.id); });
+  while (bufs.size > 10) bufs.delete(bufs.keys().next().value);
+  return it.buf;
+}
+let aheadT = 0;
+function ahead() {
+  clearTimeout(aheadT);
+  aheadT = setTimeout(() => {
+    const [l, i] = state.mode === 'map' ? [map.list, map.step] : [state.view, state.cursor];
+    // long ones aren't worth the memory
+    for (const r of [l[i - 1], l[i + 1]]) if (r && r.wav && !r.error && !r._gone && r.duration < 30) load(r).catch(() => {});
+  }, 60);
+}
+
 // where in the source file a playing sound is at audio time t
 function posAt(p, t) {
   const pos = p.input0 + Math.max(0, t - p.t0) * p.rate;
@@ -99,6 +121,8 @@ function fadeOut(p, t) {
   else p.deck.node.schedule({ active: false, output: t + FADE });
 }
 
+// already rendered: play that. until then the live stretcher covers for it (rougher, but it starts right away)
+function readyRender(r) { const w = wantProcessed(r), made = w && procCache.get(w.key); return (made && made.buf) || null; }
 // keepPos: same file carries on from where it is (used when switching between plain and stretched).
 // at: start this many seconds into the file (seek, or 0 = from the top)
 function startDeck(r, buf, keepPos, at) {
@@ -108,23 +132,32 @@ function startDeck(r, buf, keepPos, at) {
   const semis = semisFor(r);
   // nothing to stretch or shift: play the file as is. no stretcher colour, and it starts sooner
   const plain = rate === 1 && semis === 0;
-  // already rendered: play that. until then the live stretcher covers for it (rougher, but it starts right away)
-  const want = plain ? null : wantProcessed(r);
-  const made = want && procCache.get(want.key);
-  const hq = made && made.buf;
+  const hq = plain ? null : readyRender(r);
   const t0 = ctx.currentTime + (plain || hq ? 0.02 : lead);
   const loop = r._kind === 'loop';
   let input0 = 0;
   if (at != null) input0 = Math.max(0, Math.min(at, buf.duration - 0.01));
   else if (keepPos && live) input0 = posAt(live, t0);
-  // in-time swap: with bpm sync on, the next loop picks up on the same beat the last one was on
-  else if (live && live.loop && loop && state.prefs.sync && live.rec.bpm && r.bpm) {
-    const beats = posAt(live, t0) * live.rec.bpm / 60;
+  // in-time swap: at one tempo, the next loop picks up on the beat the held one (or the last one) is on
+  else if (loop && r.bpm && targetBpm() && (held || (live && live.loop)) && (held || live).rec.bpm) {
+    const on = held || live, beats = posAt(on, t0) * on.rec.bpm / 60;
     const newBeats = buf.duration * r.bpm / 60;
     input0 = (beats % newBeats) * 60 / r.bpm;
   }
-  const deck = live && live.deck === decks[0] ? decks[1] : decks[0];
+  const deck = decks.find((d) => !(live && live.deck === d) && !(held && held.deck === d));
   if (live) fadeOut(live, t0);
+  live = voice(r, buf, deck, t0, input0, keepPos ? FADE : 0.004); // same sound carrying on: a real crossfade
+  if (!last || last.buf !== buf) last = { rec: r, buf, peaks: null };
+  waveLoop();
+  if (!loop) {
+    const p = live;
+    p.timer = setTimeout(() => { if (live === p) stop(); }, (t0 - ctx.currentTime + (buf.duration - input0) / rate) * 1000 + 50);
+  }
+}
+// one sound going on one deck
+function voice(r, buf, deck, t0, input0, fade) {
+  const rate = rateFor(r), semis = semisFor(r), loop = r._kind === 'loop';
+  const plain = rate === 1 && semis === 0, hq = plain ? null : readyRender(r);
   let src = null;
   if (plain || hq) {
     src = ctx.createBufferSource();
@@ -144,20 +177,47 @@ function startDeck(r, buf, keepPos, at) {
   g.cancelScheduledValues(0);
   g.setValueAtTime(0, ctx.currentTime);
   g.setValueAtTime(0, t0);
-  g.linearRampToValueAtTime(evenGain(buf), t0 + (keepPos ? FADE : 0.004)); // same sound carrying on: a real crossfade
-  live = { deck, src, buf, rec: r, t0, input0, rate, semis, dur: buf.duration, loop };
-  if (!last || last.buf !== buf) last = { rec: r, buf, peaks: null };
-  waveLoop();
-  if (!loop) {
-    const p = live;
-    p.timer = setTimeout(() => { if (live === p) stop(); }, (t0 - ctx.currentTime + (buf.duration - input0) / rate) * 1000 + 50);
-  }
+  g.linearRampToValueAtTime(evenGain(buf), t0 + fade);
+  return { deck, src, buf, rec: r, t0, input0, rate, semis, dur: buf.duration, loop };
 }
+
+// ---------- hold: this loop keeps going, the next sounds play over it, loops at its tempo and on its beat ----------
+async function hold() {
+  if (held) { letHeld(); return; }
+  const r = current();
+  if (!r || r._kind !== 'loop') { setStatus('play a loop first'); return; }
+  if (!live) await play(r, { toggle: false });
+  if (!live || !live.loop || held) return;
+  held = live; live = null;
+  stop();
+  heldChanged();
+}
+function letHeld() {
+  if (!held) return;
+  fadeOut(held, ctx.currentTime); held = null;
+  idleLater(); heldChanged();
+}
+function heldChanged() {
+  $('#hold').classList.toggle('on', !!held);
+  $('#hold').title = held ? `holding ${held.rec.name}. click = let go (h)` : 'keep this loop going under the next ones (h)';
+  render(); retime(); knobs();
+  if (state.mode === 'map' && map.anchor) relist();
+}
+// a lock moved, or its render is ready: the held loop carries on from the same spot
+function retimeHeld(ready) {
+  if (!held || (!ready && rateFor(held.rec) === held.rate && semisFor(held.rec) === held.semis)) return;
+  const deck = decks.find((d) => d !== held.deck && !(live && live.deck === d));
+  const r = held.rec, t0 = ctx.currentTime + (readyRender(r) || (rateFor(r) === 1 && !semisFor(r)) ? 0.02 : lead), at = posAt(held, t0);
+  if (!deck.node && !readyRender(r) && wantProcessed(r)) { processed(r, wantProcessed(r)).then((got) => { if (got) retimeHeld(); }, () => {}); return; }
+  fadeOut(held, t0);
+  held = voice(r, held.buf, deck, t0, at, FADE);
+}
+$('#hold').addEventListener('click', hold);
 
 // nothing playing for a while: suspend so the two stretch nodes stop using cpu
 function idleLater() {
   clearTimeout(idleTimer);
-  idleTimer = setTimeout(() => { if (!live && ctx) ctx.suspend(); }, 5000);
+  idleTimer = setTimeout(() => { if (!live && !held && ctx) ctx.suspend(); }, 5000);
 }
 
 // ---------- formatting ----------
@@ -165,7 +225,10 @@ const fmtBpm = (b) => (b == null ? '' : Number.isInteger(b) ? String(b) : String
 const fmtKey = (r) => (r.key ? r.key + (r.scale === 'minor' ? 'm' : '') : '');
 // a key or note that isn't stated in the file name (or its tags, or by you) is a guess: it shows dimmer
 const guessed = (r) => r.keySrc === 'auto' || r.keySrc === 'folder';
-const fmtKeyShown = (r) => (r._kind === 'oneshot' ? r.key || '' : fmtKey(r));
+const DRUMS = new Set(['kick', 'snare', 'hat', 'perc']);
+// a key the app heard in a drum loop means nothing
+const hasKey = (r) => !!r.key && !(r._drum && r._kind === 'loop' && r.keySrc === 'auto');
+const fmtKeyShown = (r) => (!hasKey(r) ? '' : r._kind === 'oneshot' ? r.key || '' : fmtKey(r));
 const fmtBpmShown = (r) => (r.bpm == null ? '' : String(Math.round(r.bpm * 10) / 10));
 const fmtLen = (d) => {
   if (!d && d !== 0) return '';
@@ -204,7 +267,7 @@ function keyTest(raw) {
   if (!m) return () => false;
   const root = Keys.normRoot(m[1] + m[2]);
   const scale = m[3] ? Keys.normScale(m[3]) : null;
-  return (r) => r.key === root && (!scale || r.scale === scale);
+  return (r) => hasKey(r) && r.key === root && (!scale || r.scale === scale);
 }
 
 // most specific folder wins: an unticked folder inside a ticked one stays hidden, and the other way round
@@ -232,7 +295,7 @@ function buildFilter() {
   if (f.named) tests.push((r) => r.key && !guessed(r));
   if (f.sounds.size) tests.push((r) => f.sounds.has(r._sound));
   if (f.dirs.size) { const dirs = [...f.dirs]; tests.push((r) => dirs.some((d) => r._pl.startsWith(d))); }
-  if (f.keys.size) tests.push((r) => r.key && (f.keys.has(keyId(r.key, r.scale)) || (!r.scale && [...f.keys].some((k) => k.startsWith(r.key + '|')))));
+  if (f.keys.size) tests.push((r) => hasKey(r) && (f.keys.has(keyId(r.key, r.scale)) || (!r.scale && [...f.keys].some((k) => k.startsWith(r.key + '|')))));
   if (f.bpmMin != null) tests.push((r) => r.bpm != null && r.bpm >= f.bpmMin);
   if (f.bpmMax != null) tests.push((r) => r.bpm != null && r.bpm <= f.bpmMax);
 
@@ -256,15 +319,15 @@ function buildFilter() {
   return (r) => tests.every((fn) => fn(r));
 }
 
-// what it is: a word in its own name, else what the audio says, else a word in its folders
+// what it is: what you said, a word in its own name, else what the audio says, else a word in its folders
 // (the audio only speaks up against a folder's word when it's sure, see lib/layout.js)
-const hearSound = (r) => soundOf(r, true) || r.soundGuess || r._soundWord || null;
+const hearSound = (r) => r.soundUser || soundOf(r, true) || r.soundGuess || r._soundWord || null;
 function prep(r) {
   r._pl = r.path.toLowerCase();
   r._hay = `${r.name} ${r.folder} ${(r.tags || []).join(' ')}`.toLowerCase();
   r._kind = kindOf(r);
-  r._drum = isDrum(r);
-  r._vocal = isVocal(r);
+  r._drum = r.soundUser ? DRUMS.has(r.soundUser) : isDrum(r);
+  r._vocal = r.soundUser ? r.soundUser === 'vocal' : isVocal(r);
   r._soundWord = soundOf(r);
   r._sound = hearSound(r);
 }
@@ -292,7 +355,7 @@ function sortFn() {
 
 // names and folders in reading order, worked out once and kept as numbers: comparing the words themselves on every
 // key press took 100+ ms on a 28k shelf. also how many places each file is in
-let orderSig = '', dupes = new Map();
+let orderSig = '', dupes = new Map(), there = new Set();
 function order() {
   const sig = state.all.length + '|' + state.orderV;
   if (sig === orderSig) return;
@@ -302,7 +365,7 @@ function order() {
     for (const r of state.all) r[put] = at.get(get(r));
   };
   rank((r) => r.name, '_nameAt'); rank((r) => r.folder, '_folderAt');
-  dupes = new Map();
+  dupes = new Map(); there = new Set(state.all.filter((r) => r.qhash && !r._gone).map((r) => r.qhash));
   for (const r of state.all) if (r.qhash) dupes.set(r.qhash, (dupes.get(r.qhash) || 0) + 1);
 }
 // the shelf in the list's order. name, folder and length don't change under you, so those are kept between searches
@@ -322,11 +385,15 @@ function refilter() {
   state.view = sorted().filter(f).filter((r) => {
     r._dupes = r.qhash ? dupes.get(r.qhash) - 1 : 0;
     if (!r.qhash) return true;
-    if (seen.has(r.qhash)) return false;
+    if (seen.has(r.qhash) || (r._gone && there.has(r.qhash))) return false; // gone from here, but it's somewhere else too
     seen.add(r.qhash);
     return true;
   });
-  state.cursor = Math.min(state.cursor, state.view.length - 1);
+  // you stay on the sound you were on. not in there any more: the arrows start at the top
+  state.cursor = state.cur ? state.view.indexOf(state.cur) : -1;
+  state.rangeStart = state.cursor;
+  // nothing you can't see stays picked, except what's in the player
+  if (state.sel.size) { const on = current(), see = new Set(state.view.map((r) => r.id)); for (const id of state.sel) if (!see.has(id) && !(on && on.id === id)) state.sel.delete(id); }
   document.querySelectorAll('.head [data-sort]').forEach((el) => {
     el.classList.toggle('asc', el.dataset.sort === state.sort.key && state.sort.dir === 1);
     el.classList.toggle('desc', el.dataset.sort === state.sort.key && state.sort.dir === -1);
@@ -334,7 +401,7 @@ function refilter() {
   $('#spacer').style.height = state.view.length * ROW + 'px';
   renderEmpty();
   const fl = state.filt;
-  $('#clearFilters').hidden = !(fl.loop !== fl.oneshot || fl.fav || fl.named || fl.keys.size || fl.sounds.size || fl.bpmMin != null || fl.bpmMax != null);
+  $('#clearFilters').hidden = !(fl.loop !== fl.oneshot || fl.fav || fl.named || fl.keys.size || fl.sounds.size || fl.bpmMin != null || fl.bpmMax != null || fl.dirs.size || $('#q').value.trim());
   render();
   renderTree();
   if (state.mode === 'map') mapRefilter();
@@ -384,18 +451,20 @@ function render() {
     el.dataset.i = i;
     el.classList.toggle('sel', state.sel.has(r.id));
     el.classList.toggle('playing', state.playingId === r.id);
-    el.classList.toggle('err', !!r.error);
+    el.classList.toggle('err', !!(r.error || r._gone));
+    const busy = editing && editing.el === el; // a cell you're typing in isn't drawn over
+    if (busy && editing.r !== r) editing.drop();
     const c = el.children;
     c[0].textContent = state.playingId === r.id ? '■' : r.error ? '!' : '▶';
     c[1].replaceChildren(r.name, ...(r.tags || []).map((t) => { const s = document.createElement('span'); s.className = 'chip'; s.textContent = t; return s; }));
-    c[1].title = r.error ? `couldn't read: ${r.error}` : r._dupes ? `${r.name}\nsame file is in ${r._dupes} other place${r._dupes > 1 ? 's' : ''}, shown once` : r.name;
+    c[1].title = r._gone ? `the file isn't there: ${r.path}` : r.error ? `couldn't read: ${r.error}` : r._dupes ? `${r.name}\nsame file is in ${r._dupes} other place${r._dupes > 1 ? 's' : ''}, shown once` : r.name;
     drawRowWave(c[2].firstChild, r, state.sel.has(r.id) || state.playingId === r.id);
     // what it plays at now: the locks and the transpose show here, in teal
     const rate = rateFor(r), semis = semisFor(r);
-    c[3].textContent = rate !== 1 ? fmtBpm(state.prefs.syncBpm) : fmtBpmShown(r);
+    if (!(busy && editing && editing.cell === c[3])) c[3].textContent = rate !== 1 ? fmtBpm(targetBpm()) : fmtBpmShown(r);
     c[3].className = 'num bpm ' + (rate !== 1 ? 'moved' : r.bpmSrc === 'auto' ? 'auto' : '');
     c[3].title = rate !== 1 ? 'was ' + fmtBpmShown(r) : srcLabel(r.bpmSrc);
-    c[4].textContent = keyNow(r);
+    if (!(busy && editing && editing.cell === c[4])) c[4].textContent = keyNow(r);
     c[4].className = 'keyc ' + (semis && r.key ? 'moved' : guessed(r) ? 'auto' : '');
     c[4].title = semis ? `was ${fmtKeyShown(r)} (${fmtSemis(semis)})` : srcLabel(r.keySrc);
     c[5].textContent = fmtLen(r.duration);
@@ -577,7 +646,7 @@ function evenGain(buf) {
 $('#even').addEventListener('change', (e) => {
   state.prefs.even = e.target.checked;
   savePrefs();
-  if (live) live.deck.gain.gain.setTargetAtTime(evenGain(live.buf), ctx.currentTime, 0.03);
+  for (const p of [live, held]) if (p) p.deck.gain.gain.setTargetAtTime(evenGain(p.buf), ctx.currentTime, 0.03);
 });
 
 // ---------- random: play one from what's shown ----------
@@ -608,13 +677,16 @@ function select(i, e) {
   } else {
     state.sel.clear(); state.sel.add(r.id); state.rangeStart = i;
   }
-  state.cursor = i;
+  state.cursor = i; state.cur = r;
   render();
 }
 
+// the tempo loops play at: the bpm lock's, else the held loop's
+const targetBpm = () => (state.prefs.sync ? state.prefs.syncBpm : held ? held.rec.bpm || null : null);
 function rateFor(r) {
-  if (!state.prefs.sync || r._kind !== 'loop' || !r.bpm) return 1;
-  const rate = state.prefs.syncBpm / r.bpm;
+  const to = targetBpm();
+  if (!to || r._kind !== 'loop' || !r.bpm) return 1;
+  const rate = to / r.bpm;
   return rate >= 0.25 && rate <= 4 ? rate : 1;
 }
 // what the key lock does to a loop: { semis, to }, or { off: why it stays as it is }. a detected key counts like a
@@ -633,7 +705,7 @@ function xposeFor(r) {
 function semisFor(r) { const x = xposeFor(r); return ((x && x.semis) || 0) + (state.prefs.transpose || 0); }
 // the key it plays in now
 function playsIn(r) {
-  if (!r.key) return null;
+  if (!hasKey(r)) return null;
   const x = xposeFor(r), k = x && x.to ? x.to : { key: r.key, scale: r.scale };
   return { key: Keys.PITCHES[(((Keys.pitchClass(k.key) + (state.prefs.transpose || 0)) % 12) + 12) % 12], scale: k.scale };
 }
@@ -648,7 +720,7 @@ function knobs() {
     el.classList.toggle('on', on);
     el.children[1].textContent = val; el.children[2].textContent = sub || '';
   };
-  put('#kBpm', p.sync, p.sync ? fmtBpm(p.syncBpm) : (r && fmtBpmShown(r)) || '–', p.sync && r ? (!loop ? 'one-shot' : !r.bpm ? 'no bpm' : rateFor(r) !== 1 ? 'was ' + fmtBpmShown(r) : '') : '');
+  put('#kBpm', p.sync, p.sync ? fmtBpm(p.syncBpm) : (r && (rateFor(r) !== 1 ? fmtBpm(targetBpm()) : fmtBpmShown(r))) || '–', (p.sync || (r && rateFor(r) !== 1)) && r ? (!loop ? 'one-shot' : !r.bpm ? 'no bpm' : rateFor(r) !== 1 ? 'was ' + fmtBpmShown(r) : '') : '');
   const x = r && xposeFor(r);
   put('#kKey', p.lockKey, p.lockKey ? fmtKey({ key: p.lockRoot, scale: p.lockScale }) : (r && fmtKeyShown(r)) || '–', p.lockKey && r ? (!loop ? 'one-shot' : x.off || (x.semis ? 'was ' + fmtKeyShown(r) : '')) : '');
   put('#kPitch', !!p.transpose, fmtSemis(p.transpose || 0), r && p.transpose && semisFor(r) !== p.transpose ? 'total ' + fmtSemis(semisFor(r)) : '');
@@ -671,6 +743,7 @@ function stop() {
 async function play(r, { toggle = true, at = null } = {}) {
   if (!r || !r.wav || r.error) return;
   if (toggle && state.playingId === r.id) { stop(); return; }
+  if (held && held.rec === r) { stop(); nowText(r); return; } // it's going already
   const token = ++playToken;
   state.playingId = r.id;
   $('#pp').textContent = '■'; document.body.classList.add('playing');
@@ -681,14 +754,16 @@ async function play(r, { toggle = true, at = null } = {}) {
   try {
     await engine();
     if (ctx.state !== 'running') await ctx.resume();
-    const buf = last && last.rec === r ? last.buf : await decode(r);
+    const buf = last && last.rec === r ? last.buf : await load(r);
     const w = decks[0].node ? null : wantProcessed(r);
     if (w) await processed(r, w);
     if (token !== playToken) return; // something else got picked while this loaded
+    r._gone = false;
     startDeck(r, buf, false, at);
+    ahead();
   } catch (err) {
     if (token !== playToken) return;
-    setStatus(`can't play: ${err.message}`);
+    setStatus(r._gone ? "the file isn't there any more" : `can't play: ${err.message}`);
     stop();
   }
 }
@@ -730,20 +805,24 @@ list.addEventListener('contextmenu', (e) => {
 // right-click menu for the selection (r = the one clicked). the list and the map both use it
 async function rowMenu(r) {
   const ids = [...state.sel];
-  const action = await window.shelf.contextMenu({ count: ids.length, hasRoot: ids.some((id) => state.byId.get(id)?.key), hasBpm: ids.some((id) => state.byId.get(id)?.bpm), measured: r.mx != null, allFav: ids.every((id) => state.byId.get(id)?.fav) });
+  const action = await window.shelf.contextMenu({ count: ids.length, hasRoot: ids.some((id) => state.byId.get(id)?.key), hasBpm: ids.some((id) => state.byId.get(id)?.bpm), measured: r.mx != null, allFav: ids.every((id) => state.byId.get(id)?.fav), sounds: SOUND_NAMES, sound: r._sound, tags: [...new Set(ids.flatMap((id) => state.byId.get(id)?.tags || []))] });
+  if (!action) return;
   if (action === 'reveal') window.shelf.reveal(r.wav || r.path);
   else if (action === 'similar') { map.anchor = r; map.tab = 'similar'; map.step = -1; if (state.mode !== 'map') { setMode('map'); state.prefs.view = 'map'; savePrefs(); } centerOn(r); relist(); }
-  else if (action === 'loop' || action === 'oneshot') { applyUpdates(await window.shelf.update(ids, { kindUser: action })); refilter(); }
-  else if (action === 'autokind') { applyUpdates(await window.shelf.update(ids, { kindUser: null })); refilter(); }
+  else if (action === 'loop' || action === 'oneshot') { await edit(ids, { kindUser: action }); refilter(); }
+  else if (action.startsWith('sound:')) { await edit(ids, { soundUser: action.slice(6) || null }); map.sig = null; refilter(); }
+  else if (action === 'tag') openTagger();
+  else if (action.startsWith('untag:')) await edit(ids, { removeTag: action.slice(6) });
+  else if (action === 'autokind') { await edit(ids, { kindUser: null }); refilter(); }
   else if (action === 'xposeOn' || action === 'xposeOff' || action === 'xposeAuto') {
-    applyUpdates(await window.shelf.update(ids, { xposeUser: action === 'xposeOn' ? 'on' : action === 'xposeOff' ? 'off' : null }));
+    await edit(ids, { xposeUser: action === 'xposeOn' ? 'on' : action === 'xposeOff' ? 'off' : null });
     retime();
   }
   else if (action === 'half') scaleBpm(0.5);
   else if (action === 'double') scaleBpm(2);
   else if (action === 'fav') favSelected();
   else if (action === 'remove') removeSelected();
-  else if (action === 'major' || action === 'minor') { applyUpdates(await window.shelf.update(ids, { scale: action })); retime(); }
+  else if (action === 'major' || action === 'minor') { await edit(ids, { scale: action }); retime(); }
 }
 
 // native drag out to studio one / explorer
@@ -764,8 +843,8 @@ window.addEventListener('mouseup', () => { mouseDown = false; }, true);
 let dragNo = 0, dragKeys = [];
 async function dragOut(recs) {
   const no = ++dragNo;
-  const ok = recs.filter((r) => r && r.wav && !r.error);
-  if (!ok.length) return;
+  const ok = recs.filter((r) => r && r.wav && !r.error && !r._gone);
+  if (!ok.length) { if (recs.some((r) => r && r._gone)) setStatus("the file isn't there any more"); return; }
   const wants = ok.map((r) => wantProcessed(r));
   const inMemory = (w) => { const got = procCache.get(w.key); return got && got.chans; };
   let files;
@@ -783,7 +862,7 @@ async function dragOut(recs) {
     if (!mouseDown && !PHONE) { setStatus('ready. drag it again'); return; }
     setStatus('');
   }
-  stop();
+  stop(); letHeld();
   mouseDown = false; // windows takes the mouse from here, the mouseup never comes back
   window.shelf.drag(files);
 }
@@ -799,7 +878,7 @@ function wantProcessed(r) {
   const rate = rateFor(r), semis = semisFor(r);
   if (rate === 1 && semis === 0) return null;
   const key = semis ? keyNow(r) || fmtSemis(semis) : r.key && !guessed(r) ? fmtKeyShown(r) : '';
-  const bpm = rate !== 1 ? state.prefs.syncBpm : r.bpm;
+  const bpm = rate !== 1 ? targetBpm() : r.bpm;
   const label = [key, bpm ? fmtBpm(bpm) + 'bpm' : ''].filter(Boolean).join(' ');
   // drum hits keep their original attack. breaks often don't say drums in the name, so the detected sound counts too
   const opts = { rate, semis, formant: !!r._vocal, drums: !semis && (r._drum || ['kick', 'snare', 'hat', 'perc'].includes(r._sound)) };
@@ -845,7 +924,7 @@ let procTimer = 0;
 function queueProcessed() {
   clearTimeout(procTimer);
   showProc();
-  if (!(state.prefs.sync || state.prefs.lockKey || state.prefs.transpose)) return;
+  if (!(targetBpm() || state.prefs.lockKey || state.prefs.transpose)) return;
   procTimer = setTimeout(() => {
     const ids = [state.playingId, ...[...state.sel].slice(0, 12)];
     const todo = [...new Set(ids)].map((id) => state.byId.get(id)).map((r) => [r, wantProcessed(r)]).filter(([, w]) => w);
@@ -860,6 +939,7 @@ function queueProcessed() {
 }
 // its render is ready while it plays on the live stretcher: carry on in the render from the same spot
 function useRender(r, w) {
+  if (held && !held.src && held.rec === r && readyRender(r)) retimeHeld(true);
   if (!live || live.src || live.rec !== r) return;
   const now = wantProcessed(r);
   if (now && now.key === w.key) startDeck(r, live.buf, true);
@@ -882,7 +962,9 @@ function addToSearch(tok) {
 }
 
 // ---------- editing ----------
+let editing = null; // the bpm / key cell being typed in: { r, el (its row), cell, drop }
 function editCell(r, cell) {
+  if (editing) return;
   const isBpm = cell.classList.contains('bpm');
   const input = document.createElement('input');
   input.className = 'cell-edit';
@@ -891,8 +973,9 @@ function editCell(r, cell) {
   cell.replaceChildren(input);
   input.focus(); input.select();
   let done = false;
+  editing = { r, el: cell.parentElement, cell, drop: () => { done = true; editing = null; } };
   const finish = async (commit) => {
-    if (done) return; done = true;
+    if (done) return; done = true; editing = null;
     if (commit) {
       const v = input.value.trim();
       let patch = null;
@@ -901,7 +984,7 @@ function editCell(r, cell) {
         if (v === '' || (b > 20 && b < 400)) patch = { bpm: b };
       } else if (v === '') patch = { key: null };
       else { const k = Keys.keyFromTag(v); if (k) patch = { key: k.root, scale: k.scale }; }
-      if (patch) { applyUpdates(await window.shelf.update([r.id], patch)); refilter(); return; }
+      if (patch) { await edit([r.id], patch); refilter(); return; }
     }
     render();
   };
@@ -915,7 +998,7 @@ function editCell(r, cell) {
 
 // favourites: a star, and the "favourites" filter
 async function setFav(recs, on) {
-  applyUpdates(await window.shelf.update(recs.map((r) => r.id), { fav: on }));
+  await edit(recs.map((r) => r.id), { fav: on });
   if (state.filt.fav) refilter();
   if (state.mode === 'map') { drawMap(); renderSide(); }
 }
@@ -928,17 +1011,35 @@ async function scaleBpm(f) {
   let recs = [...state.sel].map((id) => state.byId.get(id)).filter((r) => r && r.bpm && r._kind === 'loop');
   if (!recs.length && state.playingId) recs = [state.byId.get(state.playingId)].filter((r) => r && r.bpm && r._kind === 'loop');
   if (!recs.length) { setStatus('select a loop with a bpm first'); return; }
-  for (const r of recs) applyUpdates(await window.shelf.update([r.id], { bpm: Math.round(r.bpm * f * 100) / 100 }));
+  await edit(recs.map((r) => r.id), { timesBpm: f });
   refilter(); retime();
   setStatus(recs.length === 1 ? `${recs[0].name}: ${fmtBpm(recs[0].bpm)} bpm` : `${recs.length} loops ${f < 1 ? 'halved' : 'doubled'}`);
 }
 $('#fFav').addEventListener('click', () => { state.filt.fav = !state.filt.fav; refilter(); });
 $('#fNamed').addEventListener('change', (e) => { state.filt.named = e.target.checked; refilter(); });
 
+// every change you make to a sound goes through here, so ctrl+z can take it back
+const YOURS = ['tags', 'fav', 'kindUser', 'soundUser', 'xposeUser', 'bpm', 'bpmSrc', 'key', 'scale', 'keySrc'];
+const undos = [];
+async function edit(ids, patch) {
+  const back = {};
+  for (const id of ids) { const r = state.byId.get(id); if (r) back[id] = Object.fromEntries(YOURS.filter((k) => r[k] !== undefined).map((k) => [k, r[k]])); }
+  undos.push(back);
+  if (undos.length > 50) undos.shift();
+  applyUpdates(await window.shelf.update(ids, patch));
+}
+async function undo() {
+  const back = undos.pop();
+  if (!back) { setStatus('nothing to undo'); return; }
+  applyUpdates(await window.shelf.update(Object.keys(back), { back }));
+  map.sig = null; refilter(); retime();
+  setStatus('undone');
+}
+
 function applyUpdates(recs) {
   for (const r of recs || []) {
     const cur = state.byId.get(r.id);
-    if (cur) { Object.assign(cur, r); for (const k of ['kindUser', 'xposeUser', 'fav']) if (!(k in r)) delete cur[k]; prep(cur); }
+    if (cur) { Object.assign(cur, r); for (const k of YOURS) if (!(k in r)) delete cur[k]; prep(cur); }
   }
   render();
 }
@@ -972,14 +1073,14 @@ $('#taginput').addEventListener('keydown', async (e) => {
   if (e.key !== 'Enter') return;
   const tags = e.target.value.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
   $('#tagger').hidden = true;
-  if (tags.length) applyUpdates(await window.shelf.update([...state.sel], { addTags: tags }));
+  if (tags.length) await edit([...state.sel], { addTags: tags });
 });
 $('#tagger').addEventListener('mousedown', (e) => { if (e.target.id === 'tagger') $('#tagger').hidden = true; });
 list.addEventListener('mousedown', async (e) => {
   if (!e.altKey || !e.target.classList.contains('chip')) return;
   e.stopImmediatePropagation();
   const i = rowIndex(e);
-  applyUpdates(await window.shelf.update([state.view[i].id], { removeTag: e.target.textContent }));
+  await edit([state.view[i].id], { removeTag: e.target.textContent });
 }, true);
 
 // ---------- filter bar ----------
@@ -1083,12 +1184,7 @@ document.addEventListener('mousedown', (e) => {
 });
 
 $('#clearFilters').addEventListener('click', () => {
-  Object.assign(state.filt, { loop: true, oneshot: true, fav: false, named: false, bpmMin: null, bpmMax: null });
-  state.filt.keys.clear();
-  state.filt.sounds.clear();
-  syncSounds();
-  $('#fNamed').checked = false; $('#bpmMin').value = ''; $('#bpmMax').value = '';
-  syncKeys(); refilter();
+  loadSetup(null);
 });
 
 // ---------- preview settings ----------
@@ -1163,6 +1259,7 @@ dragNumber($('#kPitch'), {
 });
 // bpm or key lock changed: the playing loop follows without restarting
 function retime() {
+  retimeHeld();
   const r = state.playingId && state.byId.get(state.playingId);
   queueProcessed();
   if (r) nowText(r); // may still be loading; startDeck picks up the new settings then
@@ -1576,9 +1673,12 @@ document.addEventListener('keydown', (e) => {
     if (document.activeElement === $('#q') && $('#q').value) { $('#q').value = ''; refilter(); return; }
     if (typing) { document.activeElement.blur(); return; }
     if (!$('#settings').hidden) { openSettings(false); return; }
-    if (!open.length) stop();
+    if (!open.length) { if (live) stop(); else letHeld(); }
     return;
   }
+  // tabbed onto a button or a tick: space and enter press it
+  if ((e.key === ' ' || e.key === 'Enter') && document.activeElement.matches('button:focus-visible, input[type=checkbox]:focus-visible, select:focus-visible')) return;
+  if (addKey(e) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); undo(); return; }
   if (state.mode === 'map' && (!typing || document.activeElement === $('#q')) && mapKey(e)) return;
   const mv = MOVES[e.key];
   const inSearch = document.activeElement === $('#q');
@@ -1595,19 +1695,21 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (typing) { if (e.key === 'Enter') document.activeElement.blur(); return; }
-  if (e.key === ' ') { e.preventDefault(); play(state.view[state.cursor] || (last && last.rec)); }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); walk(e.key === 'ArrowLeft' ? -1 : 1); return; }
+  if (e.key === ' ') { e.preventDefault(); play(state.view[state.cursor] || current()); }
   else if (e.key === 'Enter') { e.preventDefault(); play(state.view[state.cursor], { toggle: false, at: 0 }); }
+  else if (e.key.toLowerCase() === 'h' && !addKey(e)) { e.preventDefault(); hold(); }
   else if (e.key.toLowerCase() === 't') { e.preventDefault(); openTagger(); }
   else if (e.key.toLowerCase() === 'f' && !addKey(e)) { e.preventDefault(); favSelected(); }
   // a mac's delete key is backspace
   else if (e.key === 'Delete' || (MAC && e.key === 'Backspace')) { e.preventDefault(); removeSelected(); }
   else if (e.key.toLowerCase() === 'r' && !addKey(e)) { e.preventDefault(); playRandom(); }
   else if (e.key === '/' || (addKey(e) && e.key.toLowerCase() === 'f')) { e.preventDefault(); $('#q').focus(); }
-  else if (addKey(e) && e.key.toLowerCase() === 'a') { e.preventDefault(); state.view.forEach((r) => state.sel.add(r.id)); render(); }
+  else if (addKey(e) && e.key.toLowerCase() === 'a') { e.preventDefault(); state.sel = new Set(state.view.map((r) => r.id)); render(); }
 });
 
 let qTimer;
-$('#q').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(refilter, 120); });
+$('#q').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(() => { refilter(); if (state.cursor < 0) list.scrollTop = 0; else if (state.mode === 'list') scrollTo(state.cursor); }, 120); });
 document.querySelectorAll('.head [data-sort]').forEach((el) => el.addEventListener('click', () => {
   const k = el.dataset.sort;
   state.sort = { key: k, dir: state.sort.key === k ? -state.sort.dir : (k === 'added' ? -1 : 1) };
@@ -1778,7 +1880,13 @@ window.shelf.on('scan:record', (rec) => {
   }
   else if (rec.path) { prep(rec); state.all.push(rec); state.byId.set(rec.id, rec); }
   else return; // a tempo update for a sample this window hasn't loaded yet (it reloaded): init brings it
-  if (!pending) pending = setTimeout(() => { pending = null; refilter(); }, 700);
+  if (!pending) pending = setTimeout(function again() { if (editing) { pending = setTimeout(again, 700); return; } pending = null; refilter(); }, 700);
+});
+window.shelf.on('gone', (ids) => {
+  const set = new Set(ids);
+  for (const r of state.all) r._gone = set.has(r.id);
+  state.orderV = (state.orderV || 0) + 1;
+  if (!editing) refilter();
 });
 window.shelf.on('scan:progress', (m) => {
   if (m.checking) { progSet('check', `checking folders · ${n(m.stats.seen)} files`, null); return; }
@@ -1936,7 +2044,7 @@ if (PHONE) {
   share.addEventListener('click', () => { const r = current(); if (r) dragOut([r]); });
   const knobRow = document.createElement('div');
   knobRow.id = 'knobs';
-  knobRow.append($('#kBpm'), $('#kKey'), $('#kPitch'));
+  knobRow.append($('#hold'), $('#kBpm'), $('#kKey'), $('#kPitch'));
   $('#player').append(knobRow, share);
   const x = document.createElement('button');
   x.id = 'settingsX'; x.textContent = '×'; x.addEventListener('click', () => openSettings(false));
@@ -1969,7 +2077,7 @@ if (PHONE) {
   for (const r of state.all) { prep(r); state.byId.set(r.id, r); }
   state.setups = init.setups || {};
   const st = activeSetup();
-  if (st) { state.filt.dirs = new Set(st.dirs); map.layout = st.layout ? st.pos || {} : null; for (const d of st.dirs) state.treeOpen.add(d); }
+  if (st) { Object.assign(state.filt, { ...st.filt, keys: new Set(st.filt.keys), sounds: new Set(st.filt.sounds), dirs: new Set(st.dirs) }); $('#q').value = st.q || ''; showControls(); map.layout = st.layout ? st.pos || {} : null; for (const d of st.dirs) state.treeOpen.add(d); }
   else state.prefs.setup = null;
   setScanning(init.scanning);
   $('#vol').value = state.prefs.volume;

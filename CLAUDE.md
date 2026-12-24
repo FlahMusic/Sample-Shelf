@@ -20,7 +20,7 @@ current task: read `HANDOFF-sound-map.md` first. it has the plan, the open quest
 ## mac copy
 - `../sample shelf mac` is the mac version. edit only here; keep code working on both (`process.platform` in main, `MAC` / `SEP` / `addKey` in renderer/app.js), then run `node sync-mac.js` at the end of every pass. always, without being asked (flah's standing rule).
 - mac-only files live only there (`start.command`, `MAC.md`, its own `CLAUDE.md`, `.gitattributes`); windows-only ones stay here (`start.bat`, `sync-mac.js`, this file).
-- nobody has run the mac build yet. flah has no mac, a friend tests it. flag anything mac-specific as untested.
+- it passes the smoke test on github's mac. no person has used it on one yet: flah has no mac, a friend tests it. flag anything mac-specific that test doesn't cover.
 - the end-of-pass list covers both folders.
 
 ## phone app + online tests
@@ -29,6 +29,7 @@ current task: read `HANDOFF-sound-map.md` first. it has the plan, the open quest
 - on this pc: `node mobile/build.js --test`, then `electron mobile/test-here.js [out]` (`SIZE=844x390` = sideways).
 - every push to main runs `.github/workflows/test.yml`: windows, mac, android emulator, iphone simulator. results + screenshots land in branches `results-windows`, `-mac`, `-android`, `-ios`: `git fetch origin results-ios`, then `git show FETCH_HEAD:run.txt` (and results.txt, *.png). look at them after every push. the apps are under the run's artifacts (30+ days, needs a github login).
 - android / ios projects aren't in git, `mobile/ci/native.sh` makes them there. flah only tests on windows.
+- run `node -e "require('js-yaml').load(require('fs').readFileSync('.github/workflows/test.yml','utf8'))"` before pushing a change to it: one bad line and github runs nothing, without saying so.
 - never tested: a real iphone, iphone's folder picker, share into a daw on a phone.
 
 ## run

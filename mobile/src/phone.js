@@ -2,7 +2,7 @@
 // (../plugin) lets you pick folders and lists what's in them, everything gets read in place. the shelf itself sits in
 // the browser's own database
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { change } from '../../lib/patch';
+import { change, keep } from '../../lib/patch';
 
 const Folders = window.fakeFolders || registerPlugin('Folders'); // fakeFolders: the test on a pc
 const AUDIO = /\.(wav|wave|bwf|aif|aiff|aifc|flac|mp3|ogg|oga|opus|m4a|aac|caf)$/i;
@@ -158,9 +158,7 @@ async function runScan(groups) {
       const rec = await hearFile(ear, f);
       if (me.stop) return;
       const old = files.get(rec.id);
-      for (const k of ['tags', 'fav', 'kindUser', 'xposeUser', 'added']) if (old && old[k] !== undefined) rec[k] = old[k];
-      if (old && old.bpmSrc === 'user') { rec.bpm = old.bpm; rec.bpmSrc = 'user'; }
-      if (old && old.keySrc === 'user') { rec.key = old.key; rec.scale = old.scale; rec.keySrc = 'user'; }
+      if (old) keep(rec, old);
       rec.added = rec.added || Date.now();
       if (old) byPath.delete(old.path);
       files.set(rec.id, rec); byPath.set(rec.path, rec); save(rec.id);
@@ -262,7 +260,8 @@ window.shelf = {
   contextMenu: async (i) => {
     const v = await sheet(null, null, [
       ['share', 'share'], ...(i.count === 1 && i.measured ? [['show similar on the map', 'similar']] : []), [i.allFav ? 'unfavourite' : 'favourite', 'fav'],
-      ['mark as loop', 'loop'], ['mark as one-shot', 'oneshot'], ...(i.hasBpm ? [['half bpm', 'half'], ['double bpm', 'double']] : []), ['remove from shelf', 'remove']]);
+      ['mark as loop', 'loop'], ['mark as one-shot', 'oneshot'], ['sound', 'sound'], ['add tag', 'tag'], ...i.tags.map((t) => ['remove tag ' + t, 'untag:' + t]), ...(i.hasBpm ? [['half bpm', 'half'], ['double bpm', 'double']] : []), ['remove from shelf', 'remove']]);
+    if (v === 'sound') return sheet(null, null, [...i.sounds.map((s) => [s, 'sound:' + s]), ['let the app decide', 'sound:']]);
     if (v === 'share') { window.shareSelected(); return null; }
     return v;
   },
