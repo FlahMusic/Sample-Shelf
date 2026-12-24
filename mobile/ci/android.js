@@ -23,6 +23,9 @@ async function find(rx, secs) { for (const t = Date.now(); Date.now() - t < secs
 (async () => {
   const lines = [];
   const check = (name, ok, more = '') => { lines.push(`${ok ? 'ok    ' : 'FAIL  '}${name}${more ? ' · ' + more : ''}`); console.log(lines[lines.length - 1]); };
+  // no "launcher isn't responding" boxes over the app, and let the phone finish starting first
+  adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1');
+  await sleep(20000);
   if (what === 'self') {
     adb('install', '-r', apk);
     adb('logcat', '-c');

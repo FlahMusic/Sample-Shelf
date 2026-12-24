@@ -77,7 +77,7 @@ jobs:
           cores: 3
           ram-size: 4096M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu software -noaudio -no-boot-anim -no-snapshot
           script: node mobile/ci/android.js self mobile/test.apk out
       - name: the real app (folder picker, restart, share)
         if: ${{ !cancelled() && hashFiles('mobile/sample shelf.apk') != '' }}
@@ -91,7 +91,7 @@ jobs:
           cores: 3
           ram-size: 4096M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu software -noaudio -no-boot-anim -no-snapshot
           script: node mobile/ci/android.js real "mobile/sample shelf.apk" out
       - if: ${{ failure() }}
         run: for f in out/results.txt out/logcat.txt; do test ! -f $f || bash mobile/ci/why.sh $f; done
