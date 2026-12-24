@@ -29,6 +29,7 @@ current task: read `HANDOFF-sound-map.md` first. it has the plan, the open quest
 - on this pc: `node mobile/build.js --test`, then `electron mobile/test-here.js [out]` (`SIZE=844x390` = sideways).
 - every push to main runs `.github/workflows/test.yml`: windows, mac, android emulator, iphone simulator. results + screenshots land in branches `results-windows`, `-mac`, `-android`, `-ios`: `git fetch origin results-ios`, then `git show FETCH_HEAD:run.txt` (and results.txt, *.png). look at them after every push. the apps are under the run's artifacts (30+ days, needs a github login).
 - android / ios projects aren't in git, `mobile/ci/native.sh` makes them there. flah only tests on windows.
+- `git push -f origin main:try-android` (or `try-ios`, `try-pc`) tests just that one without stopping what main is running. `[skip ci]` in a commit message pushes without testing.
 - run `node -e "require('js-yaml').load(require('fs').readFileSync('.github/workflows/test.yml','utf8'))"` before pushing a change to it: one bad line and github runs nothing, without saying so.
 - never tested: a real iphone, iphone's folder picker, share into a daw on a phone.
 

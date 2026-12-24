@@ -1,6 +1,6 @@
 {
   "name": "sample-shelf-phone",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "description": "sample shelf for android and ios: the same pages as the desktop app (../renderer) with a phone backend",

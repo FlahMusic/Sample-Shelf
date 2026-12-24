@@ -97,6 +97,9 @@ async function run() {
   await key('Z', process.platform === 'darwin' ? 'meta' : 'control');
   check('undo', await until("state.all.find((r) => r.name === 'keys C.wav').key === 'C'", 3));
   check('no made-up keys on drum loops', await ev("state.all.filter((r) => r.name.startsWith('drum loop')).every((r) => !fmtKeyShown(r) && !keyNow(r))"));
+  // a short sound ends while the next one is still loading
+  await ev("(async () => { const f = (n) => state.all.find((r) => r.name === n); await play(f('hat 1.wav'), { toggle: false }); const was = load; load = async (r) => { await new Promise((ok) => setTimeout(ok, 900)); return was(r); }; try { await play(f('kick 2.wav'), { toggle: false }); } finally { load = was; } })()");
+  check('a slow file still plays when the last sound ends', await ev("!!live && live.rec.name === 'kick 2.wav'"));
   // hold: two loops at once, one tempo, on the same beat
   await ev("(async () => { const f = (n) => state.all.find((r) => r.name.startsWith(n)); await play(f('synth loop 100'), { toggle: false }); await hold(); await play(f('drum loop 110'), { toggle: false }); })()");
   await sleep(700);
