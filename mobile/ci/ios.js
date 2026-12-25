@@ -17,4 +17,5 @@ try { sim('boot', dev.udid); } catch { /* already on */ }
 try { sim('bootstatus', dev.udid, '-b'); } catch { /* it may still take the app */ }
 sim('install', dev.udid, app);
 const shot = (n) => { try { sim('io', dev.udid, 'screenshot', path.join(out, n + '.png')); } catch (e) { console.log(e.message); } };
+shot('home'); // the first one takes over a minute
 follow(spawn('xcrun', ['simctl', 'launch', '--console-pty', dev.udid, ID]), out, shot, 600).then((ok) => { process.exitCode = ok ? 0 : 1; setTimeout(() => process.exit(), 1500); });

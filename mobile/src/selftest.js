@@ -10,7 +10,7 @@
   // where it is, every 5 s: tells slow from stuck
   let doing = 'opening';
   const beat = setInterval(() => console.log(`NOW ${((Date.now() - t00) / 1000).toFixed(0)} s ${doing} · ${state.all.length} heard, scanning ${!!state.scanning}, map ${JSON.stringify(map.progress || null)}${errors.length ? ' · ' + errors.slice(-2).join(' / ') : ''}`), 5000);
-  const stage = async (s, ms = 0) => { window.selfStage = s; console.log('STAGE ' + s); await sleep(ms); };
+  const stage = async (s, ms = 0) => { window.selfStage = s; console.log('STAGE ' + s); await sleep(ms && /iPhone/.test(navigator.userAgent) ? 15000 : ms); }; // an iphone simulator is slow at screenshots
   // a tap on the map: the pointer events a finger makes. a made-up finger can't be captured, so that one call is off
   canvas.setPointerCapture = () => {};
   const tap = async (x, y) => { const b = canvas.getBoundingClientRect(), o = { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, clientX: b.left + x, clientY: b.top + y }; canvas.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: 1 })); await sleep(40); window.dispatchEvent(new PointerEvent('pointerup', o)); canvas.dispatchEvent(new PointerEvent('pointerup', o)); };

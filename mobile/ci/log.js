@@ -1,6 +1,7 @@
 // reads what the self test says while it runs: screenshots at each stage, the result at the end
 const fs = require('fs'), path = require('path');
 module.exports = function follow(child, out, shot, secs) {
+  // (stopping closes the app: only after the last screenshot)
   return new Promise((end) => {
     const lines = [], raw = [];
     let part = '', over = false;
@@ -25,7 +26,7 @@ module.exports = function follow(child, out, shot, secs) {
         const m = /(ok {4}|FAIL {2}|STAGE )(.*?)( -- From line| - From line|$)/.exec(l);
         if (!m || l.includes('SELFTEST')) continue;
         if (m[1] !== 'STAGE ') lines.push(m[1] + m[2]);
-        else if (m[2].startsWith('done')) setTimeout(stop, 300);
+        else if (m[2].startsWith('done')) setTimeout(stop, 1500);
         else setTimeout(() => shot(m[2].trim().split(/\W/)[0]), 1000);
       }
     };
