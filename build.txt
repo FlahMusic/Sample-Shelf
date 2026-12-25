@@ -1,0 +1,90 @@
+> Task :sample-shelf-folders:mapDebugSourceSetPaths
+> Task :sample-shelf-folders:compileDebugLibraryResources
+> Task :app:mergeDebugJniLibFolders
+> Task :capacitor-android:mergeDebugJniLibFolders
+> Task :capacitor-android:mergeDebugNativeLibs NO-SOURCE
+> Task :capacitor-android:copyDebugJniLibsProjectOnly
+> Task :sample-shelf-folders:mergeDebugJniLibFolders
+> Task :sample-shelf-folders:mergeDebugNativeLibs NO-SOURCE
+> Task :sample-shelf-folders:copyDebugJniLibsProjectOnly
+> Task :app:processDebugManifestForPackage
+> Task :app:mergeExtDexDebug
+> Task :app:mergeDebugNativeLibs NO-SOURCE
+> Task :app:stripDebugDebugSymbols NO-SOURCE
+> Task :app:processDebugResources
+> Task :app:validateSigningDebug
+> Task :app:dexBuilderDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:mergeProjectDexDebug
+> Task :capacitor-android:checkDebugAarMetadata
+> Task :capacitor-android:stripDebugDebugSymbols NO-SOURCE
+> Task :capacitor-android:copyDebugJniLibsProjectAndLocalJars
+> Task :capacitor-android:extractDebugAnnotations
+> Task :capacitor-android:extractDeepLinksForAarDebug
+> Task :capacitor-android:mergeDebugGeneratedProguardFiles
+> Task :capacitor-android:mergeDebugConsumerProguardFiles
+> Task :capacitor-android:prepareDebugArtProfile
+> Task :capacitor-android:prepareLintJarForPublish
+> Task :capacitor-android:mergeDebugJavaResource
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+> Task :capacitor-android:syncDebugLibJars
+> Task :capacitor-android:bundleDebugAar
+> Task :capacitor-android:assembleDebug
+> Task :sample-shelf-folders:checkDebugAarMetadata
+> Task :sample-shelf-folders:stripDebugDebugSymbols NO-SOURCE
+> Task :sample-shelf-folders:copyDebugJniLibsProjectAndLocalJars
+> Task :sample-shelf-folders:extractDebugAnnotations
+> Task :sample-shelf-folders:extractDeepLinksForAarDebug
+> Task :sample-shelf-folders:mergeDebugGeneratedProguardFiles
+> Task :sample-shelf-folders:mergeDebugConsumerProguardFiles
+> Task :sample-shelf-folders:prepareDebugArtProfile
+> Task :sample-shelf-folders:prepareLintJarForPublish
+> Task :sample-shelf-folders:mergeDebugJavaResource
+> Task :sample-shelf-folders:syncDebugLibJars
+> Task :sample-shelf-folders:bundleDebugAar
+> Task :sample-shelf-folders:assembleDebug
+
+[Incubating] Problems report is available at: file:///home/runner/work/Sample-Shelf/Sample-Shelf/mobile/android/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 1m 28s
+90 actionable tasks: 90 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.8.2/userguide/configuration_cache_enabling.html
+> Task :capacitor-android:bundleDebugAar UP-TO-DATE
+> Task :capacitor-android:assembleDebug UP-TO-DATE
+> Task :sample-shelf-folders:checkDebugAarMetadata UP-TO-DATE
+> Task :sample-shelf-folders:stripDebugDebugSymbols NO-SOURCE
+> Task :sample-shelf-folders:copyDebugJniLibsProjectAndLocalJars UP-TO-DATE
+> Task :sample-shelf-folders:extractDebugAnnotations UP-TO-DATE
+> Task :sample-shelf-folders:extractDeepLinksForAarDebug UP-TO-DATE
+> Task :sample-shelf-folders:mergeDebugGeneratedProguardFiles UP-TO-DATE
+> Task :sample-shelf-folders:mergeDebugConsumerProguardFiles UP-TO-DATE
+> Task :sample-shelf-folders:prepareDebugArtProfile UP-TO-DATE
+> Task :sample-shelf-folders:prepareLintJarForPublish UP-TO-DATE
+> Task :sample-shelf-folders:mergeDebugJavaResource UP-TO-DATE
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect UP-TO-DATE
+> Task :app:assembleDebug
+> Task :sample-shelf-folders:syncDebugLibJars UP-TO-DATE
+> Task :sample-shelf-folders:bundleDebugAar UP-TO-DATE
+> Task :sample-shelf-folders:assembleDebug UP-TO-DATE
+
+[Incubating] Problems report is available at: file:///home/runner/work/Sample-Shelf/Sample-Shelf/mobile/android/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 2s
+90 actionable tasks: 3 executed, 87 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.8.2/userguide/configuration_cache_enabling.html

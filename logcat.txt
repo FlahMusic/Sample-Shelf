@@ -1,0 +1,300 @@
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{c6511a7 com.android.bluetoothmidiservice/10115} BLOCKED
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{939654 com.android.storagemanager.auto_generated_rro_product__/10026} BLOCKED
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{f9cc9fd com.google.android.cellbroadcastreceiver/10187} BLOCKED
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{1fb46f2 com.android.phone.auto_generated_rro_product__/10010} BLOCKED
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{8c72143 com.android.systemui.emulation.pixel_9_pro_fold/10032} BLOCKED
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{5bdc3c0 android.auto_generated_rro_product__/10022} BLOCKED
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{9f108f9 com.google.android.inputmethod.latin/10154} BLOCKED
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{5f2e03e android.auto_generated_rro_vendor__/10088} BLOCKED
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{6b08e9f com.google.android.apps.restore/10139} BLOCKED
+D/nativeloader( 3095): Load /data/app/~~kY7VRVE8cZ3ZVghgAsgJyA==/com.google.android.trichromelibrary_636771938-wEFYYiV7nkuR86qCcKt38g==/TrichromeLibrary.apk!/lib/x86_64/libmonochrome_64.so using ns clns-9 from class loader (caller=/data/app/~~k-ZUrWW39fWW7cXj9Dyblg==/com.google.android.webview-etsAk8GuyyVsaxqohNtn_g==/WebViewGoogle.apk): ok
+D/nativeloader( 3095): Load /system/lib64/libwebviewchromium_plat_support.so using ns clns-9 from class loader (caller=/data/app/~~k-ZUrWW39fWW7cXj9Dyblg==/com.google.android.webview-etsAk8GuyyVsaxqohNtn_g==/WebViewGoogle.apk): ok
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{6575d40 com.google.android.healthconnect.controller/10189} BLOCKED
+I/chromium( 3095): [INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+I/cr_VariationsUtils( 3095): Failed reading seed file "/data/user/0/com.flahmusic.sampleshelf/app_webview/variations_seed_new"
+I/chromium( 3095): [INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+I/cr_VariationsUtils( 3095): Failed reading seed file "/data/user/0/com.flahmusic.sampleshelf/app_webview/variations_seed"
+I/ActivityManager(  571): Start proc 3176:com.google.android.webview:webview_service/u0a151 for service {com.google.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+I/ActivityManager(  571): Start proc 3198:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {com.flahmusic.sampleshelf/org.chromium.content.app.SandboxedProcessService0:0}
+W/chromium( 3095): [WARNING:dns_config_service_android.cc(81)] Failed to read DnsConfig.
+D/PackageUpdatedTask( 1271): Package updated: mOp=UPDATE packages=[com.flahmusic.sampleshelf]
+I/cr_WebViewApkApp( 3198): Launched version=124.0.6367.219 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+D/nativeloader( 3176): Configuring clns-7 for other apk /data/app/~~kY7VRVE8cZ3ZVghgAsgJyA==/com.google.android.trichromelibrary_636771938-wEFYYiV7nkuR86qCcKt38g==/TrichromeLibrary.apk. target_sdk_version=34, uses_libraries=ALL, library_path=/data/app/~~k-ZUrWW39fWW7cXj9Dyblg==/com.google.android.webview-etsAk8GuyyVsaxqohNtn_g==/lib/x86_64:/data/app/~~k-ZUrWW39fWW7cXj9Dyblg==/com.google.android.webview-etsAk8GuyyVsaxqohNtn_g==/WebViewGoogle.apk!/lib/x86_64:/data/app/~~kY7VRVE8cZ3ZVghgAsgJyA==/com.google.android.trichromelibrary_636771938-wEFYYiV7nkuR86qCcKt38g==/TrichromeLibrary.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.webview
+D/nativeloader( 3176): Configuring clns-8 for other apk /data/app/~~k-ZUrWW39fWW7cXj9Dyblg==/com.google.android.webview-etsAk8GuyyVsaxqohNtn_g==/WebViewGoogle.apk. target_sdk_version=34, uses_libraries=, library_path=/data/app/~~k-ZUrWW39fWW7cXj9Dyblg==/com.google.android.webview-etsAk8GuyyVsaxqohNtn_g==/lib/x86_64:/data/app/~~k-ZUrWW39fWW7cXj9Dyblg==/com.google.android.webview-etsAk8GuyyVsaxqohNtn_g==/WebViewGoogle.apk!/lib/x86_64:/data/app/~~kY7VRVE8cZ3ZVghgAsgJyA==/com.google.android.trichromelibrary_636771938-wEFYYiV7nkuR86qCcKt38g==/TrichromeLibrary.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.webview
+I/cr_WebViewApkApp( 3176): Launched version=124.0.6367.219 minSdkVersion=29 isBundle=false processName=com.google.android.webview:webview_service
+D/Capacitor( 3095): Starting BridgeActivity
+D/Capacitor( 3095): Registering plugin instance: CapacitorCookies
+D/Capacitor( 3095): Registering plugin instance: WebView
+D/Capacitor( 3095): Registering plugin instance: CapacitorHttp
+D/Capacitor( 3095): Registering plugin instance: SystemBars
+D/Capacitor( 3095): Registering plugin instance: Folders
+W/Capacitor( 3095): Unable to read file at path public/plugins
+D/Capacitor( 3095): Loading app at https://localhost
+D/Capacitor( 3095): App started
+D/Capacitor( 3095): App resumed
+D/Capacitor( 3095): Handling local request: https://localhost/
+D/CoreBackPreview(  571): Window{466c2e3 u0 com.flahmusic.sampleshelf/com.flahmusic.sampleshelf.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@53878c5, mPriority=0, mIsAnimationCallback=false}
+W/chromium( 3198): [WARNING:runtime_features.cc(694)] SharedStorage for M118+ cannot be enabled in this configuration. Use --enable-features=SharedStorageAPI,SharedStorageAPIM118 in addition.
+W/chromium( 3198): [WARNING:runtime_features.cc(730)] AttributionReportingCrossAppWeb cannot be enabled in this configuration. Use --enable-features=ConversionMeasurement,AttributionReportingCrossAppWeb in addition.
+I/SafetyLabelChangedBroadcastReceiver(  957): received broadcast packageName: com.flahmusic.sampleshelf, current user: UserHandle{0}, packageChangeEvent: NEW_INSTALL, intent user: UserHandle{0}
+I/Blockstore( 1456): [DataStoreImpl] Clearing Blockstore Data for package com.flahmusic.sampleshelf [CONTEXT service_id=258 ]
+I/FontLog ( 1215): Package com.flahmusic.sampleshelf has no metadata [CONTEXT service_id=132 ]
+W/ziparchive(  571): Unable to open '/data/app/~~ieVqUQEEe96i6a4Dm9QQhw==/com.flahmusic.sampleshelf-TV6G8gfI_TJMZNJho3aHjQ==/base.dm': No such file or directory
+I/ActivityTaskManager(  571): Displayed com.flahmusic.sampleshelf/.MainActivity for user 0: +4s993ms
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/index.html
+D/Capacitor( 3095): Handling local request: https://localhost/favicon.ico
+D/CoreBackPreview(  571): Window{78b29d u0 Splash Screen com.flahmusic.sampleshelf}: Setting back callback null
+W/InputManager-JNI(  571): Input channel object '78b29d Splash Screen com.flahmusic.sampleshelf (client)' was disposed without first being removed with the input manager!
+I/ImeTracker(  571): com.flahmusic.sampleshelf:e0490506: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false
+I/ImeTracker(  571): com.flahmusic.sampleshelf:e0490506: onCancelled at PHASE_SERVER_SHOULD_HIDE
+I/GoogleInputMethodService( 1381): GoogleInputMethodService.onStartInput():1986 onStartInput(EditorInfo{EditorInfo{packageName=com.flahmusic.sampleshelf, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=12000000, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=0, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, false)
+W/PackageConfigPersister(  571): App-specific configuration not found for packageName: com.flahmusic.sampleshelf and userId: 0
+D/SessionCommitReceiver( 1271): Removing PromiseIcon for package: com.flahmusic.sampleshelf, install reason: 0, alreadyAddedPromiseIcon: false
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{e0a754c com.google.android.settings.intelligence/10140} BLOCKED
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{624c657 com.google.android.settings.intelligence/10140} BLOCKED
+I/sic.sampleshelf( 3095): Compiler allocated 5174KB to compile void android.view.ViewRootImpl.performTraversals()
+I/chromium( 3198): [INFO:viewport_data.cc(133)] E2E_Used ViewportFitCover
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/style.css
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/phone.css
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/phone.js
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/aero.webp
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/fonts/michroma-latin.woff2
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/fonts/archivo-latin.woff2
+D/Capacitor( 3095): Handling local request: https://localhost/lib/keys.js
+D/Capacitor( 3095): Handling local request: https://localhost/lib/classify.js
+D/Capacitor( 3095): Handling local request: https://localhost/lib/spread.js
+D/Capacitor( 3095): Handling local request: https://localhost/node_modules/signalsmith-stretch/SignalsmithStretch.js
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/app.js
+D/ProfileInstaller( 3095): Installing profile for com.flahmusic.sampleshelf
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/map.js
+W/ndroid.settings( 1147): ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~ieVqUQEEe96i6a4Dm9QQhw==/com.flahmusic.sampleshelf-TV6G8gfI_TJMZNJho3aHjQ==/base.apk' with 1 weak references
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{1a35258 com.google.android.googlequicksearchbox/10144} BLOCKED
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{b11cc96 com.google.android.rkpdapp/10202} BLOCKED
+W/ndroid.settings( 1147): ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~ieVqUQEEe96i6a4Dm9QQhw==/com.flahmusic.sampleshelf-TV6G8gfI_TJMZNJho3aHjQ==/base.apk' with 1 weak references
+I/ActivityManager(  571): Start proc 3430:com.google.android.webview:webview_apk/u0a151 for service {com.google.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+D/PrefCtrlListHelper( 1147): Could not find Context-only controller for pref: com.android.settings.deviceinfo.legal.WebViewLicensePreferenceController
+D/PrefCtrlListHelper( 1147): Could not find Context-only controller for pref: com.android.settings.deviceinfo.legal.WebViewLicensePreferenceController
+D/nativeloader( 3430): Configuring clns-7 for other apk /data/app/~~kY7VRVE8cZ3ZVghgAsgJyA==/com.google.android.trichromelibrary_636771938-wEFYYiV7nkuR86qCcKt38g==/TrichromeLibrary.apk. target_sdk_version=34, uses_libraries=ALL, library_path=/data/app/~~k-ZUrWW39fWW7cXj9Dyblg==/com.google.android.webview-etsAk8GuyyVsaxqohNtn_g==/lib/x86_64:/data/app/~~k-ZUrWW39fWW7cXj9Dyblg==/com.google.android.webview-etsAk8GuyyVsaxqohNtn_g==/WebViewGoogle.apk!/lib/x86_64:/data/app/~~kY7VRVE8cZ3ZVghgAsgJyA==/com.google.android.trichromelibrary_636771938-wEFYYiV7nkuR86qCcKt38g==/TrichromeLibrary.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.webview
+D/nativeloader( 3430): Configuring clns-8 for other apk /data/app/~~k-ZUrWW39fWW7cXj9Dyblg==/com.google.android.webview-etsAk8GuyyVsaxqohNtn_g==/WebViewGoogle.apk. target_sdk_version=34, uses_libraries=, library_path=/data/app/~~k-ZUrWW39fWW7cXj9Dyblg==/com.google.android.webview-etsAk8GuyyVsaxqohNtn_g==/lib/x86_64:/data/app/~~k-ZUrWW39fWW7cXj9Dyblg==/com.google.android.webview-etsAk8GuyyVsaxqohNtn_g==/WebViewGoogle.apk!/lib/x86_64:/data/app/~~kY7VRVE8cZ3ZVghgAsgJyA==/com.google.android.trichromelibrary_636771938-wEFYYiV7nkuR86qCcKt38g==/TrichromeLibrary.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.webview
+I/cr_WebViewApkApp( 3430): Launched version=124.0.6367.219 minSdkVersion=29 isBundle=false processName=com.google.android.webview:webview_apk
+D/nativeloader( 3430): Load /data/app/~~kY7VRVE8cZ3ZVghgAsgJyA==/com.google.android.trichromelibrary_636771938-wEFYYiV7nkuR86qCcKt38g==/TrichromeLibrary.apk!/lib/x86_64/libmonochrome_64.so using ns clns-8 from class loader (caller=/data/app/~~k-ZUrWW39fWW7cXj9Dyblg==/com.google.android.webview-etsAk8GuyyVsaxqohNtn_g==/WebViewGoogle.apk): ok
+W/ogle.android.as( 1528): ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~ieVqUQEEe96i6a4Dm9QQhw==/com.flahmusic.sampleshelf-TV6G8gfI_TJMZNJho3aHjQ==/base.apk' with 1 weak references
+W/cr_AWNetworkFetcherTask( 3430): 	at org.chromium.android_webview.nonembedded.NetworkFetcherTask.download(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:56)
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/selftest.js
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/jam.js
+W/gle.android.gms( 1456): ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~ieVqUQEEe96i6a4Dm9QQhw==/com.flahmusic.sampleshelf-TV6G8gfI_TJMZNJho3aHjQ==/base.apk' with 1 weak references
+D/PrefCtrlListHelper( 1147): Could not find Context-only controller for pref: com.android.settings.deviceinfo.legal.WebViewLicensePreferenceController
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    opens · 412 x 842
+I/chromium( 3198): [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+I/chromium( 3198): [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+I/chromium( 3198): [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+W/s.nexuslauncher( 1271): ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~ieVqUQEEe96i6a4Dm9QQhw==/com.flahmusic.sampleshelf-TV6G8gfI_TJMZNJho3aHjQ==/base.apk' with 1 weak references
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    starts by asking for a folder
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 13 - Msg: STAGE start
+I/chromium( 3198): [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{63cd2b5 com.google.android.apps.messaging/10134} BLOCKED
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{5e19d08 com.google.android.apps.safetyhub/10129} BLOCKED
+W/.apps.wellbeing( 1435): ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~ieVqUQEEe96i6a4Dm9QQhw==/com.flahmusic.sampleshelf-TV6G8gfI_TJMZNJho3aHjQ==/base.apk' with 1 weak references
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/list.json
+I/sic.sampleshelf( 3095): Background concurrent mark compact GC freed 4811KB AllocSpace bytes, 32(1348KB) LOS objects, 49% free, 4467KB/8935KB, paused 1.032ms,6.115ms total 1.529s
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/kick%201.wav
+W/sic.sampleshelf( 3095): ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~k-ZUrWW39fWW7cXj9Dyblg==/com.google.android.webview-etsAk8GuyyVsaxqohNtn_g==/WebViewGoogle.apk' with 2 weak references
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 5 s reading the test sounds · 0 heard, scanning false, map null
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/snare%201.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/hat%201.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/bass%20C.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/keys%20C.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/synth%20loop%2090bpm%20Cm.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/drum%20loop%2090bpm.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/kick%202.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/snare%202.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/hat%202.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/bass%20D.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/keys%20D.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/synth%20loop%2095bpm%20Dm.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/drum%20loop%2095bpm.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/kick%203.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/snare%203.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/hat%203.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/bass%20E.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/keys%20E.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/synth%20loop%20100bpm%20Em.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/drum%20loop%20100bpm.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/kick%204.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/snare%204.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/hat%204.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/bass%20F.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/keys%20F.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/synth%20loop%20105bpm%20Fm.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/drum%20loop%20105bpm.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/kick%205.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/snare%205.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/hat%205.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/bass%20G.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/keys%20G.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/synth%20loop%20110bpm%20Gm.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/drum%20loop%20110bpm.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/keys%20A.mp3
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/keys%20F%23.flac
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/broken.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/kick%201.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/snare%201.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/ear.js
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/ear.js
+E/chromium( 3095): [ERROR:gles2_cmd_decoder.cc(10084)] [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+W/Capacitor/Console( 3095): File: https://localhost/renderer/index.html - Line 0 - Msg: [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{a16c4a0 com.google.android.youtube/10167} BLOCKED
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{f5aa859 com.google.android.apps.messaging/10134} BLOCKED
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{6bafc1e com.google.android.apps.safetyhub/10129} BLOCKED
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{b6d47d2 com.google.android.apps.maps/10152} BLOCKED
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/hat%201.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/bass%20C.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/keys%20C.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/synth%20loop%2090bpm%20Cm.wav
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 10 s scanning · 4 heard, scanning true, map null
+W/gle.android.gms( 1456): ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~ieVqUQEEe96i6a4Dm9QQhw==/com.flahmusic.sampleshelf-TV6G8gfI_TJMZNJho3aHjQ==/base.apk' with 1 weak references
+E/chromium( 3095): [ERROR:gles2_cmd_decoder.cc(10084)] [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+W/Capacitor/Console( 3095): File: https://localhost/renderer/index.html - Line 0 - Msg: [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/drum%20loop%2090bpm.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/kick%202.wav
+E/chromium( 3095): [ERROR:gles2_cmd_decoder.cc(10084)] [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+W/Capacitor/Console( 3095): File: https://localhost/renderer/index.html - Line 0 - Msg: [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/snare%202.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/hat%202.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/bass%20D.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/keys%20D.wav
+E/chromium( 3095): [ERROR:gles2_cmd_decoder.cc(10084)] [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+W/Capacitor/Console( 3095): File: https://localhost/renderer/index.html - Line 0 - Msg: [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/synth%20loop%2095bpm%20Dm.wav
+E/chromium( 3095): [ERROR:gles2_cmd_decoder.cc(10084)] [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+W/Capacitor/Console( 3095): File: https://localhost/renderer/index.html - Line 0 - Msg: [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/drum%20loop%2095bpm.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/ear.js
+E/chromium( 3095): [ERROR:gles2_cmd_decoder.cc(10084)] [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+W/Capacitor/Console( 3095): File: https://localhost/renderer/index.html - Line 0 - Msg: [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/kick%203.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/snare%203.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/hat%203.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/bass%20E.wav
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 15 s scanning · 16 heard, scanning true, map null
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/keys%20E.wav
+E/chromium( 3095): [ERROR:gles2_cmd_decoder.cc(10084)] [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/synth%20loop%20100bpm%20Em.wav
+W/Capacitor/Console( 3095): File: https://localhost/renderer/index.html - Line 0 - Msg: [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+E/chromium( 3095): [ERROR:gles2_cmd_decoder.cc(10084)] [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+W/Capacitor/Console( 3095): File: https://localhost/renderer/index.html - Line 0 - Msg: [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+W/.apps.wellbeing( 1435): ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~ieVqUQEEe96i6a4Dm9QQhw==/com.flahmusic.sampleshelf-TV6G8gfI_TJMZNJho3aHjQ==/base.apk' with 1 weak references
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/drum%20loop%20100bpm.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/kick%204.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/snare%204.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/hat%204.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/bass%20F.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/keys%20F.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/ear.js
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/synth%20loop%20105bpm%20Fm.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/drum%20loop%20105bpm.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/kick%205.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/snare%205.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/hat%205.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/bass%20G.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/keys%20G.wav
+D/StrictMode( 3507): 	at org.chromium.net.CronetEngine$Builder.getEnabledCronetProviders(PG:25)
+D/StrictMode( 3507): 	at org.chromium.net.CronetEngine$Builder.createBuilderDelegate(PG:16)
+D/StrictMode( 3507): 	at org.chromium.net.CronetEngine$Builder.<init>(PG:1)
+D/StrictMode( 3507): 	at org.chromium.net.ExperimentalCronetEngine$Builder.<init>(PG:1)
+D/StrictMode( 3507): 	at org.chromium.net.CronetEngine$Builder.getEnabledCronetProviders(PG:25)
+D/StrictMode( 3507): 	at org.chromium.net.CronetEngine$Builder.createBuilderDelegate(PG:16)
+D/StrictMode( 3507): 	at org.chromium.net.CronetEngine$Builder.<init>(PG:1)
+D/StrictMode( 3507): 	at org.chromium.net.ExperimentalCronetEngine$Builder.<init>(PG:1)
+D/StrictMode( 3507): 	at org.chromium.net.CronetEngine$Builder.getEnabledCronetProviders(PG:25)
+D/StrictMode( 3507): 	at org.chromium.net.CronetEngine$Builder.createBuilderDelegate(PG:16)
+D/StrictMode( 3507): 	at org.chromium.net.CronetEngine$Builder.<init>(PG:1)
+D/StrictMode( 3507): 	at org.chromium.net.ExperimentalCronetEngine$Builder.<init>(PG:1)
+D/StrictMode( 3507): 	at org.chromium.net.CronetEngine$Builder.getEnabledCronetProviders(PG:25)
+D/StrictMode( 3507): 	at org.chromium.net.CronetEngine$Builder.createBuilderDelegate(PG:16)
+D/StrictMode( 3507): 	at org.chromium.net.CronetEngine$Builder.<init>(PG:1)
+D/StrictMode( 3507): 	at org.chromium.net.ExperimentalCronetEngine$Builder.<init>(PG:1)
+D/StrictMode( 3507): 	at org.chromium.net.CronetEngine$Builder.getEnabledCronetProviders(PG:25)
+D/StrictMode( 3507): 	at org.chromium.net.CronetEngine$Builder.createBuilderDelegate(PG:16)
+D/StrictMode( 3507): 	at org.chromium.net.CronetEngine$Builder.<init>(PG:1)
+D/StrictMode( 3507): 	at org.chromium.net.ExperimentalCronetEngine$Builder.<init>(PG:1)
+D/StrictMode( 3507): 	at org.chromium.net.CronetEngine$Builder.getEnabledCronetProviders(PG:25)
+D/StrictMode( 3507): 	at org.chromium.net.CronetEngine$Builder.createBuilderDelegate(PG:16)
+D/StrictMode( 3507): 	at org.chromium.net.CronetEngine$Builder.<init>(PG:1)
+D/StrictMode( 3507): 	at org.chromium.net.ExperimentalCronetEngine$Builder.<init>(PG:1)
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{756fb79 com.google.android.apps.messaging/10134} BLOCKED
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{93e20be com.google.android.as/10137} BLOCKED
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 20 s scanning · 31 heard, scanning true, map null
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/synth%20loop%20110bpm%20Gm.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/drum%20loop%20110bpm.wav
+I/cr_CronetUrlRequestContext( 3507): destroyNativeStreamLocked org.chromium.net.impl.CronetBidirectionalStream@8dbba0e
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/keys%20A.mp3
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/keys%20F%23.flac
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/broken.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/ear.js
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/ear.js
+I/cr_CronetUrlRequestContext( 3507): destroyNativeStreamLocked org.chromium.net.impl.CronetBidirectionalStream@99d9de7
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 25 s scanning · 38 heard, scanning false, map "telling sounds apart"
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    scan finds every sound · 37 in 18 s · 
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    a broken file is only marked
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    mp3 and flac · 0.90, 0.90
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    loop tempos · 10
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 13 - Msg: STAGE list
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{8876aa6 com.google.android.googlequicksearchbox/10144} BLOCKED
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    rows show
+W/.apps.wellbeing( 1435): ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~ieVqUQEEe96i6a4Dm9QQhw==/com.flahmusic.sampleshelf-TV6G8gfI_TJMZNJho3aHjQ==/base.apk' with 1 weak references
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 13 - Msg: STAGE map
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 30 s scanning · 38 heard, scanning false, map null
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{c5c2b8c com.google.android.apps.messaging/10134} BLOCKED
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    everything measured is on the map · kick 5, bass 5, hat 5, keys 12, perc 5, snare 5
+I/cr_CronetUrlRequestContext( 1456): destroyNativeStreamLocked org.chromium.net.impl.CronetBidirectionalStream@94d15a3
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{13be187 com.google.android.settings.intelligence/10140} BLOCKED
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    tapping a bubble goes in
+W/ndroid.settings( 1147): ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~ieVqUQEEe96i6a4Dm9QQhw==/com.flahmusic.sampleshelf-TV6G8gfI_TJMZNJho3aHjQ==/base.apk' with 1 weak references
+I/chromium( 3198): [INFO:audio_latency.cc(179)] audioHardwareBufferSize = 4360
+D/Capacitor( 3095): Handling local request: https://localhost/node_modules/signalsmith-stretch/SignalsmithStretch.js
+D/sic.sampleshelf( 3095): PlayerBase::PlayerBase()
+D/PrefCtrlListHelper( 1147): Could not find Context-only controller for pref: com.android.settings.deviceinfo.legal.WebViewLicensePreferenceController
+D/PrefCtrlListHelper( 1147): Could not find Context-only controller for pref: com.android.settings.deviceinfo.legal.WebViewLicensePreferenceController
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/kick%203.wav
+D/PrefCtrlListHelper( 1147): Could not find Context-only controller for pref: com.android.settings.deviceinfo.legal.WebViewLicensePreferenceController
+W/.apps.wellbeing( 1435): ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~ieVqUQEEe96i6a4Dm9QQhw==/com.flahmusic.sampleshelf-TV6G8gfI_TJMZNJho3aHjQ==/base.apk' with 1 weak references
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 35 s scanning · 38 heard, scanning false, map null
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    tapping a dot picks that dot · kick 3.wav
+W/chromium( 3198): [WARNING:push_pull_fifo.cc(243)] PushPullFIFO::PullAndUpdateEarmarkunderflow while pulling (underflowCount=1, availableFrames=120, requestedFrames=4360, fifoLength=16384)
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    and plays it · running
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    live stretcher
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/synth%20loop%20100bpm%20Em.wav
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    similar finds its own kind · kick 2.wav, kick 4.wav, kick 5.wav, kick 1.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/kick%202.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/drum%20loop%20110bpm.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/rubberband.wasm
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    hold keeps a loop under the next · {"held":"synth loop 100bpm Em.wav","live":"drum loop 110bpm.wav","rate":0.9090909090909091,"to":100,"decks":3,"ctx":"running","says":"done · 37 added · 1 couldn't be read"}
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/drum%20loop%2095bpm.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/drum%20loop%20110bpm.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/synth%20loop%2095bpm%20Dm.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/synth%20loop%2090bpm%20Cm.wav
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/synth%20loop%20105bpm%20Fm.wav
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 40 s scanning · 38 heard, scanning false, map null
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/ear.js
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 45 s scanning · 38 heard, scanning false, map null
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/synth%20loop%20100bpm%20Em.wav
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 50 s scanning · 38 heard, scanning false, map null
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    jam · drum loop 95bpm.wav 0.58, synth loop 100bpm Em.wav 0.17
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    its bar fits · 0
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 13 - Msg: STAGE jam
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 55 s scanning · 38 heard, scanning false, map null
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 13 - Msg: STAGE pick
+D/Capacitor( 3095): Handling local request: https://localhost/renderer/test/synth%20loop%20100bpm%20Em.wav
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 60 s scanning · 38 heard, scanning false, map null
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    stretch makes the right length · 4.80 s to 3.84 s
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    the shelf is saved · 38
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    nothing hangs off the screen
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    a frame is quick · 0.5 ms
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 13 - Msg: STAGE settings
+I/chromium( 3198): [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+I/AppsFilter(  571): interaction: PackageSetting{4b2db99 com.flahmusic.sampleshelf/10209} -> PackageSetting{2db0f6d com.google.android.as/10137} BLOCKED
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    no errors on the page
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 100 - Msg: SELFTEST {"agent":"Mozilla/5.0 (Linux; Android 15; sdk_gphone64_x86_64 Build/AE3A.240806.043; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/124.0.6367.219 Mobile Safari/537.36","secs":63,"bad":0,"results":[{"name":"opens","ok":true,"more":"412 x 842"},{"name":"starts by asking for a folder","ok":true,"more":""},{"name":"scan finds every sound","ok":true,"more":"37 in 18 s · "},{"name":"a broken file is only marked","ok":true,"more":""},{"name":"mp3 and flac","ok":true,"more":"0.90, 0.90"},{"name":"loop tempos","ok":true,"more":"10"},{"name":"rows show","ok":true,"more":""},{"name":"everything measured is on the map","ok":true,"more":"kick 5, bass 5, hat 5, keys 12, perc 5, snare 5"},{"name":"tapping a bubble goes in","ok":true,"more":""},{"name":"tapping a dot picks that dot","ok":true,"more":"kick 3.wav"},{"name":"and plays it","ok":true,"more":"running"},{"name":"live stretcher","ok":true,"more":""},{"name":"similar finds its own kind","ok":true,"more":"kick 2.wav, kick 4.wav, kick 5.wav, kick 1.wav"},{"name":"hold keeps a loop under the next","ok":true,"more":"{\"held\":\"synth loop 100bpm Em.wav\",\"live\":\"drum loop 110bpm.wav\",\"rate\":0.9090909090909091,\"to\":100,\"decks\":3,\"ctx\":\"running\",\"says\":\"done · 37 added · 1 couldn't be read\"}"},{"name":"jam","ok":true,"more":"drum loop 95bpm.wav 0.58, synth loop 100bpm Em.wav 0.17"},{"name":"its bar fits","ok":true,"more":"0"},{"name":"stretch makes the right length","ok":true,"more":"4.80 s to 3.84 s"},{"name":"the shelf is saved","ok":true,"more":"38"},{"name":"nothing hangs off the screen","ok":true,"more":""},{"name":"a frame is quick","ok":true,"more":"0.5 ms"},{"name":"no errors on the page","ok":true,"more":""}]}
+I/Capacitor/Console( 3095): File: https://localhost/renderer/selftest.js - Line 13 - Msg: STAGE done
+W/gle.android.gms( 1456): ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~ieVqUQEEe96i6a4Dm9QQhw==/com.flahmusic.sampleshelf-TV6G8gfI_TJMZNJho3aHjQ==/base.apk' with 1 weak references

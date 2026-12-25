@@ -1,0 +1,23 @@
+05:29:10 install
+05:29:14 start
+05:29:17 started
+05:29:19 emulator-5554 device 4768248 288 01:08 qemu-system-x86 Mem: 15983 7105 810 58 8470 8877 
+05:29:24 emulator-5554 device 4896572 293 01:13 qemu-system-x86 Mem: 15983 7289 614 58 8481 8693 
+05:29:34 picker: Sample Shelf | sample shelf | list | map | settings | folders | jam | all | loops | one-shots | ★ | key | sound | bpm | 0 on the shelf | add your samples | where are your samples? | add folder… | scan | not now
+05:29:34 emulator-5554 device 5077428 303 01:23 qemu-system-x86 Mem: 15983 7457 404 58 8524 8525 
+05:29:39 picker: sdk_gphone64_x86_64 | Files on sdk_gphone64_x86_64 | List view | sdk_gphone64_x86_64 | New folder | Sort by... | More options | Can’t use this folder | To protect your privacy, choose another folder | CREATE NEW FOLDER | Alarms | Android | Audiobooks | DCIM | Documents | Download | Movies | Music | 
+05:29:39 emulator-5554 device 5078140 306 01:28 qemu-system-x86 Mem: 15983 7446 395 58 8544 8536 
+05:29:44 picker: sdk_gphone64_x86_64 | Music | Files in Music | List view | Music | New folder | Sort by... | More options | pack | USE THIS FOLDER
+05:29:44 emulator-5554 device 5078180 306 01:33 qemu-system-x86 Mem: 15983 7462 350 58 8573 8520 
+05:29:49 picker: sdk_gphone64_x86_64 | Music | pack | Files in pack | List view | pack | New folder | Sort by... | More options | Preview the file bass C.wav | bass C.wav | 79.42 kB | 5:23 AM | Preview the file bass D.wav | bass D.wav | 79.42 kB | 5:23 AM | Preview the file bass E.wav | bass E.wav | 79.42 kB | 5:23 
+05:29:49 emulator-5554 device 5078348 308 01:38 qemu-system-x86 Mem: 15983 7458 341 58 8586 8524 
+05:29:54 emulator-5554 device 5078496 310 01:43 qemu-system-x86 Mem: 15983 7456 315 58 8613 8526 
+05:29:59 emulator-5554 device 5079208 312 01:48 qemu-system-x86 Mem: 15983 7454 310 58 8621 8528 
+05:30:04 emulator-5554 device 5079680 313 01:53 qemu-system-x86 Mem: 15983 7443 257 58 8685 8539 
+05:30:09 emulator-5554 device 5079680 316 01:58 qemu-system-x86 Mem: 15983 7437 259 58 8689 8545 
+05:30:14 emulator-5554 device 5080060 318 02:03 qemu-system-x86 Mem: 15983 7426 304 58 8655 8556 
+05:30:19 emulator-5554 device 5080268 321 02:08 qemu-system-x86 Mem: 15983 7426 216 58 8742 8556 
+05:30:24 emulator-5554 device 5080188 323 02:13 qemu-system-x86 Mem: 15983 7424 215 58 8745 8558 
+05:30:29 emulator-5554 device 5080168 325 02:18 qemu-system-x86 Mem: 15983 7426 213 58 8746 8556 
+05:30:34 emulator-5554 device 5091232 327 02:23 qemu-system-x86 Mem: 15983 7430 207 58 8748 8552 
+05:30:39 emulator-5554 device 5107916 326 02:28 qemu-system-x86 Mem: 15983 7445 191 58 8749 8537 

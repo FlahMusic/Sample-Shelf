@@ -1,0 +1,182 @@
+--------- beginning of main
+Starting BridgeActivity
+Registering plugin instance: CapacitorCookies
+Registering plugin instance: WebView
+Registering plugin instance: CapacitorHttp
+Registering plugin instance: SystemBars
+Registering plugin instance: Folders
+Unable to read file at path public/plugins
+Loading app at https://localhost
+App started
+App resumed
+Handling local request: https://localhost/
+Handling local request: https://localhost/renderer/index.html
+Handling local request: https://localhost/favicon.ico
+Handling local request: https://localhost/renderer/style.css
+Handling local request: https://localhost/renderer/phone.css
+Handling local request: https://localhost/renderer/phone.js
+Handling local request: https://localhost/renderer/aero.webp
+Handling local request: https://localhost/renderer/fonts/michroma-latin.woff2
+Handling local request: https://localhost/renderer/fonts/archivo-latin.woff2
+Handling local request: https://localhost/lib/keys.js
+Handling local request: https://localhost/lib/classify.js
+Handling local request: https://localhost/lib/spread.js
+Handling local request: https://localhost/node_modules/signalsmith-stretch/SignalsmithStretch.js
+Handling local request: https://localhost/renderer/app.js
+Handling local request: https://localhost/renderer/map.js
+Handling local request: https://localhost/renderer/selftest.js
+Handling local request: https://localhost/renderer/jam.js
+File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    opens · 412 x 842
+File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    starts by asking for a folder
+File: https://localhost/renderer/selftest.js - Line 13 - Msg: STAGE start
+Handling local request: https://localhost/renderer/test/list.json
+Handling local request: https://localhost/renderer/test/kick%201.wav
+File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 5 s reading the test sounds · 0 heard, scanning false, map null
+Handling local request: https://localhost/renderer/test/snare%201.wav
+Handling local request: https://localhost/renderer/test/hat%201.wav
+Handling local request: https://localhost/renderer/test/bass%20C.wav
+Handling local request: https://localhost/renderer/test/keys%20C.wav
+Handling local request: https://localhost/renderer/test/synth%20loop%2090bpm%20Cm.wav
+Handling local request: https://localhost/renderer/test/drum%20loop%2090bpm.wav
+Handling local request: https://localhost/renderer/test/kick%202.wav
+Handling local request: https://localhost/renderer/test/snare%202.wav
+Handling local request: https://localhost/renderer/test/hat%202.wav
+Handling local request: https://localhost/renderer/test/bass%20D.wav
+Handling local request: https://localhost/renderer/test/keys%20D.wav
+Handling local request: https://localhost/renderer/test/synth%20loop%2095bpm%20Dm.wav
+Handling local request: https://localhost/renderer/test/drum%20loop%2095bpm.wav
+Handling local request: https://localhost/renderer/test/kick%203.wav
+Handling local request: https://localhost/renderer/test/snare%203.wav
+Handling local request: https://localhost/renderer/test/hat%203.wav
+Handling local request: https://localhost/renderer/test/bass%20E.wav
+Handling local request: https://localhost/renderer/test/keys%20E.wav
+Handling local request: https://localhost/renderer/test/synth%20loop%20100bpm%20Em.wav
+Handling local request: https://localhost/renderer/test/drum%20loop%20100bpm.wav
+Handling local request: https://localhost/renderer/test/kick%204.wav
+Handling local request: https://localhost/renderer/test/snare%204.wav
+Handling local request: https://localhost/renderer/test/hat%204.wav
+Handling local request: https://localhost/renderer/test/bass%20F.wav
+Handling local request: https://localhost/renderer/test/keys%20F.wav
+Handling local request: https://localhost/renderer/test/synth%20loop%20105bpm%20Fm.wav
+Handling local request: https://localhost/renderer/test/drum%20loop%20105bpm.wav
+Handling local request: https://localhost/renderer/test/kick%205.wav
+Handling local request: https://localhost/renderer/test/snare%205.wav
+Handling local request: https://localhost/renderer/test/hat%205.wav
+Handling local request: https://localhost/renderer/test/bass%20G.wav
+Handling local request: https://localhost/renderer/test/keys%20G.wav
+Handling local request: https://localhost/renderer/test/synth%20loop%20110bpm%20Gm.wav
+Handling local request: https://localhost/renderer/test/drum%20loop%20110bpm.wav
+Handling local request: https://localhost/renderer/test/keys%20A.mp3
+Handling local request: https://localhost/renderer/test/keys%20F%23.flac
+Handling local request: https://localhost/renderer/test/broken.wav
+Handling local request: https://localhost/renderer/test/kick%201.wav
+Handling local request: https://localhost/renderer/test/snare%201.wav
+Handling local request: https://localhost/renderer/ear.js
+Handling local request: https://localhost/renderer/ear.js
+[ERROR:gles2_cmd_decoder.cc(10084)] [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+File: https://localhost/renderer/index.html - Line 0 - Msg: [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+Handling local request: https://localhost/renderer/test/hat%201.wav
+Handling local request: https://localhost/renderer/test/bass%20C.wav
+Handling local request: https://localhost/renderer/test/keys%20C.wav
+Handling local request: https://localhost/renderer/test/synth%20loop%2090bpm%20Cm.wav
+File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 10 s scanning · 4 heard, scanning true, map null
+[ERROR:gles2_cmd_decoder.cc(10084)] [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+File: https://localhost/renderer/index.html - Line 0 - Msg: [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+Handling local request: https://localhost/renderer/test/drum%20loop%2090bpm.wav
+Handling local request: https://localhost/renderer/test/kick%202.wav
+[ERROR:gles2_cmd_decoder.cc(10084)] [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+File: https://localhost/renderer/index.html - Line 0 - Msg: [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+Handling local request: https://localhost/renderer/test/snare%202.wav
+Handling local request: https://localhost/renderer/test/hat%202.wav
+Handling local request: https://localhost/renderer/test/bass%20D.wav
+Handling local request: https://localhost/renderer/test/keys%20D.wav
+[ERROR:gles2_cmd_decoder.cc(10084)] [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+File: https://localhost/renderer/index.html - Line 0 - Msg: [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+Handling local request: https://localhost/renderer/test/synth%20loop%2095bpm%20Dm.wav
+[ERROR:gles2_cmd_decoder.cc(10084)] [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+File: https://localhost/renderer/index.html - Line 0 - Msg: [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+Handling local request: https://localhost/renderer/test/drum%20loop%2095bpm.wav
+Handling local request: https://localhost/renderer/ear.js
+[ERROR:gles2_cmd_decoder.cc(10084)] [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+File: https://localhost/renderer/index.html - Line 0 - Msg: [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+Handling local request: https://localhost/renderer/test/kick%203.wav
+Handling local request: https://localhost/renderer/test/snare%203.wav
+Handling local request: https://localhost/renderer/test/hat%203.wav
+Handling local request: https://localhost/renderer/test/bass%20E.wav
+File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 15 s scanning · 16 heard, scanning true, map null
+Handling local request: https://localhost/renderer/test/keys%20E.wav
+[ERROR:gles2_cmd_decoder.cc(10084)] [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+Handling local request: https://localhost/renderer/test/synth%20loop%20100bpm%20Em.wav
+File: https://localhost/renderer/index.html - Line 0 - Msg: [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+[ERROR:gles2_cmd_decoder.cc(10084)] [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+File: https://localhost/renderer/index.html - Line 0 - Msg: [.WebGL-0xe200b4ff00]RENDER WARNING: Render count or primcount is 0.
+Handling local request: https://localhost/renderer/test/drum%20loop%20100bpm.wav
+Handling local request: https://localhost/renderer/test/kick%204.wav
+Handling local request: https://localhost/renderer/test/snare%204.wav
+Handling local request: https://localhost/renderer/test/hat%204.wav
+Handling local request: https://localhost/renderer/test/bass%20F.wav
+Handling local request: https://localhost/renderer/test/keys%20F.wav
+Handling local request: https://localhost/renderer/ear.js
+Handling local request: https://localhost/renderer/test/synth%20loop%20105bpm%20Fm.wav
+Handling local request: https://localhost/renderer/test/drum%20loop%20105bpm.wav
+Handling local request: https://localhost/renderer/test/kick%205.wav
+Handling local request: https://localhost/renderer/test/snare%205.wav
+Handling local request: https://localhost/renderer/test/hat%205.wav
+Handling local request: https://localhost/renderer/test/bass%20G.wav
+Handling local request: https://localhost/renderer/test/keys%20G.wav
+File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 20 s scanning · 31 heard, scanning true, map null
+Handling local request: https://localhost/renderer/test/synth%20loop%20110bpm%20Gm.wav
+Handling local request: https://localhost/renderer/test/drum%20loop%20110bpm.wav
+Handling local request: https://localhost/renderer/test/keys%20A.mp3
+Handling local request: https://localhost/renderer/test/keys%20F%23.flac
+Handling local request: https://localhost/renderer/test/broken.wav
+Handling local request: https://localhost/renderer/ear.js
+Handling local request: https://localhost/renderer/ear.js
+File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 25 s scanning · 38 heard, scanning false, map "telling sounds apart"
+File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    scan finds every sound · 37 in 18 s · 
+File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    a broken file is only marked
+File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    mp3 and flac · 0.90, 0.90
+File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    loop tempos · 10
+File: https://localhost/renderer/selftest.js - Line 13 - Msg: STAGE list
+File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    rows show
+File: https://localhost/renderer/selftest.js - Line 13 - Msg: STAGE map
+File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 30 s scanning · 38 heard, scanning false, map null
+File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    everything measured is on the map · kick 5, bass 5, hat 5, keys 12, perc 5, snare 5
+File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    tapping a bubble goes in
+Handling local request: https://localhost/node_modules/signalsmith-stretch/SignalsmithStretch.js
+Handling local request: https://localhost/renderer/test/kick%203.wav
+File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 35 s scanning · 38 heard, scanning false, map null
+File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    tapping a dot picks that dot · kick 3.wav
+File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    and plays it · running
+File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    live stretcher
+Handling local request: https://localhost/renderer/test/synth%20loop%20100bpm%20Em.wav
+File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    similar finds its own kind · kick 2.wav, kick 4.wav, kick 5.wav, kick 1.wav
+Handling local request: https://localhost/renderer/test/kick%202.wav
+Handling local request: https://localhost/renderer/test/drum%20loop%20110bpm.wav
+Handling local request: https://localhost/renderer/rubberband.wasm
+File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    hold keeps a loop under the next · {"held":"synth loop 100bpm Em.wav","live":"drum loop 110bpm.wav","rate":0.9090909090909091,"to":100,"decks":3,"ctx":"running","says":"done · 37 added · 1 couldn't be read"}
+Handling local request: https://localhost/renderer/test/drum%20loop%2095bpm.wav
+Handling local request: https://localhost/renderer/test/drum%20loop%20110bpm.wav
+Handling local request: https://localhost/renderer/test/synth%20loop%2095bpm%20Dm.wav
+Handling local request: https://localhost/renderer/test/synth%20loop%2090bpm%20Cm.wav
+Handling local request: https://localhost/renderer/test/synth%20loop%20105bpm%20Fm.wav
+File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 40 s scanning · 38 heard, scanning false, map null
+Handling local request: https://localhost/renderer/ear.js
+File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 45 s scanning · 38 heard, scanning false, map null
+Handling local request: https://localhost/renderer/test/synth%20loop%20100bpm%20Em.wav
+File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 50 s scanning · 38 heard, scanning false, map null
+File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    jam · drum loop 95bpm.wav 0.58, synth loop 100bpm Em.wav 0.17
+File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    its bar fits · 0
+File: https://localhost/renderer/selftest.js - Line 13 - Msg: STAGE jam
+File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 55 s scanning · 38 heard, scanning false, map null
+File: https://localhost/renderer/selftest.js - Line 13 - Msg: STAGE pick
+Handling local request: https://localhost/renderer/test/synth%20loop%20100bpm%20Em.wav
+File: https://localhost/renderer/selftest.js - Line 12 - Msg: NOW 60 s scanning · 38 heard, scanning false, map null
+File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    stretch makes the right length · 4.80 s to 3.84 s
+File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    the shelf is saved · 38
+File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    nothing hangs off the screen
+File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    a frame is quick · 0.5 ms
+File: https://localhost/renderer/selftest.js - Line 13 - Msg: STAGE settings
+File: https://localhost/renderer/selftest.js - Line 5 - Msg: ok    no errors on the page
+File: https://localhost/renderer/selftest.js - Line 100 - Msg: SELFTEST {"agent":"Mozilla/5.0 (Linux; Android 15; sdk_gphone64_x86_64 Build/AE3A.240806.043; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/124.0.6367.219 Mobile Safari/537.36","secs":63,"bad":0,"results":[{"name":"opens","ok":true,"more":"412 x 842"},{"name":"starts by asking for a folder","ok":true,"more":""},{"name":"scan finds every sound","ok":true,"more":"37 in 18 s · "},{"name":"a broken file is only marked","o
+File: https://localhost/renderer/selftest.js - Line 13 - Msg: STAGE done
