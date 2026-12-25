@@ -118,6 +118,11 @@ async function run() {
   check('jam', !!j && j.parts.length >= 2 && j.chips === j.parts.length && j.parts.every((p) => p.from % 4 === 0 && Math.abs(p.secs - (p.beats * 60) / j.bpm) < 0.06), JSON.stringify(j));
   check('jam makes a sound', await until("[...jam.parts.values()].filter((p) => p.level > 0.05).length >= 2", 25), await ev("[...jam.parts.values()].map((p) => p.kind + ' ' + p.level.toFixed(2)).join(', ')"));
   await ev("setMode('map')"); await sleep(1200); await shot('jam');
+  // it isn't luck: drums get company every time
+  let alone = 0;
+  for (let i = 0; i < 4; i++) { await ev('stopJam(); startJam()'); if (!(await until('jam && jam.parts.size >= 2', 30))) alone++; }
+  check('every jam comes together', !alone, `${alone} of 4 stayed alone`);
+  j.bpm = await ev('jam.bpm');
   await ev("play(state.all.find((r) => r.name === 'drum loop 90bpm.wav'), { toggle: false })"); await sleep(500);
   const over = await ev('live && { rate: live.rate * live.rec.bpm, off: (() => { const t = ctx.currentTime + 0.5, a = (posAt(live, t) * live.rec.bpm / 60) % 1, b = beatAt(jam, t) % 1, d = Math.abs(a - b); return Math.min(d, 1 - d); })() }');
   check('a loop over a jam goes on its beat', over && Math.abs(over.rate - j.bpm) < 0.01 && over.off < 0.03, JSON.stringify(over));

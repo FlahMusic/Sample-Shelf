@@ -34,12 +34,13 @@ function fitJam(r, kind, j, any) {
   return { ...best, semis, cost: best.far + Math.abs(semis) * 0.6 + (kind === 'drums' || named(r) ? 0 : 1.5) + (r.bpmSrc === 'auto' ? 1 : 0) + (best.beats > 16 ? 1 : 0) };
 }
 // what's shown is what it picks from. a part that has nothing there comes from the whole shelf
-function pickPart(kind, j) {
+// skips what already played (or didn't fit) until there's nothing else. tried = not these at all
+function pickPart(kind, j, tried) {
   const old = j.parts.get(kind), others = [...j.parts.values()].filter((p) => p.kind !== kind).map((p) => p.rec);
-  for (const pool of [state.view, state.all]) {
+  for (const [pool, again] of [[state.view], [state.all], [state.view, true], [state.all, true]]) {
     let best = null, low = Infinity;
     for (const r of pool) {
-      if (partOf(r) !== kind || (old && old.rec === r) || j.recent.includes(r)) continue;
+      if (partOf(r) !== kind || (old && old.rec === r) || tried.has(r) || (!again && j.recent.includes(r))) continue;
       const f = fitJam(r, kind, j);
       if (!f) continue;
       let c = f.cost + Math.random() * 3;
@@ -92,14 +93,16 @@ function offBy(r, kind, j, buf) {
 // the first one that sounds right, else the closest of the ones it heard. listens to 4 at a time
 async function hear(kind, j, keyOfIt) {
   let best = null, low = 2;
+  const tried = new Set();
   for (let n = 0; n < 3; n++) {
     const four = [];
-    for (let k = 0; k < 4; k++) { const r = pickPart(kind, j); if (!r) break; j.recent.push(r); four.push(r); }
+    for (let k = 0; k < 4; k++) { const r = pickPart(kind, j, tried); if (!r) break; tried.add(r); four.push(r); }
     const heard = await Promise.all(four.map((r) => load(r).catch(() => null)));
     if (jam !== j || !four.length) break;
     four.forEach((r, i) => {
       if (!heard[i]) return;
       const off = offBy(r, kind, keyOfIt ? { ...j, key: { root: r.key, scale: r.scale || 'minor' } } : j, heard[i]);
+      if (off > 1 && !keyOfIt) j.recent.push(r);
       if (off < low) { low = off; best = r; }
     });
     if (low <= 1) break;
@@ -179,9 +182,9 @@ async function evolve(j) {
   await change(j, j.last, 32);
 }
 const stamp = (j) => [j.bpm, j.key && j.key.root, j.key && j.key.scale, jamShift()].join();
-async function newPart(kind, j) {
+async function newPart(kind, j, first) {
   for (let n = 0; n < 4; n++) {
-    const was = stamp(j), r = await hear(kind, j);
+    const was = stamp(j), r = (!n && first) || await hear(kind, j);
     if (!r || jam !== j) return null;
     const p = await makePart(r, kind, j).catch(() => null);
     if (jam !== j) return null;
@@ -189,11 +192,11 @@ async function newPart(kind, j) {
   }
   return null;
 }
-async function change(j, kind, every = 4, from = 0) {
+async function change(j, kind, every = 4, from = 0, first = null) {
   if (j.busy.has(kind)) return;
   j.busy.add(kind); showJam();
   try {
-    const p = await newPart(kind, j);
+    const p = await newPart(kind, j, first);
     if (p) enter(j, p, Math.max(from, nextBar(j, every)));
   } finally { j.busy.delete(kind); if (jam === j) showJam(); }
 }
@@ -237,13 +240,14 @@ async function startJam() {
     j.timer = setInterval(() => tickJam(j), 60);
     retime(); render(); drawMap();
     // no key yet: it comes from the first bass or keys loop that fits, worked out while the drums play
+    let lead2 = null; // that loop plays too
     for (const k of ['bass', 'keys']) {
       if (j.key) break;
       const r = await hear(k, j, true); // one that really is in the key it says
       if (jam !== j) return;
-      if (r && !j.key) { j.key = { root: r.key, scale: r.scale || 'minor' }; j.sig = stamp({ ...j, bpm: +j.sig.split(',')[0] }); }
+      if (r && !j.key) { lead2 = r; j.key = { root: r.key, scale: r.scale || 'minor' }; j.sig = stamp({ ...j, bpm: +j.sig.split(',')[0] }); }
     }
-    await Promise.all(PARTS.filter((k) => k !== kind).map((k) => change(j, k, 4, COMES_IN[k])));
+    await Promise.all(PARTS.filter((k) => k !== kind).map((k) => change(j, k, 4, COMES_IN[k], lead2 && partOf(lead2) === k ? lead2 : null)));
   } catch (err) { say(`couldn't start it: ${err.message}`); }
 }
 function stopJam() {
