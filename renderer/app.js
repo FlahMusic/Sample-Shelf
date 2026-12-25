@@ -140,9 +140,10 @@ function startDeck(r, buf, keepPos, at) {
   else if (keepPos && live) input0 = posAt(live, t0);
   // in-time swap: at one tempo, the next loop picks up on the beat the held one (or the last one) is on
   else if (loop && r.bpm && targetBpm() && (held || jamClock() || (live && live.loop)) && (held || jamClock() || live).rec.bpm) {
-    const on = held || jamClock() || live, beats = posAt(on, t0) * on.rec.bpm / 60;
+    // a jam that's about to start is a little before its first beat
+    const on = held || live, beats = !held && jamClock() ? beatAt(jam, t0) : posAt(on, t0) * on.rec.bpm / 60;
     const newBeats = buf.duration * r.bpm / 60;
-    input0 = (beats % newBeats) * 60 / r.bpm;
+    input0 = (((beats % newBeats) + newBeats) % newBeats) * 60 / r.bpm;
   }
   const deck = decks.find((d) => !(live && live.deck === d) && !(held && held.deck === d));
   if (live) fadeOut(live, t0);

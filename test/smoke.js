@@ -126,6 +126,9 @@ async function run() {
   await ev("play(state.all.find((r) => r.name === 'drum loop 90bpm.wav'), { toggle: false })"); await sleep(500);
   const over = await ev('live && { rate: live.rate * live.rec.bpm, off: (() => { const t = ctx.currentTime + 0.5, a = (posAt(live, t) * live.rec.bpm / 60) % 1, b = beatAt(jam, t) % 1, d = Math.abs(a - b); return Math.min(d, 1 - d); })() }');
   check('a loop over a jam goes on its beat', over && Math.abs(over.rate - j.bpm) < 0.01 && over.off < 0.03, JSON.stringify(over));
+  // also in the moment before its first beat
+  const early = await ev("(() => { stop(); const was = jam.t0; jam.t0 = ctx.currentTime + 0.08; const r = state.all.find((x) => x.name === 'drum loop 90bpm.wav'); startDeck(r, last.buf, false); const t = ctx.currentTime + 1, a = (posAt(live, t) * r.bpm / 60) % 1, b = beatAt(jam, t) % 1, d = Math.abs(a - b); jam.t0 = was; return Math.min(d, 1 - d); })()");
+  check('and right as a jam starts', early < 0.03, early);
   await key('Escape'); await key('Escape');
   check('and it stops', await ev("!jam && !live && document.querySelector('#jam').hidden"));
   await ev("setMode('list')");
