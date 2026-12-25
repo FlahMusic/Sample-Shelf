@@ -1,0 +1,20 @@
+  • electron-builder  version=26.18.0 os=25.6.0
+  • loaded configuration  file=package.json ("build" field)
+  • executing @electron/rebuild  electronVersion=44.9.3 arch=arm64 buildFromSource=false workspaceRoot=/Users/runner/work/Sample-Shelf/Sample-Shelf projectDir=./ appDir=./
+  • installing native dependencies  arch=arm64
+  • completed installing native dependencies
+  • packaging       platform=darwin arch=arm64 electron=44.9.3 appOutDir=dist/mac-arm64
+  • using custom unpacked Electron distribution  electronDist=node_modules/electron/dist
+  • copying unpacked Electron  source=/Users/runner/work/Sample-Shelf/Sample-Shelf/node_modules/electron/dist/Electron.app destination=/Users/runner/work/Sample-Shelf/Sample-Shelf/dist/mac-arm64/Electron.app
+  • searching for node modules  pm=npm searchDir=/Users/runner/work/Sample-Shelf/Sample-Shelf
+  • duplicate dependency references  dependencies=["debug@4.4.3"]
+  • downloaded      label=icons-bundle.tar.gz progress=100%
+  • signing         file=dist/mac-arm64/sample shelf.app platform=darwin type=distribution identityName=- identityHash=none provisioningProfile=none
+  • skipped macOS notarization  reason=`notarize` options were unable to be generated
+  • building        target=DMG arch=arm64 file=dist/sample shelf-0.7.1-arm64.dmg
+  • downloaded      label=dmgbuild-bundle-arm64-75c8a6c.tar.gz progress=100%
+  • building block map  blockMapFile=dist/sample shelf-0.7.1-arm64.dmg.blockmap
+Info.plist entries=32
+TeamIdentifier=not set
+Sealed Resources version=2 rules=13 files=51
+Internal requirements count=0 size=12

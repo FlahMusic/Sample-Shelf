@@ -1,0 +1,236 @@
+{
+ "platform": "darwin arm64",
+ "bad": 0,
+ "results": [
+  {
+   "name": "opens",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "a damaged shelf comes back from its copy",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "scan finds every sound",
+   "ok": true,
+   "more": "36 in 26 s"
+  },
+  {
+   "name": "a broken file is only marked",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "scan writes no audio",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "sounds told apart",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "loop tempos",
+   "ok": true,
+   "more": "10"
+  },
+  {
+   "name": "search",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "arrows start at the first result",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "hidden sounds let go of",
+   "ok": true,
+   "more": "0"
+  },
+  {
+   "name": "back to the last one played",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "the next one is ready",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "clear also clears the search",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "a cell you type in stays",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "and keeps what you typed",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "undo",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "no made-up keys on drum loops",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "a slow file still plays when the last sound ends",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "hold keeps a loop under the next",
+   "ok": true,
+   "more": "{\"rate\":0.9090909090909091,\"off\":4.440892098500626e-16,\"decks\":true}"
+  },
+  {
+   "name": "and lets go",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "jam",
+   "ok": true,
+   "more": "{\"bpm\":95,\"key\":{\"root\":\"E\",\"scale\":\"minor\"},\"parts\":[{\"k\":\"drums\",\"n\":\"drum loop 95bpm.wav\",\"beats\":8,\"secs\":5.052625,\"from\":0},{\"k\":\"keys\",\"n\":\"synth loop 100bpm Em.wav\",\"beats\":8,\"secs\":5.052625,\"from\":16}],\"chips\":2}"
+  },
+  {
+   "name": "jam makes a sound",
+   "ok": true,
+   "more": "drums 0.31, keys 0.24"
+  },
+  {
+   "name": "every jam comes together",
+   "ok": true,
+   "more": "0 of 4 stayed alone"
+  },
+  {
+   "name": "a loop over a jam goes on its beat",
+   "ok": true,
+   "more": "{\"rate\":110.00000000000001,\"off\":0}"
+  },
+  {
+   "name": "and right as a jam starts",
+   "ok": true,
+   "more": "1.1102230246251565e-15"
+  },
+  {
+   "name": "and it stops",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "everything measured is on the map",
+   "ok": true,
+   "more": "kick 5, bass 5, hat 5, keys 10, snare 5, perc 5"
+  },
+  {
+   "name": "dots keep their distance",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "every island is on screen",
+   "ok": true,
+   "more": "930 x 676"
+  },
+  {
+   "name": "clicking a bubble goes in",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "clicking a dot picks that dot",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "and plays it",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "similar finds its own kind",
+   "ok": true,
+   "more": "kick 3.wav, kick 1.wav, kick 2.wav, kick 5.wav, bass G.wav"
+  },
+  {
+   "name": "a pitched sound isn't like a drum",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "the map survives a graphics reset",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "clicking space lets go",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "recentre",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "matches",
+   "ok": true,
+   "more": "drum loop 110bpm.wav, drum loop 105bpm.wav, synth loop 105bpm Fm.wav"
+  },
+  {
+   "name": "stretch makes the right length",
+   "ok": true,
+   "more": "4.80 s to 3.84 s"
+  },
+  {
+   "name": "convert runs only when asked",
+   "ok": true,
+   "more": "{\"type\":\"done\",\"stats\":{\"made\":1,\"had\":0,\"failed\":0},\"free\":99827662848}"
+  },
+  {
+   "name": "a frame is quick",
+   "ok": true,
+   "more": "0.1 ms"
+  },
+  {
+   "name": "a type you set",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "stays when the file gets renamed",
+   "ok": true,
+   "more": "{\"in\":true,\"sound\":\"fx\",\"scanning\":false,\"gone\":1}"
+  },
+  {
+   "name": "a missing file steps aside",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "settings are kept",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "no errors on the page",
+   "ok": true,
+   "more": ""
+  }
+ ]
+}

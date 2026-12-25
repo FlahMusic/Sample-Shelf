@@ -1,0 +1,47 @@
+ok    opens
+ok    a damaged shelf comes back from its copy
+ok    scan finds every sound · 36 in 31 s
+ok    a broken file is only marked
+ok    scan writes no audio
+ok    sounds told apart
+ok    loop tempos · 10
+ok    search
+ok    arrows start at the first result
+ok    hidden sounds let go of · 0
+ok    back to the last one played
+ok    the next one is ready
+ok    clear also clears the search
+ok    a cell you type in stays
+ok    and keeps what you typed
+ok    undo
+ok    no made-up keys on drum loops
+ok    a slow file still plays when the last sound ends
+ok    hold keeps a loop under the next · {"rate":0.9090909090909091,"off":4.440892098500626e-16,"decks":true}
+ok    and lets go
+ok    jam · {"bpm":105,"key":{"root":"G","scale":"minor"},"parts":[{"k":"drums","n":"drum loop 105bpm.wav","beats":8,"secs":4.571416666666667,"from":0},{"k":"keys","n":"synth loop 110bpm Gm.wav","beats":8,"secs":4.571416666666667,"from":16}],"chips":2}
+ok    jam makes a sound · drums 0.58, keys 0.39
+ok    every jam comes together · 0 of 4 stayed alone
+ok    a loop over a jam goes on its beat · {"rate":90,"off":0}
+ok    and right as a jam starts · 1.3322676295501878e-15
+ok    and it stops
+ok    everything measured is on the map · kick 5, bass 5, hat 5, keys 10, snare 5, perc 5
+ok    dots keep their distance
+ok    every island is on screen · 930 x 676
+ok    clicking a bubble goes in
+ok    clicking a dot picks that dot
+ok    and plays it
+ok    similar finds its own kind · kick 3.wav, kick 1.wav, kick 2.wav, kick 5.wav, bass G.wav
+ok    a pitched sound isn't like a drum
+ok    the map survives a graphics reset
+ok    clicking space lets go
+ok    recentre
+ok    matches · drum loop 110bpm.wav, drum loop 105bpm.wav, synth loop 105bpm Fm.wav
+ok    stretch makes the right length · 4.80 s to 3.84 s
+ok    convert runs only when asked · {"type":"done","stats":{"made":1,"had":0,"failed":0},"free":101100478464}
+ok    a frame is quick · 0.2 ms
+ok    a type you set
+ok    stays when the file gets renamed · {"in":true,"sound":"fx","scanning":false,"gone":1}
+ok    a missing file steps aside
+ok    settings are kept
+ok    no errors on the page
+all good
