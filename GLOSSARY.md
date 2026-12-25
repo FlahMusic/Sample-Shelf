@@ -83,6 +83,10 @@ _Avoid_: normalise
 Keeping one loop going while you play others over it, at its tempo and on its beat.
 _Avoid_: pin, layer
 
+**Jam**:
+Loops from the shelf playing together in one tempo and key, one per part (drums, bass, keys, vocal).
+_Avoid_: mix, song, arrangement
+
 **Favourite**:
 A sample you starred.
 _Avoid_: shortlist, like

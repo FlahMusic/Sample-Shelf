@@ -68,7 +68,16 @@
     const lp = (s) => state.all.find((r) => r.name.startsWith(s));
     await play(lp('synth loop 100'), { toggle: false }); await hold(); await play(lp('drum loop 110'), { toggle: false }); await until(() => held && live, 5);
     check('hold keeps a loop under the next', held && live && held.deck !== live.deck && Math.abs(live.rate - 100 / 110) < 1e-6, JSON.stringify({ held: held && held.rec.name, live: live && live.rec.name, rate: live && live.rate, to: targetBpm(), decks: decks.length, ctx: ctx.state, says: $('#status').textContent }));
-    letHeld(); stop(); setAnchor(dot.r); await play(dot.r, { toggle: false });
+    letHeld(); stop();
+    // a jam: drums first, the rest on the beat, all of one length to the bar
+    await startJam();
+    await until(() => jam && jam.parts.size >= 2 && [...jam.parts.values()].every((p) => p.level > 0.03), 40);
+    const j = jam && [...jam.parts.values()];
+    check('jam', j && j.length >= 2 && j.every((p) => p.level > 0.03 && p.from % 4 === 0 && Math.abs(p.buf.duration - (p.beats * 60) / jam.bpm) < 0.06), j && j.map((p) => `${p.rec.name} ${p.level.toFixed(2)}`).join(', '));
+    const off = [...document.querySelectorAll('#jam, #jam *')].filter((el) => { const b = el.getBoundingClientRect(); return b.width && (b.left < 0 || b.right > innerWidth + 1); });
+    check('its bar fits', !off.length && !!document.querySelector('.part'), off.length);
+    await stage('jam', 2500);
+    stopJam(); setAnchor(dot.r); await play(dot.r, { toggle: false });
     await stage('pick', 2500);
     const loop = state.all.find((r) => r.name.startsWith('synth loop 100'));
     const got = await window.shelf.render(loop.id, 'test', { rate: 1.25, semis: 3, formant: false, drums: false });

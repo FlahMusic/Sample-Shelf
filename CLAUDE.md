@@ -47,6 +47,7 @@ current task: read `HANDOFF-sound-map.md` first. it has the plan, the open quest
 - `lib/keys.js`, `lib/classify.js`: shared helpers (node + window)
 - `lib/beats.js` (beat model input + onnx), `lib/tempo.js` (bpm from its beats): tempo detection
 - `lib/spread.js`: where every sound sits on the map: islands (type) > bubbles (up to 36 alike) > dots. runs in the window
+- `renderer/jam.js`: the jam. picks loops that fit, listens to each first (on the beat? in the key?), one shared clock. drawn on the map by `drawJam`
 - `renderer/`: ui. frutiger aero after dark (flah's pick): azure, aqua, lime, glossy see-through glass over a still scene (`aero.webp`), michroma. flah hates white, near-black and one flat colour ("all same dark green is boring af"). no clutter / hint text. options go in the settings panel. nothing in map.js may walk every dot per frame or mouse move (that was the lag)
 - `test/`: `electron test/smoke.js [out]` runs the whole app hidden on made-up sounds. `MODELS` = a folder with the models, `SHELF` = a packed app.asar, `EACH=5` = quicker. look at the screenshots too: a white map once passed every check
 - `docs/`: map visual target + sound-map prototype

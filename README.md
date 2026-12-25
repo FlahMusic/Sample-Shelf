@@ -59,6 +59,7 @@ the bar at the bottom: click the waveform to play from there. drag the name (or 
 - **transpose**: -12 to +12 semitones on everything, on top of the key lock. drag up / down, double-click = 0
 
 - **hold** (the two arrows, or H): the loop that's playing keeps going while you try others over it. loops you pick meanwhile play at its tempo, on its beat, and drag out like that. press it again to let go
+- **jam** (or J): your own loops playing together, picked to fit: drums first, then bass, keys and vocals come in on the bar, all in one tempo and key. every 8 bars one part changes. click a part = it stays, its arrow = another one, drag it (or the button at the end for all of them) into your daw. it picks from what's shown, starts from the loop that's playing, and follows the bpm lock, key lock and transpose
 
 teal = changed. the small number under it is what it was. a bpm that was detected at half or double: right-click → half / double bpm. a wrong key: double-click it. a wrong sound (a kick filed as fx): right-click → sound. your fixes, stars and tags stay through rescans, also when a file gets moved or renamed. ctrl+z takes back the last change.
 
@@ -75,7 +76,7 @@ the shelf file (`shelf.json`) gets copied to `shelf.json.bak` at every start. if
 `kick` `-vocal` `bpm:120` `bpm:120-128` `bpm:>140` `key:Am` `key:F#` `scale:minor` `tag:dark` `ext:audioloop` `len:<2`
 
 ## keys
-space play/stop · enter from the top · esc stop · arrows / page up/down / home / end move · ← → back / forward through what you played · H hold · ctrl+z undo · T tag selected · F star selected · double-click bpm/key to fix · alt-click tag to remove · drag rows into your DAW · right-click: show in explorer, loop/one-shot, sound, tags, set major/minor, transposing, remove · delete removes selected
+space play/stop · enter from the top · esc stop · arrows / page up/down / home / end move · ← → back / forward through what you played · H hold · J jam · ctrl+z undo · T tag selected · F star selected · double-click bpm/key to fix · alt-click tag to remove · drag rows into your DAW · right-click: show in explorer, loop/one-shot, sound, tags, set major/minor, transposing, remove · delete removes selected
 
 words used in the app: see GLOSSARY.md
 

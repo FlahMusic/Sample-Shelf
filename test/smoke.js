@@ -111,6 +111,19 @@ async function run() {
   await key('Escape'); await key('Escape');
   check('and lets go', await ev('!held && !live'));
 
+  // jam: the parts come in on the beat, in one tempo and key, and it stops
+  await ev('startJam()');
+  await until('jam && jam.parts.size >= 2', 40);
+  const j = await ev("jam && { bpm: jam.bpm, key: jam.key, parts: [...jam.parts.values()].map((p) => ({ k: p.kind, n: p.rec.name, beats: p.beats, secs: p.buf.duration, from: p.from })), chips: document.querySelectorAll('#jam .part').length }");
+  check('jam', !!j && j.parts.length >= 2 && j.chips === j.parts.length && j.parts.every((p) => p.from % 4 === 0 && Math.abs(p.secs - (p.beats * 60) / j.bpm) < 0.06), JSON.stringify(j));
+  check('jam makes a sound', await until("[...jam.parts.values()].filter((p) => p.level > 0.05).length >= 2", 25), await ev("[...jam.parts.values()].map((p) => p.kind + ' ' + p.level.toFixed(2)).join(', ')"));
+  await ev("setMode('map')"); await sleep(1200); await shot('jam');
+  await ev("play(state.all.find((r) => r.name === 'drum loop 90bpm.wav'), { toggle: false })"); await sleep(500);
+  const over = await ev('live && { rate: live.rate * live.rec.bpm, off: (() => { const t = ctx.currentTime + 0.5, a = (posAt(live, t) * live.rec.bpm / 60) % 1, b = beatAt(jam, t) % 1, d = Math.abs(a - b); return Math.min(d, 1 - d); })() }');
+  check('a loop over a jam goes on its beat', over && Math.abs(over.rate - j.bpm) < 0.01 && over.off < 0.03, JSON.stringify(over));
+  await key('Escape'); await key('Escape');
+  check('and it stops', await ev("!jam && !live && document.querySelector('#jam').hidden"));
+  await ev("setMode('list')");
   await ev("setMode('map')"); await sleep(900);
   check('everything measured is on the map', (await ev('map.pts.length')) === N, await ev("map.isles.map((i) => i.sound + ' ' + i.n).join(', ')"));
   check('dots keep their distance', await ev('(() => { let m = 9; for (const c of map.cells) for (const a of c.pts) for (const b of c.pts) if (a !== b) m = Math.min(m, Math.hypot(a.cx - b.cx, a.cz - b.cz)); return m > 0.17; })()'));
