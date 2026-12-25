@@ -1,0 +1,54 @@
+2026-12-25 05:43:16.618 App[19086:58611] DiskCookieStorage changing policy from 2 to 0, cookie file: file:///Users/runner/Library/Developer/CoreSimulator/Devices/8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F/data/Containers/Data/Application/3512D5EB-F9EC-448E-8FC1-7FA6DD54EA5B/Library/Cookies/com.flahmusic.sampleshelf.binarycookies
+⚡️  Loading app at capacitor://localhost...
+⚡️  WebView loaded
+⚡️  [log] - ok    opens · 402 x 874
+⚡️  WebView loaded
+⚡️  [log] - ok    starts by asking for a folder
+⚡️  [log] - STAGE start
+⚡️  [log] - NOW 5 s opening · 0 heard, scanning false, map null
+⚡️  [log] - NOW 10 s opening · 0 heard, scanning false, map null
+⚡️  [log] - NOW 15 s opening · 0 heard, scanning false, map null
+⚡️  [log] - ok    scan finds every sound · 37 in 4 s · 
+⚡️  [log] - ok    a broken file is only marked
+⚡️  [log] - ok    mp3 and flac · 0.90, 0.94
+⚡️  [log] - ok    loop tempos · 10
+⚡️  [log] - STAGE list
+⚡️  [log] - NOW 20 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - NOW 25 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - NOW 30 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - ok    rows show
+⚡️  [log] - NOW 35 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - STAGE map
+⚡️  [log] - NOW 40 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - NOW 45 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - NOW 50 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - ok    everything measured is on the map · kick 5, bass 5, hat 5, keys 12, perc 5, snare 5
+⚡️  [log] - ok    tapping a bubble goes in
+⚡️  [log] - ok    tapping a dot picks that dot · kick 3.wav
+⚡️  [log] - ok    and plays it · running
+⚡️  [log] - ok    live stretcher
+⚡️  [log] - ok    similar finds its own kind · kick 2.wav, kick 4.wav, kick 5.wav, kick 1.wav
+⚡️  [log] - ok    hold keeps a loop under the next · {"held":"synth loop 100bpm Em.wav","live":"drum loop 110bpm.wav","rate":0.9090909090909091,"to":100,"decks":3,"ctx":"running","says":"done · 37 added · 1 couldn't be read"}
+⚡️  [log] - NOW 55 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - NOW 60 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - ok    jam · drum loop 100bpm.wav 0.48, synth loop 110bpm Gm.wav 0.21
+⚡️  [log] - ok    its bar fits · 0
+⚡️  [log] - STAGE jam
+⚡️  [log] - NOW 65 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - NOW 70 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - NOW 75 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - STAGE pick
+⚡️  [log] - NOW 80 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - NOW 85 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - NOW 90 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - ok    stretch makes the right length · 4.80 s to 3.84 s
+⚡️  [log] - ok    the shelf is saved · 38
+⚡️  [log] - ok    nothing hangs off the screen
+⚡️  [log] - ok    a frame is quick · 0.0 ms
+⚡️  [log] - STAGE settings
+⚡️  [log] - NOW 95 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - NOW 100 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - NOW 105 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - ok    no errors on the page
+⚡️  [log] - SELFTEST {"agent":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148","secs":109,"bad":0,"results":[{"name":"opens","ok":true,"more":"402 x 874"},{"name":"starts by asking for a folder","ok":true,"more":""},{"name":"scan finds every sound","ok":true,"more":"37 in 4 s · "},{"name":"a broken file is only marked","ok":true,"more":""},{"name":"mp3 and flac","ok":true,"more":"0.90, 0.94"},{"name":"loop tempos","ok":true,"more":"1
+⚡️  [log] - STAGE done

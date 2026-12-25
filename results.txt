@@ -1,0 +1,22 @@
+ok    opens · 402 x 874
+ok    starts by asking for a folder
+ok    scan finds every sound · 37 in 4 s · 
+ok    a broken file is only marked
+ok    mp3 and flac · 0.90, 0.94
+ok    loop tempos · 10
+ok    rows show
+ok    everything measured is on the map · kick 5, bass 5, hat 5, keys 12, perc 5, snare 5
+ok    tapping a bubble goes in
+ok    tapping a dot picks that dot · kick 3.wav
+ok    and plays it · running
+ok    live stretcher
+ok    similar finds its own kind · kick 2.wav, kick 4.wav, kick 5.wav, kick 1.wav
+ok    hold keeps a loop under the next · {"held":"synth loop 100bpm Em.wav","live":"drum loop 110bpm.wav","rate":0.9090909090909091,"to":100,"decks":3,"ctx":"running","says":"done · 37 added · 1 couldn't be read"}
+ok    jam · drum loop 100bpm.wav 0.48, synth loop 110bpm Gm.wav 0.21
+ok    its bar fits · 0
+ok    stretch makes the right length · 4.80 s to 3.84 s
+ok    the shelf is saved · 38
+ok    nothing hangs off the screen
+ok    a frame is quick · 0.0 ms
+ok    no errors on the page
+all good
