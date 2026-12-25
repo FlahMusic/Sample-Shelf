@@ -17,6 +17,7 @@
 
 <div id="filters">
   <button id="treeBtn" class="icon" title="folders"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.2h8.5A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg></button>
+  <button id="jamBtn" class="btn" title="your loops, playing together (j)">jam</button>
   <div id="kindSeg" class="seg"><button data-v="all" class="on">all</button><button data-v="loop">loops</button><button data-v="oneshot">one-shots</button></div>
   <button id="fFav" class="flt" title="favourites (f)">★</button>
   <button id="keyBtn" class="flt">key</button>
@@ -86,6 +87,11 @@
 </main>
 </div>
 
+<div id="jam" hidden>
+  <div id="jamNow"></div><div id="jamParts"></div>
+  <div id="jamAll" draggable="true" title="drag all of it into your daw, a file for each part"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11M8 10.5l4 4 4-4M4 17v3h16v-3"/></svg></div>
+</div>
+
 <div id="player">
   <button id="pp" title="play / stop (space)">▶</button>
   <div id="pinfo" draggable="true" title="drag into your daw">
@@ -129,6 +135,7 @@
     <div class="keys">
       <kbd>space</kbd><span>play / stop</span>
       <kbd>r</kbd><span>random</span>
+      <kbd>j</kbd><span>jam</span>
       <kbd>f</kbd><span>favourite</span>
       <kbd>t</kbd><span>tag</span>
       <kbd>s</kbd><span>solo on the map</span>
@@ -185,5 +192,6 @@
 <script src="../node_modules/signalsmith-stretch/SignalsmithStretch.js"></script>
 <script src="app.js"></script>
 <script src="map.js"></script>
+<script src="jam.js"></script>
 </body>
 </html>

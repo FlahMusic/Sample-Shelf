@@ -659,7 +659,7 @@ function drawMap() {
     if (lastMouse) { const e = lastMouse; lastMouse = null; hover(e); }
     const a = stepAnim(now), b = stepTween(now), c = stepGlide(now);
     paint(now);
-    if (a || b || c || map.solo || map.flaring) drawMap(); else lastFrame = 0;
+    if (a || b || c || map.solo || map.flaring || jam) drawMap(); else lastFrame = 0;
   });
 }
 let pxScale = 1; // css px per world unit at distance 1
@@ -842,6 +842,7 @@ function paint(now = performance.now()) {
   }
   const pp = state.playingId && at(state.byId.get(state.playingId));
   if (pp) { g2.strokeStyle = HOT; g2.lineWidth = 1.5; g2.setLineDash([3, 3]); g2.beginPath(); g2.arc(pp.sx, pp.sy, radiusOf(pp) + 12, 0, Math.PI * 2); g2.stroke(); g2.setLineDash([]); }
+  drawJam(g2, at);
   const hv = map.hover && at(map.hover);
   if (hv) {
     const R = radiusOf(hv) + 4;

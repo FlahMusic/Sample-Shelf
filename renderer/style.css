@@ -130,6 +130,22 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height:
 .radar { width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle at 42% 30%, #fff 0 6%, transparent 18%), radial-gradient(circle, #6ff3d9 0, #2fcbae 26%, #0b8f7c 39%, transparent 40%), var(--ring); box-shadow: 0 14px 34px rgba(7, 24, 32, .3); }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* ---------- jam: a chip a part, each glowing as loud as it plays ---------- */
+#jamBtn { height: 26px; padding: 0 16px; border-radius: 13px; font: 400 11px/1 var(--wide); }
+#jamBtn.on { background: var(--gel); color: #04302a; }
+#jam { display: flex; align-items: center; gap: 12px; height: 44px; margin: 10px 12px 0; padding: 0 8px 0 22px; border-radius: 22px; background: var(--glass); box-shadow: var(--shell); flex: none; }
+#jam[hidden] { display: none; }
+#jamNow { font: 400 12px/1 var(--wide); color: var(--hott); white-space: nowrap; min-width: 96px; }
+#jamParts { display: flex; gap: 10px; flex: 1; min-width: 0; }
+.part { --l: 0; position: relative; display: flex; align-items: center; gap: 9px; flex: 1 1 0; min-width: 0; max-width: 300px; height: 30px; padding: 0 4px 0 12px; border-radius: 15px; background: var(--screen); box-shadow: var(--sunk); cursor: grab; }
+.part i { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--c); box-shadow: 0 0 calc(4px + var(--l) * 16px) calc(var(--l) * 5px) var(--c); }
+.part span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.part button { display: grid; place-items: center; width: 24px; height: 24px; flex: none; color: var(--soft); border-radius: 50%; }
+.part button:hover { color: var(--ink); }
+.part.keep { box-shadow: inset 0 0 0 1.5px var(--hott); }
+.part.busy button svg { animation: spin 1s linear infinite; }
+#jamAll { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--chrome); color: var(--ink); cursor: grab; }
+
 /* ---------- player ---------- */
 #player { display: grid; grid-template-columns: 64px minmax(110px, 26vw) minmax(80px, 1fr) 84px 84px 84px 30px 30px 84px; align-items: center; gap: 16px; height: 88px; margin: 10px 12px 12px; padding: 0 26px 0 12px; border-radius: 44px; background: linear-gradient(180deg, rgba(116, 184, 216, .82) 0, rgba(50, 116, 156, .8) 34%, rgba(14, 62, 100, .84) 51%, rgba(18, 82, 116, .82) 70%, rgba(44, 142, 146, .8) 100%); box-shadow: inset 0 1px 0 rgba(214, 242, 242, .35), inset 0 -1px 0 rgba(190, 230, 232, .14), 0 0 0 1px rgba(9, 28, 36, .45), 0 12px 30px rgba(7, 24, 32, .4); flex: none; }
 /* a chrome ring that turns while it plays, with a gel button in it */

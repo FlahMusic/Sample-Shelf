@@ -139,8 +139,8 @@ function startDeck(r, buf, keepPos, at) {
   if (at != null) input0 = Math.max(0, Math.min(at, buf.duration - 0.01));
   else if (keepPos && live) input0 = posAt(live, t0);
   // in-time swap: at one tempo, the next loop picks up on the beat the held one (or the last one) is on
-  else if (loop && r.bpm && targetBpm() && (held || (live && live.loop)) && (held || live).rec.bpm) {
-    const on = held || live, beats = posAt(on, t0) * on.rec.bpm / 60;
+  else if (loop && r.bpm && targetBpm() && (held || jamClock() || (live && live.loop)) && (held || jamClock() || live).rec.bpm) {
+    const on = held || jamClock() || live, beats = posAt(on, t0) * on.rec.bpm / 60;
     const newBeats = buf.duration * r.bpm / 60;
     input0 = (beats % newBeats) * 60 / r.bpm;
   }
@@ -218,7 +218,7 @@ $('#hold').addEventListener('click', hold);
 // nothing playing for a while: suspend so the two stretch nodes stop using cpu
 function idleLater() {
   clearTimeout(idleTimer);
-  idleTimer = setTimeout(() => { if (!live && !held && ctx) ctx.suspend(); }, 5000);
+  idleTimer = setTimeout(() => { if (!live && !held && !jam && ctx) ctx.suspend(); }, 5000);
 }
 
 // ---------- formatting ----------
@@ -625,8 +625,8 @@ $('#treeBtn').addEventListener('click', () => {
 // ---------- even volume: every sound at about the same loudness ----------
 // the loudest 50 ms of the sound goes to about -16 dBFS rms, never past full scale, at most 4x up or down
 const evenCache = new WeakMap();
-function evenGain(buf) {
-  if (!state.prefs.even) return 1;
+const evenGain = (buf) => (state.prefs.even ? loudness(buf) : 1);
+function loudness(buf) {
   let g = evenCache.get(buf);
   if (g) return g;
   const ch = [];
@@ -682,8 +682,8 @@ function select(i, e) {
   render();
 }
 
-// the tempo loops play at: the bpm lock's, else the held loop's
-const targetBpm = () => (state.prefs.sync ? state.prefs.syncBpm : held ? held.rec.bpm || null : null);
+// the tempo loops play at: the bpm lock's, else the held loop's, else the jam's
+const targetBpm = () => (state.prefs.sync ? state.prefs.syncBpm : held ? held.rec.bpm || null : jamClock() ? jam.bpm : null);
 function rateFor(r) {
   const to = targetBpm();
   if (!to || r._kind !== 'loop' || !r.bpm) return 1;
@@ -737,7 +737,7 @@ function nowText(r) {
 function stop() {
   playToken++;
   if (live) { fadeOut(live, ctx.currentTime); live = null; idleLater(); }
-  state.playingId = null; $('#pp').textContent = '▶'; document.body.classList.remove('playing'); render(); drawWave();
+  state.playingId = null; $('#pp').textContent = jam ? '■' : '▶'; document.body.classList.toggle('playing', !!jam); render(); drawWave();
   if (state.mode === 'map') renderSide();
 }
 // at: seconds into the file to start from (seek, or 0 = from the top, no in-time swap)
@@ -863,7 +863,7 @@ async function dragOut(recs) {
     if (!mouseDown && !PHONE) { setStatus('ready. drag it again'); return; }
     setStatus('');
   }
-  stop(); letHeld();
+  stop(); letHeld(); if (!PHONE) stopJam();
   mouseDown = false; // windows takes the mouse from here, the mouseup never comes back
   window.shelf.drag(files);
 }
@@ -929,7 +929,7 @@ function queueProcessed() {
   procTimer = setTimeout(() => {
     const ids = [state.playingId, ...[...state.sel].slice(0, 12)];
     const todo = [...new Set(ids)].map((id) => state.byId.get(id)).map((r) => [r, wantProcessed(r)]).filter(([, w]) => w);
-    window.shelf.renderKeep([...todo.map(([, w]) => w.key), ...dragKeys]);
+    window.shelf.renderKeep([...todo.map(([, w]) => w.key), ...dragKeys, ...jamWants()]);
     // the newest ask renders first, so the most wanted one goes last
     for (const [r, w] of todo.reverse()) {
       if (procCache.has(w.key) || procFailed.has(w.key)) continue;
@@ -1260,7 +1260,7 @@ dragNumber($('#kPitch'), {
 });
 // bpm or key lock changed: the playing loop follows without restarting
 function retime() {
-  retimeHeld();
+  retimeHeld(); retuneJam();
   const r = state.playingId && state.byId.get(state.playingId);
   queueProcessed();
   if (r) nowText(r); // may still be loading; startDeck picks up the new settings then
@@ -1397,7 +1397,7 @@ wave.addEventListener('mousedown', (e) => {
   if (live && live.rec === last.rec) startDeck(last.rec, last.buf, false, at);
   else play(last.rec, { toggle: false, at });
 });
-$('#pp').addEventListener('click', () => { if (state.playingId) stop(); else play(last ? last.rec : state.view[state.cursor]); });
+$('#pp').addEventListener('click', () => { if (state.playingId) stop(); else if (jam) stopJam(); else play(last ? last.rec : state.view[state.cursor]); });
 $('#vol').addEventListener('input', (e) => {
   state.prefs.volume = +e.target.value;
   if (master) master.gain.setTargetAtTime(state.prefs.volume ** 2, ctx.currentTime, 0.02);
@@ -1674,7 +1674,7 @@ document.addEventListener('keydown', (e) => {
     if (document.activeElement === $('#q') && $('#q').value) { $('#q').value = ''; refilter(); return; }
     if (typing) { document.activeElement.blur(); return; }
     if (!$('#settings').hidden) { openSettings(false); return; }
-    if (!open.length) { if (live) stop(); else letHeld(); }
+    if (!open.length) { if (live) stop(); else if (held) letHeld(); else stopJam(); }
     return;
   }
   // tabbed onto a button or a tick: space and enter press it
@@ -1697,9 +1697,10 @@ document.addEventListener('keydown', (e) => {
   }
   if (typing) { if (e.key === 'Enter') document.activeElement.blur(); return; }
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); walk(e.key === 'ArrowLeft' ? -1 : 1); return; }
-  if (e.key === ' ') { e.preventDefault(); play(state.view[state.cursor] || current()); }
+  if (e.key === ' ') { e.preventDefault(); if (jam && !state.playingId) stopJam(); else play(state.view[state.cursor] || current()); }
   else if (e.key === 'Enter') { e.preventDefault(); play(state.view[state.cursor], { toggle: false, at: 0 }); }
   else if (e.key.toLowerCase() === 'h' && !addKey(e)) { e.preventDefault(); hold(); }
+  else if (e.key.toLowerCase() === 'j' && !addKey(e)) { e.preventDefault(); toggleJam(); }
   else if (e.key.toLowerCase() === 't') { e.preventDefault(); openTagger(); }
   else if (e.key.toLowerCase() === 'f' && !addKey(e)) { e.preventDefault(); favSelected(); }
   // a mac's delete key is backspace
