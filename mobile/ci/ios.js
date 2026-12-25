@@ -8,7 +8,7 @@ const t0 = Date.now();
 // every step has a time limit, and says when it ran: a simulator can hang for good
 const sim = (...a) => {
   const note = (s) => fs.appendFileSync(path.join(out, 'steps.txt'), `${((Date.now() - t0) / 1000).toFixed(0)} s  ${a[0]} ${s}\n`);
-  try { const r = execFileSync('xcrun', ['simctl', ...a], { encoding: 'utf8', maxBuffer: 1e8, timeout: a[0] === 'bootstatus' ? 600e3 : 90e3 }); note('ok'); return r; } catch (e) { note('FAIL ' + e.message.slice(0, 200)); throw e; }
+  try { const r = execFileSync('xcrun', ['simctl', ...a], { encoding: 'utf8', maxBuffer: 1e8, timeout: { bootstatus: 600e3, install: 400e3 }[a[0]] || 120e3 }); note('ok'); return r; } catch (e) { note('FAIL ' + e.message.slice(0, 200)); throw e; }
 };
 const phones = Object.entries(JSON.parse(sim('list', 'devices', 'available', '-j')).devices).filter(([os]) => os.includes('iOS')).sort(([a], [b]) => b.localeCompare(a, undefined, { numeric: true })).flatMap(([os, l]) => l.filter((d) => d.name.startsWith('iPhone')).map((d) => ({ ...d, os })));
 const dev = phones[0];
