@@ -65,7 +65,7 @@ async function run() {
   const t0 = Date.now();
   await ev('window.shelf.scan({})');
   const N = list.length;
-  const tell = setInterval(() => ev("state.all.length + ' in, ' + state.all.filter((r) => r.mx != null).length + ' placed, scanning ' + state.scanning + ', ' + map.progress + ' ' + $('#progLabel').textContent").then((x) => console.log('      ' + x)).catch(() => {}), 8000);
+  const tell = setInterval(() => ev("state.all.length + ' in, ' + state.all.filter((r) => r.mx != null).length + ' placed, scanning ' + state.scanning + ', ' + map.progress + ' ' + $('#progLabel').textContent + ' · ' + $('#status').textContent").then((x) => console.log('      ' + x)).catch(() => {}), 8000);
   await until(`state.all.length >= ${N}`, 90);
   await until(`!state.scanning && !map.progress && state.all.filter((r) => r.mx != null).length >= ${N}`, 200);
   clearInterval(tell);
