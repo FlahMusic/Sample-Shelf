@@ -8,6 +8,22 @@ double-click `start.bat`. first run installs stuff (needs node.js from nodejs.or
 ## installer
 `npm run dist` makes `dist\sample shelf Setup <version>.exe`. copy that one file to any windows pc and run it. no node needed. it's a normal setup: welcome, folder, shortcuts, finish. installs to `C:\Program Files\sample shelf`, so windows asks for permission first. windows warns about it the first time ("windows protected your pc") because it isn't signed: more info → run anyway.
 
+## where things live
+| | |
+|---|---|
+| `dist` | the installer, windows only. always just the newest one |
+| `start.bat` / `start.command` | run it without installing (windows / mac) |
+| `main.js`, `preload.js` | the window, your shelf file, dragging |
+| `lib` | scanning, bpm, key, sound types, stretching |
+| `renderer` | everything you see: list, map, stars, jam |
+| `mobile` | the android and iphone app |
+| `test` | the automatic test |
+| `docs` | the words used in the app, and the history of what was built and why |
+| `build` | the icon and setup pictures |
+
+the mac folder is a copy, made by `sync-mac.js`: change things in the windows folder only. `node_modules` is downloaded stuff, `npm install` brings it back.
+your shelf is saved in `%APPDATA%\sample-shelf` (windows). stretched loops you dragged out are in `Music\Sample Shelf`.
+
 ## what it does
 - scans the folders you pick in **settings** (the cog, top right). add a whole drive (like `D:\`) to scan all of it. skips Windows, recycle bin, system folders
 - untick a folder to hide its files (nothing gets deleted, scans skip it). tick it again and they're back. the trash icon takes the folder and its files off the shelf
@@ -84,7 +100,7 @@ the shelf file (`shelf.json`) gets copied to `shelf.json.bak` at every start. if
 ## keys
 space play/stop · enter from the top · esc stop · arrows / page up/down / home / end move · ← → back / forward through what you played · H hold · J jam · S stars · ctrl+z undo · T tag selected · F star selected · double-click bpm/key to fix · alt-click tag to remove · drag rows into your DAW · right-click: show in explorer, loop/one-shot, sound, tags, set major/minor, transposing, remove · delete removes selected
 
-words used in the app: see GLOSSARY.md
+words used in the app: see `docs/glossary.md`
 
 ## phone
 `mobile/` is the android and iphone app: same map, list and stretch engine. pick a folder and it reads your sounds where they are. share a sound (or a stretched loop) to any other app. on a phone, sounds get told apart by simple spectrum numbers instead of the sound model.
