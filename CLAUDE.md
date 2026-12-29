@@ -2,10 +2,10 @@
 
 electron app (windows 11) that scans flah's sample folders where they are (never copies), sorts by bpm/key/type, previews, and drags wavs into his daw (fender studio pro 8, formerly studio one).
 
-current task: read `HANDOFF-sound-map.md` first. it has the plan, the open questions for flah, and what's verified vs not.
+history: `docs/handoff.md` has every round up to 0.5.0, flah's decisions and what's verified vs not. look things up there, it's not a to-do list. later rounds are in `git log`.
 
 ## how flah wants you to work
-- ask before assuming intent, architecture or requirements. ask the "ask flah" questions in the handoff before building those parts.
+- ask before assuming intent, architecture or requirements. the "ask flah" parts in the handoff were answered 2026-11-02.
 - simplest thing that works first. no unrequested abstractions or options.
 - don't touch code unrelated to the current task.
 - flag uncertainty out loud. check sources, never guess.
@@ -51,7 +51,7 @@ current task: read `HANDOFF-sound-map.md` first. it has the plan, the open quest
 - `renderer/stars.js`: the stars page: constellations of what goes with a sound. lays them out (no label on another), clicks go through `joinJam` in jam.js
 - `renderer/`: ui. frutiger aero after dark (flah's pick): azure, aqua, lime, glossy see-through glass over a still scene (`aero.webp`), michroma. flah hates white, near-black and one flat colour ("all same dark green is boring af"). no clutter / hint text. options go in the settings panel. nothing in map.js may walk every dot per frame or mouse move (that was the lag)
 - `test/`: `electron test/smoke.js [out]` runs the whole app hidden on made-up sounds. `MODELS` = a folder with the models, `SHELF` = a packed app.asar, `EACH=5` = quicker, `PART=stars` / `PART=rest` = half of it each, side by side. look at the screenshots too: a white map once passed every check
-- `docs/`: map visual target + sound-map prototype
+- `docs/`: `glossary.md` (the app's words), `handoff.md` (history). new notes go here, not in the main folder
 
 ## Team board
 Team board: read C:\flah-team\TEAM.md at the start of each pass. Before building something, check Reusable pieces and reuse it. At the end of each pass, add what you built that others could use, any tutorial worth sharing, replies to messages addressed to this project, and your open problems. Keep entries short and dated. Don't depend on tools another app installed; use the project's own maintained dependencies.

@@ -1,5 +1,7 @@
 # handoff: audio engine, sound map, audition, key/bpm lock, daw sync
 
+history, oldest first. the two prototype files it names (`map-examples.html`, `sound-map-prototype.js`) were deleted 2026-12-29, git still has them.
+
 for claude code. read this whole file first (and `CLAUDE.md` for how flah works), then ask flah the **ask flah** questions before building those parts. each one has a suggested default.
 
 ## what flah wants (his words, cleaned up)
