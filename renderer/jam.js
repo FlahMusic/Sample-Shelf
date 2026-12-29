@@ -1,11 +1,12 @@
-/* global state, Keys, engine, ctx, master, load, processed, stop, letHeld, held, current, hasKey, named, drum, clash, fmtBpm, fmtKey, fmtSemis, fmtKeyShown, setStatus, idleLater, colorOf, radiusOf, drawMap, render, retime, PHONE, mouseDown:writable */
+/* global state, Keys, engine, ctx, master, load, processed, stop, letHeld, held, current, hasKey, named, drum, clash, fmtBpm, fmtKey, fmtSemis, fmtKeyShown, setStatus, idleLater, colorOf, radiusOf, drawMap, render, retime, PHONE, decks, lead, SignalsmithStretch, BLOCK_MS, nowText, last:writable, syncSky, mouseDown:writable */
 // jam: loops off the shelf that fit each other, playing together as one tune that keeps changing. drums start right
-// away, the rest come in on a bar once they're stretched and moved into the key. every 8 bars one part changes
+// away, the rest come in on a bar once they're stretched and moved into the key. every 8 bars one part changes.
+// on the stars page you pick the parts yourself (j.sky): a star joins on the next beat, and any part can be muted
 const PARTS = ['drums', 'bass', 'keys', 'vocal'];
-const LEVEL = { drums: 0.85, bass: 0.7, keys: 0.5, vocal: 0.5 };
+const LEVEL = { drums: 0.85, bass: 0.7, keys: 0.5, vocal: 0.5, other: 0.5 };
 const COMES_IN = { drums: 0, bass: 8, keys: 16, vocal: 32 }; // beats
-let jam = null; // { bpm, key, t0, parts: Map(kind -> part), keep: Set(kind), recent: [], bus, timer }
-// part = { kind, rec, beats, buf, out (a render, or null = the file as it is), gain, an, srcs, next (beat), level }
+let jam = null; // { bpm, key, t0, sky, parts: Map(slot -> part), keep: Set(kind), recent: [], bus, timer }. slot = its kind, or the sound's id on the stars page
+// part = { kind, rec, beats, buf, out (a render, or null = the file as it is), semis, gain, an, srcs, next (beat), level, mute, by (semitones the live shifter adds) }
 
 // how many beats a loop really is, when it's a whole number of bars. its own tempo: a detected one is fine-tuned to that
 function barsOf(r) {
@@ -14,6 +15,7 @@ function barsOf(r) {
   if (beats < 4 || beats > 64 || Math.abs(b - beats) / beats > 0.012) return null;
   return { beats, bpm: r.bpmSrc === 'auto' ? (beats * 60) / r.duration : r.bpm };
 }
+const partsOf = (j) => [...j.parts.values()].sort((a, b) => PARTS.indexOf(a.kind) - PARTS.indexOf(b.kind));
 const partOf = (r) => (drum(r) ? 'drums' : PARTS.includes(r._sound) ? r._sound : null);
 // what a loop needs to go with the jam: speed, semitones, beats, and what that costs. null = too far off
 function fitJam(r, kind, j, any) {
@@ -110,17 +112,19 @@ async function hear(kind, j, keyOfIt) {
   return jam !== j || (kind === 'vocal' && low > 1) ? null : best;
 }
 const jamShift = () => state.prefs.transpose || 0;
+// the transpose moves the tune, not the drums under it
+const semisIn = (f, kind) => f.semis + (kind === 'drums' ? 0 : jamShift());
 async function makePart(r, kind, j, any) {
   const f = fitJam(r, kind, j, any);
   if (!f) return null;
-  const semis = f.semis + jamShift();
-  if (f.rate === 1 && !semis) return { kind, rec: r, beats: f.beats, buf: await load(r), out: null };
+  const semis = semisIn(f, kind);
+  if (f.rate === 1 && !semis) return { kind, rec: r, beats: f.beats, semis, buf: await load(r), out: null };
   const opts = { rate: f.rate, semis, formant: !!r._vocal, drums: !semis && kind === 'drums' };
   const sig = `rb3|${f.rate.toFixed(6)}|${semis}|${opts.formant ? 'f' : ''}${opts.drums ? 'd' : ''}|${r.mtime}`;
-  const key = kind === 'drums' || !j.key ? '' : fmtKey({ key: Keys.PITCHES[(((Keys.pitchClass(j.key.root) + jamShift()) % 12) + 12) % 12], scale: j.key.scale });
+  const key = kind === 'drums' || !j.key || !hasKey(r) ? '' : fmtKey({ key: Keys.PITCHES[(((Keys.pitchClass(j.key.root) + jamShift()) % 12) + 12) % 12], scale: j.key.scale });
   const w = { opts, sig, key: r.id + '|' + sig, label: [key, fmtBpm(j.bpm) + 'bpm'].filter(Boolean).join(' ') };
   j.wants.add(w.key);
-  try { const got = await processed(r, w); return got && { kind, rec: r, beats: f.beats, buf: got.buf, out: got }; } finally { j.wants.delete(w.key); }
+  try { const got = await processed(r, w); return got && { kind, rec: r, beats: f.beats, semis, buf: got.buf, out: got }; } finally { j.wants.delete(w.key); }
 }
 // its renders stay in line while other sounds get picked
 const jamWants = () => (jam ? [...jam.wants] : []);
@@ -133,13 +137,15 @@ const nextBar = (j, every = 4) => Math.max(0, Math.ceil((beatAt(j) + 0.35) / eve
 const jamClock = () => jam && jam.t0 != null && { t0: jam.t0, input0: 0, rate: 1, dur: Infinity, loop: true, rec: { bpm: jam.bpm } };
 
 function enter(j, p, beat) {
-  const old = j.parts.get(p.kind), t = timeOf(j, beat);
-  if (old) leave(old, t);
-  p.gain = ctx.createGain(); p.an = ctx.createAnalyser(); p.an.fftSize = 512;
+  p.slot = j.sky ? p.rec.id : p.kind;
+  const old = j.parts.get(p.slot), t = timeOf(j, beat);
+  if (old) { leave(old, t); p.mute = old.mute; }
+  p.gain = ctx.createGain(); p.cut = ctx.createGain(); p.dry = ctx.createGain(); p.an = ctx.createAnalyser(); p.an.fftSize = 512;
   p.gain.gain.value = loudness(p.buf) * LEVEL[p.kind];
-  p.gain.connect(p.an); p.an.connect(j.bus);
-  p.srcs = []; p.next = beat; p.level = 0; p.from = beat;
-  j.parts.set(p.kind, p);
+  p.cut.gain.value = p.mute ? 0 : 1;
+  p.dry.connect(p.gain); p.gain.connect(p.cut); p.cut.connect(p.an); p.an.connect(j.bus);
+  p.srcs = []; p.next = beat; p.level = 0; p.from = beat; p.by = 0;
+  j.parts.set(p.slot, p);
   j.recent.push(p.rec);
   while (j.recent.length > 80) j.recent.shift();
   tickJam(j); showJam();
@@ -148,7 +154,49 @@ function leave(p, t) {
   p.gain.gain.setValueAtTime(p.gain.gain.value, t);
   p.gain.gain.linearRampToValueAtTime(0, t + 0.012);
   for (const s of p.srcs) try { s.stop(t + 0.02); } catch { /* over already */ }
-  setTimeout(() => { p.gain.disconnect(); p.an.disconnect(); }, (t - ctx.currentTime) * 1000 + 300);
+  if (p.node) p.node.schedule({ active: false, output: t + 0.02 });
+  p.left = true;
+  setTimeout(() => { p.gain.disconnect(); p.an.disconnect(); if (p.node) { p.node.disconnect(); shifters.push(p.node); p.node = null; } }, (t - ctx.currentTime) * 1000 + 300);
+}
+// quiet, but it keeps its place: back in on the beat, right away
+function mutePart(slot, on) {
+  const j = jam, p = j && j.parts.get(slot);
+  if (!p) return;
+  p.mute = on ?? !p.mute;
+  p.cut.gain.setTargetAtTime(p.mute ? 0 : 1, ctx.currentTime, 0.008);
+  showJam();
+}
+// ---------- a transpose or a key is heard right away: a live shifter covers for a part until its render is made ----------
+const shifters = []; // idle ones. they never go away by themselves, so they get used again
+async function bend(j, to) {
+  if (!decks[0] || !decks[0].node) return;
+  await Promise.all([...j.parts.values()].map(async (p) => {
+    const f = fitJam(p.rec, p.kind, { ...to, bpm: j.bpm }, true);
+    if (!f || p.left) return;
+    const by = semisIn(f, p.kind) - p.semis;
+    if (by === p.by) return;
+    p.by = by;
+    if (by && !p.node) {
+      const node = shifters.pop() || await SignalsmithStretch(ctx).then(async (x) => { await x.configure({ blockMs: BLOCK_MS }); return x; });
+      if (p.left || jam !== j || p.node) { shifters.push(node); if (p.left || jam !== j) return; }
+      else {
+        p.node = node; p.wet = ctx.createGain(); p.wet.gain.value = 0;
+        node.connect(p.wet); p.wet.connect(p.gain);
+        node.dropBuffers();
+        node.addBuffers(Array.from({ length: p.buf.numberOfChannels }, (_, c) => p.buf.getChannelData(c)));
+        p.fresh = true;
+      }
+    }
+    if (!p.node) return;
+    const t = ctx.currentTime + lead, spb = 60 / j.bpm;
+    if (p.by && p.fresh) {
+      p.fresh = false;
+      const from = Math.max(t, timeOf(j, p.from));
+      p.node.schedule({ active: true, input: (beatAt(j, from) % p.beats) * spb, output: from, rate: 1, semitones: p.by, formantCompensation: !!p.rec._vocal, loopStart: 0, loopEnd: Math.min(p.buf.duration, p.beats * spb) });
+    } else if (p.by) p.node.schedule({ semitones: p.by, output: t });
+    else { p.fresh = true; p.node.schedule({ active: false, output: t + 0.08 }); }
+    for (const [g, v] of [[p.dry, p.by ? 0 : 1], [p.wet, p.by ? 1 : 0]]) g.gain.setTargetAtTime(v, t, 0.012);
+  }));
 }
 // every pass of a loop starts at its own spot on the beat, so nothing drifts apart however long it goes
 function tickJam(j) {
@@ -158,7 +206,7 @@ function tickJam(j) {
     while (p.next < until) {
       const at = p.next % p.beats, len = p.beats - at, t = timeOf(j, p.next), late = Math.max(0, ctx.currentTime - t);
       const s = ctx.createBufferSource(), g = ctx.createGain(), secs = len * spb;
-      s.buffer = p.buf; s.connect(g); g.connect(p.gain);
+      s.buffer = p.buf; s.connect(g); g.connect(p.dry);
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.002);
       g.gain.setValueAtTime(1, t + secs - 0.004); g.gain.linearRampToValueAtTime(0, t + secs);
       s.start(t + late, at * spb + late, secs - late);
@@ -172,11 +220,11 @@ function tickJam(j) {
     if (p.el) p.el.style.setProperty('--l', p.level.toFixed(2));
   }
   const bar = Math.floor(beatAt(j) / 32);
-  if (bar > j.turn) { j.turn = bar; evolve(j); }
+  if (bar > j.turn) { j.turn = bar; if (!j.sky) evolve(j); }
 }
 // one part makes way for another, on the next 8 bars. a kept one stays
 async function evolve(j) {
-  const free = PARTS.filter((k) => !j.keep.has(k)); // one that's missing gets another go
+  const free = PARTS.filter((k) => !j.keep.has(k) && !(j.parts.get(k) || {}).mute); // one that's missing gets another go
   if (!free.length || j.busy.size) return;
   j.last = free[(free.indexOf(j.last) + 1) % free.length];
   await change(j, j.last, 32);
@@ -197,13 +245,80 @@ async function change(j, kind, every = 4, from = 0, first = null) {
   j.busy.add(kind); showJam();
   try {
     const p = await newPart(kind, j, first);
-    if (p) enter(j, p, Math.max(from, nextBar(j, every)));
+    if (p && !j.sky) enter(j, p, Math.max(from, nextBar(j, every)));
   } finally { j.busy.delete(kind); if (jam === j) showJam(); }
+}
+
+const newJam = (sky) => ({ bpm: 0, key: null, t0: null, sky, parts: new Map(), keep: new Set(), recent: [], wants: new Set(), wave: new Float32Array(512), turn: 0, last: null, busy: new Set(), asks: new Map() });
+// the first part is ready: the clock starts with it
+function begin(j, part) {
+  stop(); letHeld();
+  const lim = ctx.createDynamicsCompressor();
+  lim.threshold.value = -8; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.12;
+  j.bus = ctx.createGain(); j.bus.connect(lim); lim.connect(master); j.lim = lim;
+  j.t0 = ctx.currentTime + 0.08; j.sig = stamp(j);
+  enter(j, part, 0);
+  j.timer = setInterval(() => tickJam(j), 60);
+  retime(); render(); drawMap();
+}
+
+// ---------- picked by hand (the stars page): in, muted, back in ----------
+async function joinJam(r) {
+  if (jam && !jam.sky) toSky(jam);
+  const j = jam || (jam = newJam(true)), id = r.id;
+  if (j.parts.has(id)) { mutePart(id); return; }
+  if (j.asks.delete(id)) { j.busy.delete(id); if (j.t0 == null && !j.asks.size) stopJam(); else showJam(); return; } // clicked again before it was ready: never mind
+  const ask = {}, mine = () => jam === j && j.asks.get(id) === ask, kind = partOf(r) || 'other', p = state.prefs;
+  j.asks.set(id, ask); j.busy.add(id); showJam();
+  try {
+    await engine();
+    if (ctx.state !== 'running') await ctx.resume();
+    if (!mine()) return;
+    // the first one sets the tempo, so it starts right away. the first with a key sets that
+    if (!j.bpm) j.bpm = p.sync ? p.syncBpm : barsOf(r).bpm;
+    const key = p.lockKey ? { root: p.lockRoot, scale: p.lockScale } : kind !== 'drums' && hasKey(r) ? { root: r.key, scale: r.scale || 'minor' } : null;
+    if (!j.key && key) { j.key = key; if (j.sig) j.sig = stamp(j); }
+    load(r).then((buf) => { if (!mine() && !(jam === j && j.parts.has(id))) return; last = { rec: r, buf, peaks: null }; nowText(r); render(); }, () => {});
+    let part = null;
+    for (let n = 0; n < 4; n++) {
+      const was = stamp(j);
+      part = await makePart(r, kind, j, true);
+      if (!mine()) return;
+      if (part && stamp(j) === was) break;
+      part = null;
+    }
+    if (!part) throw new Error('it changed too much');
+    if (j.t0 == null) begin(j, part); else enter(j, part, nextBar(j, 1));
+  } catch (err) {
+    if (!mine()) return;
+    setStatus(r._gone ? "the file isn't there any more" : `can't play: ${err.message}`);
+    if (j.t0 == null) stopJam();
+  } finally { if (mine()) { j.asks.delete(id); j.busy.delete(id); showJam(); } }
+}
+// a jam that picks for itself becomes one you pick for
+function toSky(j) {
+  j.sky = true;
+  j.parts = new Map([...j.parts.values()].map((p) => { p.slot = p.rec.id; return [p.slot, p]; }));
+}
+function dropPart(j, slot) {
+  const p = j.parts.get(slot);
+  if (!p) return;
+  leave(p, ctx.currentTime + 0.01); j.parts.delete(slot);
+}
+// gets the other stars ready one by one while it plays, so they join right away
+async function warm(j, recs) {
+  if (PHONE) return; // one at a time there: it would hold up the one you tap
+  const no = (j.warming = (j.warming || 0) + 1);
+  for (const r of recs) {
+    while (j.busy.size && jam === j && j.warming === no) await new Promise((ok) => setTimeout(ok, 200));
+    if (jam !== j || j.warming !== no) return;
+    if (!j.parts.has(r.id) && barsOf(r)) await makePart(r, partOf(r) || 'other', j, true).catch(() => null);
+  }
 }
 
 async function startJam() {
   if (jam) return;
-  const j = (jam = { bpm: 0, key: null, t0: null, parts: new Map(), keep: new Set(), recent: [], wants: new Set(), wave: new Float32Array(512), turn: 0, last: null, busy: new Set() });
+  const j = (jam = newJam(false));
   showJam();
   const p = state.prefs, seed = state.playingId && current();
   const say = (s) => { if (jam === j) { stopJam(); setStatus(s); } };
@@ -228,23 +343,16 @@ async function startJam() {
     j.bpm = p.sync ? p.syncBpm : barsOf(first).bpm;
     if (p.lockKey) j.key = { root: p.lockRoot, scale: p.lockScale };
     else if (kind !== 'drums' && hasKey(first)) j.key = { root: first.key, scale: first.scale || 'minor' };
-    const lead = await makePart(first, kind, j, true);
+    const first1 = await makePart(first, kind, j, true);
     if (jam !== j) return;
-    if (!lead) { say("couldn't start it. try again"); return; }
-    stop(); letHeld();
-    const lim = ctx.createDynamicsCompressor();
-    lim.threshold.value = -8; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.12;
-    j.bus = ctx.createGain(); j.bus.connect(lim); lim.connect(master); j.lim = lim;
-    j.t0 = ctx.currentTime + 0.08; j.sig = stamp(j);
-    enter(j, lead, 0);
-    j.timer = setInterval(() => tickJam(j), 60);
-    retime(); render(); drawMap();
+    if (!first1) { say("couldn't start it. try again"); return; }
+    begin(j, first1);
     // no key yet: it comes from the first bass or keys loop that fits, worked out while the drums play
     let lead2 = null; // that loop plays too
     for (const k of ['bass', 'keys']) {
       if (j.key) break;
       const r = await hear(k, j, true); // one that really is in the key it says
-      if (jam !== j) return;
+      if (jam !== j || j.sky) return;
       if (r && !j.key) { lead2 = r; j.key = { root: r.key, scale: r.scale || 'minor' }; j.sig = stamp({ ...j, bpm: +j.sig.split(',')[0] }); }
     }
     await Promise.all(PARTS.filter((k) => k !== kind).map((k) => change(j, k, 4, COMES_IN[k], lead2 && partOf(lead2) === k ? lead2 : null)));
@@ -257,7 +365,7 @@ function stopJam() {
   clearInterval(j.timer); clearTimeout(j.tuning);
   if (j.bus) {
     j.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
-    setTimeout(() => { for (const p of j.parts.values()) for (const s of p.srcs) try { s.stop(); } catch { /* over */ } j.bus.disconnect(); j.lim.disconnect(); }, 200);
+    setTimeout(() => { for (const p of j.parts.values()) { for (const s of p.srcs) try { s.stop(); } catch { /* over */ } if (!p.left) leave(p, ctx.currentTime); } j.bus.disconnect(); j.lim.disconnect(); }, 200);
   }
   showJam(); render(); drawMap(); retime();
   if (ctx) idleLater();
@@ -270,38 +378,44 @@ function retuneJam() {
   const sig = stamp({ bpm, key });
   if (sig === j.sig) return;
   j.sig = sig;
+  bend(j, { key }).catch(() => {});
   clearTimeout(j.tuning);
   j.tuning = setTimeout(async () => {
-    const to = { ...j, bpm, key }, made = await Promise.all([...j.parts.values()].map((x) => makePart(x.rec, x.kind, to, true).catch(() => null)));
+    j.tune = sig; showJam();
+    const to = { ...j, bpm, key }, were = [...j.parts.values()], made = await Promise.all(were.map((x) => makePart(x.rec, x.kind, to, true).catch(() => null)));
+    if (j.tune === sig) j.tune = null;
     if (jam !== j || j.sig !== sig) return;
     const beat = nextBar(j), t = timeOf(j, beat);
     j.bpm = bpm; j.key = key; j.t0 = t - (beat * 60) / bpm;
-    for (const m of made) if (m) enter(j, m, beat);
-    // one that couldn't be made doesn't carry on at the old tempo
-    [...j.parts.values()].forEach((x) => { if (!made.includes(x)) { leave(x, t); j.parts.delete(x.kind); } });
+    for (const m of made) if (m && j.parts.has(j.sky ? m.rec.id : m.kind)) enter(j, m, beat);
+    // one that couldn't be made doesn't carry on at the old tempo. one that came in meanwhile joins again
+    for (const x of [...j.parts.values()]) if (!made.includes(x)) { leave(x, t); j.parts.delete(x.slot); if (j.sky && !were.includes(x)) joinJam(x.rec); }
     showJam();
   }, 350);
 }
-const toggleJam = () => (jam ? stopJam() : startJam());
+const toggleJam = () => (jam ? stopJam() : state.mode === 'stars' ? jamSky() : startJam());
 $('#jamBtn').addEventListener('click', toggleJam);
 
-// ---------- its bar: a chip a part. click = keep it, the arrow = another one, drag = into the daw ----------
+// ---------- its bar: a chip a part. click = mute, the pin = keep it, the arrow = another one, drag = into the daw ----------
 const TURN = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6M20 5v6h-6"/></svg>';
+const PIN = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3zM12 15v6"/></svg>';
 function showJam() {
   const j = jam;
+  if (state.mode === 'stars') syncSky();
   document.body.classList.toggle('jamming', !!j);
   $('#jamBtn').classList.toggle('on', !!j);
   $('#jam').hidden = !j;
   $('#pp').textContent = j || state.playingId ? '■' : '▶'; document.body.classList.toggle('playing', !!(j || state.playingId));
   if (!j) { $('#jamParts').replaceChildren(); return; }
   $('#jamNow').textContent = j.t0 == null ? '' : [fmtBpm(Math.round(j.bpm * 10) / 10), j.key && fmtKey({ key: Keys.PITCHES[(((Keys.pitchClass(j.key.root) + jamShift()) % 12) + 12) % 12], scale: j.key.scale })].filter(Boolean).join(' · ');
-  $('#jamParts').replaceChildren(...PARTS.filter((k) => j.parts.has(k)).map((k) => {
-    const p = j.parts.get(k), el = document.createElement('div');
-    el.className = 'part' + (j.keep.has(k) ? ' keep' : '') + (j.busy.has(k) ? ' busy' : '');
+  $('#jamNow').classList.toggle('busy', !!j.tune);
+  $('#jamParts').replaceChildren(...partsOf(j).map((p) => {
+    const k = p.slot, el = document.createElement('div');
+    el.className = 'part' + (p.mute ? ' mute' : '') + (j.keep.has(k) ? ' keep' : '') + (j.busy.has(k) ? ' busy' : '');
     el.dataset.k = k; el.draggable = !PHONE;
     el.style.setProperty('--c', colorOf(p.rec));
-    el.title = p.rec.name + '\nclick = keep it. drag = into your daw';
-    el.innerHTML = '<i></i><span></span><button title="another one">' + TURN + '</button>';
+    el.title = p.rec.name + '\nclick = mute. drag = into your daw';
+    el.innerHTML = '<i></i><span></span>' + (j.sky ? '' : '<button class="pin" title="keep it">' + PIN + '</button><button class="turn" title="another one">' + TURN + '</button>');
     el.children[1].textContent = p.rec.name.replace(/\.[^.]+$/, '');
     p.el = el;
     return el;
@@ -311,14 +425,17 @@ $('#jamParts').addEventListener('click', (e) => {
   const el = e.target.closest('.part'), j = jam;
   if (!el || !j) return;
   const k = el.dataset.k;
-  if (e.target.closest('button')) { j.keep.delete(k); change(j, k); return; }
-  j.keep.has(k) ? j.keep.delete(k) : j.keep.add(k);
-  showJam();
+  if (e.target.closest('.turn')) { j.keep.delete(k); change(j, k); return; }
+  if (e.target.closest('.pin')) { j.keep.has(k) ? j.keep.delete(k) : j.keep.add(k); showJam(); return; }
+  mutePart(k);
 });
 const jamFile = (p) => (p.out ? { id: p.out.id, sig: p.out.sig, label: p.out.label, rate: p.out.rate, chans: p.out.chans } : p.rec.wav);
-function dragJam(kinds) {
+// slot = one part, nothing = all that isn't muted
+function dragJam(slot) {
   if (!jam) return;
-  const files = kinds.map((k) => jam.parts.get(k)).filter(Boolean).map(jamFile);
+  const parts = slot ? [jam.parts.get(slot)].filter(Boolean) : partsOf(jam).filter((p) => !p.mute);
+  if (parts.some((p) => p.by) || jam.tune) { setStatus('rendering… drag it again in a moment'); return; }
+  const files = parts.map(jamFile);
   if (!files.length) return;
   if (!PHONE) { stopJam(); mouseDown = false; }
   window.shelf.drag(files);
@@ -326,9 +443,9 @@ function dragJam(kinds) {
 $('#jam').addEventListener('dragstart', (e) => {
   e.preventDefault();
   const el = e.target.closest('.part');
-  dragJam(el ? [el.dataset.k] : PARTS);
+  dragJam(el && el.dataset.k);
 });
-$('#jamAll').addEventListener('click', () => { if (PHONE) dragJam(PARTS); });
+$('#jamAll').addEventListener('click', () => { if (PHONE) dragJam(); });
 
 // ---------- on the map: its dots joined up, light running round on the beat, a ring off each one as loud as it is ----------
 function drawJam(g2, at) {
@@ -336,7 +453,7 @@ function drawJam(g2, at) {
   if (!j || j.t0 == null) return;
   const b = beatAt(j);
   if (b < 0) return;
-  const f = b % 1, on = PARTS.map((k) => j.parts.get(k)).filter((p) => p && b >= p.from).map((p) => ({ p, q: at(p.rec) })).filter((x) => x.q);
+  const f = b % 1, on = partsOf(j).filter((p) => !p.mute && b >= p.from).map((p) => ({ p, q: at(p.rec) })).filter((x) => x.q);
   g2.save();
   g2.globalCompositeOperation = 'lighter';
   const n = on.length, legs = n > 2 ? n : n - 1;

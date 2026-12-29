@@ -1,4 +1,4 @@
-/* global spread, Keys, kindOf, isDrum, isVocal, soundOf, SignalsmithStretch, map, mapRefilter, drawMap, renderSide, mapPlayed, mapKey, mapStatus, setMode, relist, centerOn */
+/* global spread, Keys, kindOf, isDrum, isVocal, soundOf, SignalsmithStretch, map, mapRefilter, drawMap, renderSide, mapPlayed, mapKey, mapStatus, setMode, relist, centerOn, jam, sky, skyStart, skyAround, buildSky, syncSky, starPlay, goStars */
 const $ = (s) => document.querySelector(s);
 const PITCH_IDX = Object.fromEntries(Keys.PITCHES.map((p, i) => [p, i]));
 // the map's sound colours
@@ -27,7 +27,7 @@ const state = {
   rangeStart: -1, // where a shift-click range starts
   cursor: -1,
   playingId: null,
-  mode: 'list', // or 'map'
+  mode: 'list', // or 'map', 'stars'
   scanning: false,
   settings: { roots: [], hidden: [], libDir: null },
   scanRoot: null, // folder the scan is in right now
@@ -407,6 +407,7 @@ function refilter() {
   render();
   renderTree();
   if (state.mode === 'map') mapRefilter();
+  if (state.mode === 'stars') { if (!sky.a || !state.byId.has(sky.a.id)) sky.a = skyStart(); buildSky(); }
   const v = state.view.length;
   // status strip: shown · on the shelf · hidden. same audio in two places is one sample
   const hid = hiddenTest();
@@ -440,6 +441,7 @@ const srcLabel = (s) => ({ auto: 'detected, could be off (double-click to confir
 function render() {
   queueProcessed();
   if (state.mode === 'map') { drawMap(); return; }
+  if (state.mode === 'stars') { syncSky(); return; }
   const top = list.scrollTop;
   const h = list.clientHeight;
   const first = Math.max(0, Math.floor(top / ROW) - 4);
@@ -470,7 +472,7 @@ function render() {
     c[4].className = 'keyc ' + (semis && r.key ? 'moved' : guessed(r) ? 'auto' : '');
     c[4].title = semis ? `was ${fmtKeyShown(r)} (${fmtSemis(semis)})` : srcLabel(r.keySrc);
     c[5].textContent = fmtLen(r.duration);
-    c[6].textContent = r._sound || '';
+    c[6].textContent = r._sound || ''; c[6].style.setProperty('--c', COLORS[r._sound] || 'transparent');
     c[7].textContent = '\u200e' + folderName(r.folder) + '\u200e';
     c[7].title = r.folder;
     c[8].className = 'star' + (r.fav ? ' on' : '');
@@ -658,6 +660,7 @@ function playRandom() {
   const r = state.view[i];
   select(i);
   if (state.mode === 'map') { map.anchor = r; map.step = -1; centerOn(r); relist(); }
+  else if (state.mode === 'stars') { skyAround(r); if (!jam) starPlay(r); return; }
   else scrollTo(i);
   play(r, { toggle: false });
 }
@@ -810,6 +813,7 @@ async function rowMenu(r) {
   const action = await window.shelf.contextMenu({ count: ids.length, hasRoot: ids.some((id) => state.byId.get(id)?.key), hasBpm: ids.some((id) => state.byId.get(id)?.bpm), measured: r.mx != null, allFav: ids.every((id) => state.byId.get(id)?.fav), sounds: SOUND_NAMES, sound: r._sound, tags: [...new Set(ids.flatMap((id) => state.byId.get(id)?.tags || []))] });
   if (!action) return;
   if (action === 'reveal') window.shelf.reveal(r.wav || r.path);
+  else if (action === 'similar' && state.mode === 'stars') skyAround(r, 'similar');
   else if (action === 'similar') { map.anchor = r; map.tab = 'similar'; map.step = -1; if (state.mode !== 'map') { setMode('map'); state.prefs.view = 'map'; savePrefs(); } centerOn(r); relist(); }
   else if (action === 'loop' || action === 'oneshot') { await edit(ids, { kindUser: action }); refilter(); }
   else if (action.startsWith('sound:')) { await edit(ids, { soundUser: action.slice(6) || null }); map.sig = null; refilter(); }
@@ -928,7 +932,7 @@ function queueProcessed() {
   showProc();
   if (!(targetBpm() || state.prefs.lockKey || state.prefs.transpose)) return;
   procTimer = setTimeout(() => {
-    const ids = [state.playingId, ...[...state.sel].slice(0, 12)];
+    const ids = [state.playingId, ...[...state.sel].filter((id) => !(jam && jam.sky && jam.parts.has(id))).slice(0, 12)];
     const todo = [...new Set(ids)].map((id) => state.byId.get(id)).map((r) => [r, wantProcessed(r)]).filter(([, w]) => w);
     window.shelf.renderKeep([...todo.map(([, w]) => w.key), ...dragKeys, ...jamWants()]);
     // the newest ask renders first, so the most wanted one goes last
@@ -950,7 +954,7 @@ function useRender(r, w) {
 function showProc() {
   const r = current(), el = $('#render');
   const w = r && wantProcessed(r), got = w && procCache.get(w.key), bad = w && procFailed.has(w.key);
-  el.hidden = !w || !!(got && got.chans);
+  el.hidden = !w || !!(got && got.chans) || (!state.playingId && !!jam);
   el.className = bad ? 'bad' : '';
   el.title = bad ? procFailed.get(w.key) : '';
 }
@@ -1099,11 +1103,11 @@ function filterTint() {
   document.querySelectorAll('#kindSeg button').forEach((b) => b.classList.toggle('on', b.dataset.v === kind));
   const put = (id, on, text) => { $(id).classList.toggle('on', on); if (text) $(id).textContent = text; };
   put('#fFav', f.fav);
-  put('#keyBtn', f.keys.size > 0 || f.named, [...f.keys].map((k) => keyLabel(...k.split('|'))).join(' ') || 'key');
-  put('#soundBtn', f.sounds.size > 0, [...f.sounds].join(' ') || 'sound');
-  put('#bpmBtn', f.bpmMin != null || f.bpmMax != null, f.bpmMin != null && f.bpmMax != null ? `${f.bpmMin}–${f.bpmMax} bpm` : f.bpmMin != null ? `${f.bpmMin}+ bpm` : f.bpmMax != null ? `up to ${f.bpmMax} bpm` : 'bpm');
+  // the filter button says what's picked
+  const says = [kind === 'loop' ? 'loops' : kind === 'oneshot' ? 'one-shots' : '', f.fav ? '★' : '', [...f.sounds].join(' '), [...f.keys].map((k) => keyLabel(...k.split('|'))).join(' '), f.bpmMin != null && f.bpmMax != null ? `${f.bpmMin}–${f.bpmMax}` : f.bpmMin != null ? `${f.bpmMin}+` : f.bpmMax != null ? `up to ${f.bpmMax}` : '', f.named ? 'sure keys' : ''].filter(Boolean).join(' · ');
+  $('#filterBtn').classList.toggle('on', !!says); $('#filterBtn span').textContent = says || 'filter';
 }
-$('#bpmBtn').addEventListener('click', (e) => { e.stopPropagation(); togglePop($('#bpmPop'), $('#bpmBtn')); $('#bpmMin').focus(); });
+$('#filterBtn').addEventListener('click', (e) => { e.stopPropagation(); togglePop($('#filterPop'), $('#filterBtn')); });
 function readBpm(el) { const v = parseFloat(el.value); return v > 0 ? v : null; }
 let bTimer;
 for (const id of ['#bpmMin', '#bpmMax']) {
@@ -1131,14 +1135,13 @@ for (const scale of ['major', 'minor']) {
 function syncKeys() {
   grid.querySelectorAll('button').forEach((b) => b.classList.toggle('on', state.filt.keys.has(b.dataset.k)));
 }
-$('#keyNone').addEventListener('click', () => { state.filt.keys.clear(); syncKeys(); refilter(); });
 
 // sound picker: kick, snare, hat... as many as you want. the map's legend picks the same ones
 const sgrid = $('#soundGrid');
 for (const snd of SOUND_NAMES) {
   const b = document.createElement('button');
   b.textContent = snd;
-  b.dataset.s = snd;
+  b.dataset.s = snd; b.style.setProperty('--c', COLORS[snd]);
   b.addEventListener('click', () => toggleSound(snd));
   sgrid.appendChild(b);
 }
@@ -1152,8 +1155,6 @@ function syncSounds() {
   sgrid.querySelectorAll('button').forEach((b) => b.classList.toggle('on', f.has(b.dataset.s)));
   document.querySelectorAll('#legend span[data-s]').forEach((el) => el.classList.toggle('on', f.has(el.dataset.s)));
 }
-$('#soundNone').addEventListener('click', () => { state.filt.sounds.clear(); syncSounds(); refilter(); });
-$('#soundBtn').addEventListener('click', (e) => { e.stopPropagation(); togglePop($('#soundPop'), $('#soundBtn')); });
 
 function togglePop(pop, btn) {
   const open = pop.hidden;
@@ -1170,7 +1171,6 @@ function placePop(pop, btn) {
   pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
   pop.style.top = Math.max(8, below ? r.bottom + 8 : r.top - 8 - h) + 'px';
 }
-$('#keyBtn').addEventListener('click', (e) => { e.stopPropagation(); togglePop($('#keyPop'), $('#keyBtn')); });
 window.addEventListener('resize', () => document.querySelectorAll('.pop:not(.modal)').forEach((p) => { if (!p.hidden && p._btn) placePop(p, p._btn); }));
 // everything that isn't finding or playing sounds sits in one panel behind the cog
 function openSettings(on = true) {
@@ -1181,7 +1181,7 @@ function openSettings(on = true) {
 }
 $('#cog').addEventListener('click', () => openSettings($('#settings').hidden));
 document.addEventListener('mousedown', (e) => {
-  if (!e.target.closest('.pop') && !e.target.closest('#keyBtn, #soundBtn, #bpmBtn, #kKey, #convBtn')) document.querySelectorAll('.pop').forEach((p) => { p.hidden = true; });
+  if (!e.target.closest('.pop') && !e.target.closest('#filterBtn, #kKey, #convBtn')) document.querySelectorAll('.pop').forEach((p) => { p.hidden = true; });
   if (!e.target.closest('#settings, #cog, .pop') && !$('#settings').hidden) openSettings(false);
 });
 
@@ -1388,7 +1388,7 @@ function waveLoop() {
   };
   tick();
 }
-new ResizeObserver(() => requestAnimationFrame(drawWave)).observe(wave);
+new ResizeObserver(() => { requestAnimationFrame(drawWave); setTimeout(drawWave, 160); }).observe(wave); // twice: the first can land before the new size is on screen
 wave.addEventListener('mousemove', (e) => { waveHover = e.offsetX; if (!live) drawWave(); });
 wave.addEventListener('mouseleave', () => { waveHover = -1; if (!live) drawWave(); });
 wave.addEventListener('mousedown', (e) => {
@@ -1398,7 +1398,7 @@ wave.addEventListener('mousedown', (e) => {
   if (live && live.rec === last.rec) startDeck(last.rec, last.buf, false, at);
   else play(last.rec, { toggle: false, at });
 });
-$('#pp').addEventListener('click', () => { if (state.playingId) stop(); else if (jam) stopJam(); else play(last ? last.rec : state.view[state.cursor]); });
+$('#pp').addEventListener('click', () => { if (state.playingId) stop(); else if (jam) stopJam(); else if (state.mode === 'stars' && sky.a) starPlay(last && sky.stars.some((s) => s.r === last.rec) ? last.rec : sky.a); else play(last ? last.rec : state.view[state.cursor]); });
 $('#vol').addEventListener('input', (e) => {
   state.prefs.volume = +e.target.value;
   if (master) master.gain.setTargetAtTime(state.prefs.volume ** 2, ctx.currentTime, 0.02);
@@ -1698,7 +1698,8 @@ document.addEventListener('keydown', (e) => {
   }
   if (typing) { if (e.key === 'Enter') document.activeElement.blur(); return; }
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); walk(e.key === 'ArrowLeft' ? -1 : 1); return; }
-  if (e.key === ' ') { e.preventDefault(); if (jam && !state.playingId) stopJam(); else play(state.view[state.cursor] || current()); }
+  if (e.key === ' ') { e.preventDefault(); if (state.mode === 'stars' || (jam && !state.playingId)) $('#pp').click(); else play(state.view[state.cursor] || current()); }
+  else if (e.key.toLowerCase() === 's' && !addKey(e) && !e.altKey) { e.preventDefault(); if (state.mode !== 'stars') goStars(); }
   else if (e.key === 'Enter') { e.preventDefault(); play(state.view[state.cursor], { toggle: false, at: 0 }); }
   else if (e.key.toLowerCase() === 'h' && !addKey(e)) { e.preventDefault(); hold(); }
   else if (e.key.toLowerCase() === 'j' && !addKey(e)) { e.preventDefault(); toggleJam(); }
@@ -1921,7 +1922,7 @@ function openStart() {
   document.querySelectorAll('.pop').forEach((p) => { p.hidden = true; });
   renderStart();
   $('#start').hidden = false;
-  sky();
+  startSky();
 }
 function renderStart() {
   $('#startRoots').replaceChildren(...state.settings.roots.map((root) => {
@@ -1960,7 +1961,7 @@ window.addEventListener('drop', async (e) => {
   if ($('#start').hidden) { renderFolders(); renderOut(); openSettings(); } else renderStart();
 });
 // behind it: liquid chrome, slowly moving (webgl, drawn at up to 1100 px wide, and stopped once the start screen closes)
-function sky() {
+function startSky() {
   const c = $('#startSky'), g = c.getContext('webgl', { alpha: true, premultipliedAlpha: true });
   if (!g) return;
   const p = g.createProgram();
@@ -2049,6 +2050,7 @@ if (PHONE) {
   knobRow.id = 'knobs';
   knobRow.append($('#hold'), $('#kBpm'), $('#kKey'), $('#kPitch'));
   $('#player').append(knobRow, share);
+  $('header').append($('#jamBtn'));
   const x = document.createElement('button');
   x.id = 'settingsX'; x.textContent = '×'; x.addEventListener('click', () => openSettings(false));
   $('#settings').prepend(x);
@@ -2092,6 +2094,6 @@ if (PHONE) {
   syncKeys();
   syncSounds();
   refilter();
-  setMode(state.prefs.view === 'map' ? 'map' : 'list');
+  setMode(['map', 'stars'].includes(state.prefs.view) ? state.prefs.view : 'list');
   if (!state.settings.roots.length && !state.all.length) openStart();
 })();
