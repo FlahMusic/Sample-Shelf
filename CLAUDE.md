@@ -32,8 +32,8 @@ electron app (windows 11) that scans flah's sample folders where they are (never
 ### never checked by a person
 dragging loops, stars and jam parts into studio pro · how the stretch and jam sound · a real mac, android or iphone · iphone's folder picker
 
-### next, in this order. ask before starting a big one
-1. swap the parts listed for this project under "License sweep" on the team board. the plan is there, flah hasn't said go yet. stretch needs before / after clips for his ears first
+### next, in this order
+1. swap the parts listed for this project under "License sweep" on the team board, each on its own branch: ffmpeg first, then stretch (flah said go 2026-12-29). stretch gets before / after clips, he picks by ear before it's merged
 2. convert: check free disk space before writing, and refuse when the drive would get too full
 3. dead sounds step off the shelf by themselves (needs his yes)
 4. a vst3 (idea, needs his yes): start with a bare test plugin that reads the bpm, plays a sound and drags one wav into studio pro
@@ -54,7 +54,11 @@ history: `docs/handoff.md` has every round up to 0.5.0, flah's decisions and wha
 - talk to him casual and short.
 
 ## how a pass runs
-1. a short plan first. anything big needs his ok, small fixes don't. one feature per session
+- work through your own game plan without waiting on flah. bring him only taste calls (how it looks, sounds, feels) and hands-on tests, each as a one-line question
+- before calling anything done: the full test suite, plus real "is it usable" checks
+- every bug found gets a test, so it can't come back
+
+1. a short plan first, then go. one feature per session
 2. every feature, patch or version gets its own branch. `main` is always a version that works
 3. prove it: the smoke test in two halves, the phone test, then look at the screenshots. measure speed and sound claims, on a copy of his real shelf when it matters. usable, not just running
 4. test the branch on github before merging: `git push -f origin <branch>:try-pc` (also `:try-android`, `:try-ios`). delete the try branches after
