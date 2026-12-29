@@ -32,7 +32,7 @@ class Hidden extends real {
     super({ ...o, show: false, skipTaskbar: true, width: +(process.env.SIZE||'1440x880').split('x')[0], height: +(process.env.SIZE||'1440x880').split('x')[1], webPreferences: { ...o.webPreferences, backgroundThrottling: false, offscreen: true } });
     win = this;
     this.webContents.startDrag = (d) => drags.push(d.files);
-    this.webContents.on('console-message', (ev) => { if (ev.level === 'error') errors.push(ev.message); });
+    this.webContents.on('console-message', (ev) => { if (ev.level === 'error') { errors.push(ev.message); console.log('      page: ' + ev.message.slice(0, 300)); } });
   }
   show() {}
   focus() {}
@@ -45,6 +45,7 @@ e.app.setPath('userData', P('data'));
 e.app.setPath('music', P('music'));
 
 const errors = [], results = [];
+const PART = process.env.PART; // 'stars' or 'rest': half of it, so two can run side by side
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ev = (code) => win.webContents.executeJavaScript(code, true);
 const until = async (code, secs) => { for (const t = Date.now(); Date.now() - t < secs * 1000; await sleep(150)) if (await ev(code)) return true; return false; };
@@ -76,6 +77,7 @@ async function run() {
   const bpms = await ev("state.all.filter((r) => r._kind === 'loop').map((r) => [r.name, r.bpm])");
   check('loop tempos', bpms.length === 2 * (+process.env.EACH || 10) && bpms.every(([n, b]) => Math.abs(b - +n.match(/(\d+)bpm/)[1]) < 0.6), bpms.length);
   await shot('list');
+  if (PART !== 'stars') {
   await ev("$('#q').value = 'kick'; refilter()");
   check('search', (await ev('state.view.length')) === (+process.env.EACH || 10));
   await ev("$('#q').value = ''; refilter(); document.activeElement.blur()");
@@ -164,7 +166,59 @@ async function run() {
   check('recentre', await ev('Math.abs(map.cam.dist - map.homeDist) < 0.01'));
   await ev("(() => { const r = state.all.find((r) => r.name.startsWith('synth loop 110')); map.tab = 'fits'; setAnchor(r); })()"); await sleep(300);
   check('matches', (await ev('map.list.length')) > 0, await ev("map.list.slice(0, 3).map((r) => r.name).join(', ')"));
-  await ev('toggleSolo()'); await sleep(1000); await shot('solo'); await ev('toggleSolo()');
+
+  }
+  // ---------- stars ----------
+  if (PART !== 'rest') {
+  await ev("$('#q').blur(); setAnchor(state.all.find((r) => r.name.startsWith('synth loop 105')))"); await key('S'); await sleep(1900);
+  await shot('stars');
+  const st = await ev("({ mode: state.mode, n: sky.stars.length, me: sky.a.name, types: [...new Set(sky.stars.map((s) => s.r._sound))], loops: sky.stars.every((s) => s.r._kind === 'loop'), info: sky.stars.every((s) => /\\d/.test(s.el.querySelector('.sb').textContent) && s.el.querySelector('.sl').textContent), lines: sky.edges.length, figs: sky.names.length })");
+  check('stars: what goes with a loop, lined up in figures', st.mode === 'stars' && st.n >= 3 && /105/.test(st.me) && st.types.length > 1 && st.loops && st.info && st.lines >= st.n - st.figs, JSON.stringify(st));
+  const spotsOk = "(() => { const b = sky.stars.map((s) => s.el.querySelector('span').getBoundingClientRect()), v = skyBox.getBoundingClientRect(); const lap = b.some((p, i) => b.some((q, j) => j > i && p.left < q.right - 2 && q.left < p.right - 2 && p.top < q.bottom - 2 && q.top < p.bottom - 2)); return { lap, out: b.some((p) => p.left < v.left || p.right > v.right || p.bottom > v.bottom || p.top < v.top) }; })()";
+  const laid = await ev(spotsOk);
+  check('no label on another, none cut off', !laid.lap && !laid.out, JSON.stringify(laid));
+  const star = (s) => ev(`(() => { const b = sky.stars.find((s) => ${s}).el.getBoundingClientRect(); return [b.left + b.width / 2, b.top + 18]; })()`);
+  await click(...await star('s.r === sky.a'));
+  check('a click on a star starts it', await until("jam && jam.sky && jam.parts.size === 1 && [...jam.parts.values()][0].level > 0.03", 10));
+  await click(...await star("s.r._sound === 'perc'"));
+  check('another one joins on the beat', await until("jam.parts.size === 2 && [...jam.parts.values()].every((p) => p.level > 0.03)", 25), await ev("JSON.stringify([...jam.parts.values()].map((p) => [p.rec.name, p.from, +p.level.toFixed(2)]))"));
+  await sleep(600); await shot('stars-jam');
+  await click(...await star("s.r._sound === 'perc'")); await sleep(900);
+  check('a click again mutes it', await ev("(() => { const [k, d] = ['keys', 'drums'].map((x) => [...jam.parts.values()].find((p) => p.kind === x)); return d.mute && d.level < 0.02 && k.level > 0.03; })()"), await ev("[...jam.parts.values()].map((p) => p.kind + ' ' + p.level.toFixed(3)).join(', ')"));
+  await shot('stars-mute');
+  await click(...await star("s.r._sound === 'perc'")); await sleep(700);
+  check('and once more brings it back', await ev("[...jam.parts.values()].every((p) => !p.mute && p.level > 0.03)"));
+  // transpose: heard right away through the live shifter, then as a render. the strongest note says how far it moved
+  const note = "(() => { const p = [...jam.parts.values()].find((x) => x.kind === 'keys'); const N = 16384, an = ctx.createAnalyser(); an.fftSize = N; p.cut.connect(an); return new Promise((ok) => { const sum = new Float64Array(120); let n = 0; const t = setInterval(() => { const f = new Float32Array(an.frequencyBinCount); an.getFloatFrequencyData(f); for (let i = 20; i < f.length; i++) { const hz = (i * ctx.sampleRate) / N; if (hz < 180 || hz > 1600) continue; sum[Math.round((69 + 12 * Math.log2(hz / 440)) * 1)] += 10 ** (f[i] / 10); } if (++n > 28) { clearInterval(t); p.cut.disconnect(an); ok([...sum]); } }, 90); }); })()";
+  const moved = (a, b) => { let best = 0, top = -1; for (let s = -7; s <= 7; s++) { let c = 0; for (let i = 20; i < 100; i++) c += Math.sqrt((a[i] || 0) * (b[i + s] || 0)); if (c > top) { top = c; best = s; } } return best; };
+  const n0 = await ev(note);
+  await ev("window._t = performance.now(); state.prefs.transpose = 3; turned(); lockChanged()");
+  const quick = await until("[...jam.parts.values()].some((p) => p.by === 3) || [...jam.parts.values()].some((p) => p.semis === 3)", 2);
+  await sleep(350);
+  const n1 = await ev(note), done = await until("!jam.tune && [...jam.parts.values()].find((p) => p.kind === 'keys').semis === 3", 40);
+  await sleep(1500);
+  const n2 = await ev(note);
+  check('transpose moves a jam right away', quick && moved(n0, n1) === 3, moved(n0, n1));
+  check('and stays there once it is rendered', done && moved(n0, n2) === 3 && await ev("[...jam.parts.values()].every((p) => p.by === 0)"), moved(n0, n2));
+  check('the drums stay as they are', await ev("[...jam.parts.values()].find((p) => p.kind === 'drums').semis === 0"));
+  await ev("state.prefs.transpose = 0; lockChanged()");
+  await until("!jam.tune && [...jam.parts.values()].find((p) => p.kind === 'keys').semis === 0", 20); await sleep(400);
+  check('back to 0', moved(n0, await ev(note)) === 0);
+  await ev("(() => { window._b = sky.a; skyAround(sky.stars.find((s) => s.r !== sky.a && s.on !== 'on') ? sky.stars.find((s) => s.r !== sky.a && s.on !== 'on').r : sky.stars[1].r); })()"); await sleep(900);
+  check('a new sky keeps what is playing', await ev("sky.a !== _b && jam.parts.size === 2 && [...jam.parts.values()].every((p) => sky.stars.some((s) => s.r === p.rec && s.on === 'on'))"));
+  await key('Escape'); await key('Escape');
+  check('and it all stops', await ev('!jam && !live'));
+  await ev("$('#jamBtn').click()");
+  check('jam picks from the stars', await until("jam && jam.sky && jam.parts.size >= 2", 30));
+  await ev('stopJam()');
+  await ev("skyAround(state.all.find((r) => r.name === 'kick 2.wav'))"); await sleep(1500); await shot('stars-kick');
+  const kk = await ev(spotsOk);
+  check('stars for a one-shot', await ev("sky.stars.length > 3 && sky.stars.every((s) => s.r._kind === 'oneshot')") && !kk.lap && !kk.out, JSON.stringify(kk));
+  const fr = await ev("(() => { const m = []; for (let i = 0; i < 30; i++) { const t = performance.now(); paintSky(); m.push(performance.now() - t); } return m.sort((a, b) => a - b)[15]; })()");
+  check('a frame of stars is quick', fr < 8, fr.toFixed(1) + ' ms');
+  await ev("$('#filterBtn').click()"); await sleep(300); await shot('filter'); await ev("document.querySelectorAll('.pop').forEach((p) => { p.hidden = true; })");
+  }
+  if (PART !== 'stars') {
 
   // stretch + transpose: the file you'd drag, its length and its pitch
   const got = await ev("(async () => { const r = state.all.find((r) => r.name.startsWith('synth loop 100')); const o = await window.shelf.render(r.id, 'test', { rate: 1.25, semis: 3, formant: false, drums: false }); const x = o.chans[0]; let p = 0; for (const v of x) p = Math.max(p, Math.abs(v)); return { n: x.length / o.rate, was: r.duration, p }; })()");
@@ -187,6 +241,7 @@ async function run() {
   check('a missing file steps aside', await ev("state.all.find((r) => r.name === 'kick 1.wav')._gone && !state.view.some((r) => r.name === 'kick 1.wav') && state.view.some((r) => r.name === 'renamed.wav')"));
   await ev("window.shelf.setPrefs({ test: 7 })");
   check('settings are kept', JSON.parse(fs.readFileSync(P('data', 'prefs.json'), 'utf8')).test === 7);
+  }
   check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));
 }
 const late = setTimeout(() => { check('finished in time', false); finish(); }, 400e3);

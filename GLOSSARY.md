@@ -84,7 +84,7 @@ Keeping one loop going while you play others over it, at its tempo and on its be
 _Avoid_: pin, layer
 
 **Jam**:
-Loops from the shelf playing together in one tempo and key, one per part (drums, bass, keys, vocal).
+Loops from the shelf playing together in one tempo and key. It picks one per part (drums, bass, keys, vocal), or you pick them on the stars page. Any part can be muted.
 _Avoid_: mix, song, arrangement
 
 **Favourite**:
@@ -188,12 +188,12 @@ How far a sample's key is from the key the anchor plays in. 0 = the same key or 
 The most semitones off a key can be and still show in similar or matches. 0..3, or any key (which also lets in samples without a key).
 _Avoid_: key range, tolerance
 
-**Solo**:
-Only the anchor and its list on the map, laid out as a star chart round the anchor.
-_Avoid_: focus, isolate
+**Stars**:
+The page with one sound and what goes with it, drawn as constellations. Brightness = how well it goes.
+_Avoid_: solo, star chart, web
 
-**Star chart**:
-Solo's layout. Round the wheel = the key's place on the camelot wheel, the anchor's key straight ahead. Further out = further off (matches: semitones + tempo, rings at 1, 2, 3, 4; similar: sound distance). Height = high / low. Lines = the shortest tree joining them.
+**Figure**:
+One constellation on the stars page: a few sounds of one type, joined by lines, in that type's colour.
 
 **Sweep**:
 Dragging across dots so each one plays as the pointer reaches it.

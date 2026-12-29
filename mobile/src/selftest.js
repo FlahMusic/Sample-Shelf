@@ -77,7 +77,18 @@
     const off = [...document.querySelectorAll('#jam, #jam *')].filter((el) => { const b = el.getBoundingClientRect(); return b.width && (b.left < 0 || b.right > innerWidth + 1); });
     check('its bar fits', !off.length && !!document.querySelector('.part'), off.length);
     await stage('jam', 2500);
-    stopJam(); setAnchor(dot.r); await play(dot.r, { toggle: false });
+    stopJam();
+    // stars: a sound and what goes with it. tap = in, tap again = muted
+    skyAround(state.all.find((r) => r.name.startsWith('synth loop 105'))); setMode('stars'); await sleep(1800);
+    const boxes = sky.stars.map((s) => s.el.querySelector('span').getBoundingClientRect()), room = skyBox.getBoundingClientRect();
+    const lap = boxes.some((p, i) => boxes.some((q, k) => k > i && p.left < q.right - 2 && q.left < p.right - 2 && p.top < q.bottom - 2 && q.top < p.bottom - 2)), out = boxes.some((p) => p.left < room.left || p.right > room.right || p.bottom > room.bottom || p.top < room.top);
+    check('stars', sky.stars.length >= 3 && sky.edges.length > 0 && !lap && !out, JSON.stringify({ n: sky.stars.length, lap, out, w: room.width, h: room.height }));
+    const drumS = sky.stars.find((s) => s.r._drum || drum(s.r));
+    sky.stars[0].el.click(); await until(() => jam && jam.t0 != null, 15); if (drumS) drumS.el.click();
+    check('two stars play together', await until(() => jam && jam.parts.size === 2 && [...jam.parts.values()].every((p) => p.level > 0.03), 40), jam && [...jam.parts.values()].map((p) => p.rec.name).join(', '));
+    if (drumS) { drumS.el.click(); await sleep(900); check('a tap mutes one', jam.parts.get(drumS.r.id).mute && jam.parts.get(drumS.r.id).level < 0.02); drumS.el.click(); }
+    await stage('stars', 2500);
+    stopJam(); setMode('map'); setAnchor(dot.r); await play(dot.r, { toggle: false });
     await stage('pick', 2500);
     const loop = state.all.find((r) => r.name.startsWith('synth loop 100'));
     const got = await window.shelf.render(loop.id, 'test', { rate: 1.25, semis: 3, formant: false, drums: false });
@@ -87,7 +98,7 @@
     await sleep(300);
     const kept = await new Promise((ok, no) => { const r = indexedDB.open('shelf'); r.onerror = no; r.onsuccess = () => { const a = r.result.transaction('files').objectStore('files').getAll(); a.onsuccess = () => ok(a.result); a.onerror = no; }; });
     check('the shelf is saved', kept.length === files.size && kept.find((r) => r.id === loop.id).fav === true, kept.length);
-    const wide = [...document.querySelectorAll('header > *, #filters > *, #player > *, #knobs > *, #recenter, .sidetop > *')].filter((el) => { const b = el.getBoundingClientRect(); return b.width && !el.closest('#filters') && (b.right > innerWidth + 1 || b.left < -1 || b.bottom > innerHeight + 1); });
+    const wide = [...document.querySelectorAll('header > *, #find > *, #player > *, #knobs > *, #recenter, .sidetop > *')].filter((el) => { const b = el.getBoundingClientRect(); return b.width && (b.right > innerWidth + 1 || b.left < -1 || b.bottom > innerHeight + 1); });
     check('nothing hangs off the screen', !wide.length, wide.map((e) => e.id || e.className).join(', '));
     const ms = []; for (let i = 0; i < 30; i++) { const t = performance.now(); drawMap(); paint(); ms.push(performance.now() - t); }
     ms.sort((a, b) => a - b); check('a frame is quick', ms[15] < 16, ms[15].toFixed(1) + ' ms');

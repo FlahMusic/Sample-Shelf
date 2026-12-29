@@ -32,7 +32,7 @@ free software, GNU AGPL 3.0 or later (`LICENSE`). what it's built on and those l
 .rx2 / .rex / .rcy, .soundx, .ncw — proprietary, ffmpeg can't read them. scan reports how many it skipped. macOS `._` files (metadata that comes along with packs made on a mac) aren't audio and get skipped.
 
 ## map
-switch **list / map** up top. same search, filters, selection, preview and lock in both.
+switch **list / map / stars** up top. same search, filters, preview and locks in all three.
 - each sound type is an island, made of bubbles of up to 36 samples that belong together (sound, how high, key, bpm). click an island or a bubble to go in
 - every shown sample is a dot, near ones that sound alike (its first 10 s go through a sound model, CLAP: laion clap-htsat-unfused, apache-2.0, run with onnxruntime. 32 numbers per sample, laid out with umap). on 3,355 of your samples with a sound word in the name, the 10 nearest from **other** packs share the sound 57% of the time (the hand-made features before: 39%, chance: 13%). the bigger CLAP models were no better and twice as slow. colours = sound (kick, snare, hat, perc, bass, keys, vocal, fx), loops are rings
 - sound comes from name/folder words. the rest get a guess from their nearest labelled neighbours. checked on your shelf with other packs only as neighbours: right 64% of the time (one-shots: kick 84%, snare 84%, hat 84%, bass 70%, perc 47%)
@@ -42,8 +42,14 @@ switch **list / map** up top. same search, filters, selection, preview and lock 
 - the map fills in while a scan runs. the first scan downloads the model once (118 mb, into the app's own folder, checked against its sha256). new sounds get placed next to their neighbours so the map doesn't move; settings → rebuild map lays it all out again (~1 min)
 - speed: about 36 ms a sound on flah's pc (3060 laptop), so 30,000 take about 20 minutes. half the cpu's threads (8 at most) read and measure, the sound model runs on the graphics card if it gives the same answers as the cpu, else on the cpu. before 0.2 it was about 400 ms
 
+## stars
+one sound in the middle and what goes with it as constellations, a figure for each type of sound, in its colour. every star shows its bpm, key and length. the brighter, the better it fits.
+- click a loop: it plays. click more and they join in on the beat, in one tempo and key. click again = muted, again = back in. a one-shot plays once over it
+- **matches** = loops that fit by key and tempo, **similar** = close by sound. the arrow = other ones (what's playing stays)
+- double-click a star: its own sky. drag a star into your daw. J or the jam button picks a drum, bass, keys and vocal star for you
+
 ## filters
-all / loops / one-shots, ★ favourites, any number of keys, sounds, a bpm range. they all stack with the search box. a filter that's on turns teal and says what's picked.
+the **filter** button in the search box: all / loops / one-shots, ★ favourites, any number of keys, sounds, a bpm range. they all stack with the search box. a filter that's on turns teal and says what's picked.
 
 loop vs one-shot: under 1 s is always a one-shot (a bar at 240 bpm is 1 s). then the closest "loop" / "one shot" / "hit" word in the name or folders wins, then studio one loop files and stated tempos count as loops, then anything under 2 s is a one-shot. longer files are loops only if the detector finds a solid tempo **and** 4+ onsets in the first 8 s (a phrase, not one held note): 99% of files your words call loops have that many, 76% of one-shots fewer. right-click to set it yourself.
 
@@ -59,7 +65,7 @@ the bar at the bottom: click the waveform to play from there. drag the name (or 
 - **transpose**: -12 to +12 semitones on everything, on top of the key lock. drag up / down, double-click = 0
 
 - **hold** (the two arrows, or H): the loop that's playing keeps going while you try others over it. loops you pick meanwhile play at its tempo, on its beat, and drag out like that. press it again to let go
-- **jam** (or J): your own loops playing together, picked to fit: drums first, then bass, keys and vocals come in on the bar, all in one tempo and key. every 8 bars one part changes. click a part = it stays, its arrow = another one, drag it (or the button at the end for all of them) into your daw. it picks from what's shown, starts from the loop that's playing, and follows the bpm lock, key lock and transpose
+- **jam** (or J): your own loops playing together, picked to fit: drums first, then bass, keys and vocals come in on the bar, all in one tempo and key. every 8 bars one part changes. click a part = muted, its pin = it stays, its arrow = another one, drag it (or the button at the end for all of them) into your daw. it picks from what's shown, starts from the loop that's playing, and follows the bpm lock, key lock and transpose. a transpose is heard right away, and leaves the drums as they are
 
 teal = changed. the small number under it is what it was. a bpm that was detected at half or double: right-click → half / double bpm. a wrong key: double-click it. a wrong sound (a kick filed as fx): right-click → sound. your fixes, stars and tags stay through rescans, also when a file gets moved or renamed. ctrl+z takes back the last change.
 
@@ -76,7 +82,7 @@ the shelf file (`shelf.json`) gets copied to `shelf.json.bak` at every start. if
 `kick` `-vocal` `bpm:120` `bpm:120-128` `bpm:>140` `key:Am` `key:F#` `scale:minor` `tag:dark` `ext:audioloop` `len:<2`
 
 ## keys
-space play/stop · enter from the top · esc stop · arrows / page up/down / home / end move · ← → back / forward through what you played · H hold · J jam · ctrl+z undo · T tag selected · F star selected · double-click bpm/key to fix · alt-click tag to remove · drag rows into your DAW · right-click: show in explorer, loop/one-shot, sound, tags, set major/minor, transposing, remove · delete removes selected
+space play/stop · enter from the top · esc stop · arrows / page up/down / home / end move · ← → back / forward through what you played · H hold · J jam · S stars · ctrl+z undo · T tag selected · F star selected · double-click bpm/key to fix · alt-click tag to remove · drag rows into your DAW · right-click: show in explorer, loop/one-shot, sound, tags, set major/minor, transposing, remove · delete removes selected
 
 words used in the app: see GLOSSARY.md
 
