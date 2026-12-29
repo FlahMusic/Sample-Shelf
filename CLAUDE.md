@@ -67,6 +67,13 @@ history: `docs/handoff.md` has every round up to 0.5.0, flah's decisions and wha
 7. clean up: test output, `mobile/www`, `dist/win-unpacked`, local copies of the results branches. never delete what the app needs to run, or what another project made
 8. tests stay hidden and muted: no window may pop up on his pc. don't install the app or close his running one
 
+## working rules (from C:\flah-team\kit)
+- **spec first**: a new feature starts with the `spec` skill and gets built from `docs/specs/<name>.md` in a clean session. small fixes don't need one
+- **test gate**: `.claude/hooks/test-gate.js` runs the tests whenever you finish, and sends you back while they fail. never weaken a test or the gate to get through
+- **two misses, then restart**: if the same fix fails twice, stop. write what you learned in the README (what was tried, what really happens, what's ruled out), then have Flah start a fresh session with a better prompt that you write for them
+- **fresh eyes**: before a change counts as done, hand the `reviewer` agent the spec, a file with the diff and the test output. fix what it finds
+- the gate runs `node test/all.js`: both app halves + the phone app, about a minute. after an edit run it yourself, don't wait for the gate
+
 ## mac copy
 - `../sample shelf mac` is the mac version. edit only here; keep code working on both (`process.platform` in main, `MAC` / `SEP` / `addKey` in renderer/app.js), then run `node sync-mac.js` at the end of every pass. always, without being asked (flah's standing rule).
 - mac-only files live only there (`start.command`, `MAC.md`, its own `CLAUDE.md`, `.gitattributes`); windows-only ones stay here (`start.bat`, `sync-mac.js`, this file).
@@ -100,7 +107,7 @@ history: `docs/handoff.md` has every round up to 0.5.0, flah's decisions and wha
 - `renderer/jam.js`: the jam. picks loops that fit, listens to each first (on the beat? in the key?), one shared clock. drawn on the map by `drawJam`
 - `renderer/stars.js`: the stars page: constellations of what goes with a sound. lays them out (no label on another), clicks go through `joinJam` in jam.js
 - `renderer/`: ui. frutiger aero after dark (flah's pick): azure, aqua, lime, glossy see-through glass over a still scene (`aero.webp`), michroma. flah hates white, near-black and one flat colour ("all same dark green is boring af"). no clutter / hint text. options go in the settings panel. nothing in map.js may walk every dot per frame or mouse move (that was the lag)
-- `test/`: `electron test/smoke.js [out]` runs the whole app hidden on made-up sounds. `MODELS` = a folder with the models, `SHELF` = a packed app.asar, `EACH=5` = quicker, `PART=stars` / `PART=rest` = half of it each, side by side. look at the screenshots too: a white map once passed every check
+- `test/`: `node test/all.js [out]` = everything on this pc, side by side. `electron test/smoke.js [out]` runs the whole app hidden on made-up sounds. `MODELS` = a folder with the models, `SHELF` = a packed app.asar, `EACH=5` = quicker, `PART=stars` / `PART=rest` = half of it each, side by side. look at the screenshots too: a white map once passed every check
 - `docs/`: `glossary.md` (the app's words), `handoff.md` (history). new notes go here, not in the main folder
 
 ## Team board
