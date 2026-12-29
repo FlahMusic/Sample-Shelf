@@ -1,0 +1,23 @@
+name: ffmpeg
+# the app's own ffmpeg (ffmpeg/build.sh). only when asked: git push -f origin <branch>:build-ffmpeg. lands in the branches results-ffmpeg-win and -mac
+on:
+  push: { branches: [build-ffmpeg] }
+permissions: { contents: write }
+jobs:
+  build:
+    strategy: { fail-fast: false, matrix: { include: [{ os: windows-latest, name: win, shell: 'msys2 {0}' }, { os: macos-latest, name: mac, shell: bash }] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults: { run: { shell: '${{ matrix.shell }}' } }
+    steps:
+      - uses: actions/checkout@v4
+      - if: ${{ matrix.name == 'win' }}
+        uses: msys2/setup-msys2@v2
+        with: { msystem: UCRT64, install: 'make diffutils git xz mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-pkgconf' }
+      - if: ${{ matrix.name == 'mac' }}
+        run: brew install nasm
+      - run: mkdir -p out && bash ffmpeg/build.sh ${{ matrix.name }} out 2>&1 | tee out/build.txt; exit ${PIPESTATUS[0]}
+      - if: ${{ !cancelled() }}
+        env: { TOKEN: "${{ github.token }}", JOB: "${{ job.status }}" }
+        shell: bash
+        run: bash mobile/ci/results.sh ffmpeg-${{ matrix.name }}
