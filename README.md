@@ -146,6 +146,7 @@ dragging loops, stars and jam parts into studio pro · how the stretch and jam s
 
 ## what we learned
 - ffmpeg is only gpl because of its extras. built without them it's lgpl, reads every sound the old one did and is 9 mb instead of 83 (2026-12-29)
+- electron-builder ignores `build.files` when `win.files` or `mac.files` only hold `!` lines: it packs the whole project. each system has its full list now, and `test/packed.js` stops a build that holds anything else
 - ffmpeg 8.1 can't open caf files whose packet table comes first and is empty (iphone sounds). 8.0 can. `test/formats.js` checks it
 - `spawn` gives a null exit code when a program gets killed: count that as failed
 

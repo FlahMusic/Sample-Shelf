@@ -17,7 +17,9 @@ for (const [n, exe] of [['ffmpeg', FFMPEG], ['ffprobe', FFPROBE]]) {
 }
 const read = (f) => { try { const w = parseWav(wavBytesSync(f)); let top = 0; for (let i = 0; i < w.frames; i++) top = Math.max(top, Math.abs(w.read(i, 0))); return { secs: w.frames / w.rate, top }; } catch (e) { return { error: e.message }; } };
 const loud = (n, f, secs) => { const r = read(f); check(`reads ${n}`, !r.error && r.top > 0.05 && (!secs || Math.abs(r.secs - secs) < 0.06), JSON.stringify(r)); };
-for (const f of fs.readdirSync(path.join(__dirname, '..', 'mobile', 'src', 'test'))) loud(path.extname(f), path.join(__dirname, '..', 'mobile', 'src', 'test', f));
+const phone = path.join(__dirname, '..', 'mobile', 'src', 'test'); // not in the mac folder
+for (const f of fs.existsSync(phone) ? fs.readdirSync(phone) : []) loud(path.extname(f), path.join(phone, f));
+for (const f of fs.readdirSync(path.join(__dirname, 'formats'))) loud(path.extname(f), path.join(__dirname, 'formats', f), 0.5);
 
 // half a second of a tone, written the ways a sample pack might
 const src = path.join(T, 'tone é ü.wav');

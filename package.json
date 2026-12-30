@@ -29,17 +29,6 @@
     "directories": {
       "output": "dist"
     },
-    "files": [
-      "main.js",
-      "preload.js",
-      "package.json",
-      "lib/**",
-      "ffmpeg/**",
-      "renderer/**",
-      "!node_modules/node-wav/{file.wav,x.json,x.js,x.js~,tests}",
-      "!node_modules/node-wav/tests/**",
-      "!node_modules/rubberband-wasm/demo/**"
-    ],
     "asarUnpack": [
       "ffmpeg/**",
       "node_modules/onnxruntime-node/**"
@@ -47,9 +36,18 @@
     "win": {
       "target": "nsis",
       "files": [
+        "main.js",
+        "preload.js",
+        "package.json",
+        "lib/**",
+        "renderer/**",
+        "ffmpeg/win/**",
+        "ffmpeg/COPYING.LGPLv2.1",
+        "!node_modules/node-wav/{file.wav,x.json,x.js,x.js~,tests}",
+        "!node_modules/node-wav/tests/**",
+        "!node_modules/rubberband-wasm/demo/**",
         "!node_modules/onnxruntime-node/bin/napi-v6/{darwin,linux}/**",
-        "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**",
-        "!ffmpeg/{mac,build.sh}{,/**}"
+        "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**"
       ],
       "extraFiles": [
         "LICENSE",
@@ -78,14 +76,24 @@
       "category": "public.app-category.music",
       "identity": "-",
       "files": [
-        "!node_modules/onnxruntime-node/bin/napi-v6/{win32,linux}/**",
-        "!ffmpeg/{win,build.sh}{,/**}"
+        "main.js",
+        "preload.js",
+        "package.json",
+        "lib/**",
+        "renderer/**",
+        "ffmpeg/mac/**",
+        "ffmpeg/COPYING.LGPLv2.1",
+        "!node_modules/node-wav/{file.wav,x.json,x.js,x.js~,tests}",
+        "!node_modules/node-wav/tests/**",
+        "!node_modules/rubberband-wasm/demo/**",
+        "!node_modules/onnxruntime-node/bin/napi-v6/{win32,linux}/**"
       ],
       "extraResources": [
         "LICENSE",
         "THIRD-PARTY.txt"
       ],
       "hardenedRuntime": false
-    }
+    },
+    "afterPack": "test/packed.js"
   }
 }
