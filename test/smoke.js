@@ -264,6 +264,7 @@ async function run() {
   await click(...await star("s.r._sound === 'perc'"));
   check('another one joins on the beat', await until("jam.parts.size === 2 && [...jam.parts.values()].every((p) => p.level > 0.03)", 25), await ev("JSON.stringify([...jam.parts.values()].map((p) => [p.rec.name, p.from, +p.level.toFixed(2)]))"));
   await sleep(600); await shot('stars-jam');
+  check('the layers box covers no star', await ev("(() => { const j = $('#jam').getBoundingClientRect(); return sky.stars.every((s) => { const q = s.el.querySelector('span').getBoundingClientRect(); return q.right < j.left || q.left > j.right || q.bottom < j.top || q.top > j.bottom; }); })()"));
   await click(...await star("s.r._sound === 'perc'")); await sleep(900);
   check('a click again mutes it', await ev("(() => { const [k, d] = ['keys', 'drums'].map((x) => [...jam.parts.values()].find((p) => p.kind === x)); return d.mute && d.level < 0.02 && k.level > 0.03; })()"), await ev("[...jam.parts.values()].map((p) => p.kind + ' ' + p.level.toFixed(3)).join(', ')"));
   await shot('stars-mute');

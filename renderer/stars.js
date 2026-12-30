@@ -54,7 +54,9 @@ function lineHits(a, b, s) { // does the line a-b run through a star's label
   for (let i = 1; i < 12; i++) { const x = a.x + ((b.x - a.x) * i) / 12, y = a.y + ((b.y - a.y) * i) / 12; if (x > x0 && x < x1 && y > y0 && y < y1) return true; }
   return false;
 }
-function skyLayout(figs, W, H, seed) {
+// the layers box has this corner, with room for four in it
+const JAMBOX = { w: 294, h: 230 };
+function skyLayout(figs, W, H, seed, corner) {
   const top = PHONE ? 80 : 88, L = BOX.w / 2 + 6, X1 = W - L, Y1 = H - BOX.h + 8;
   let best = null, low = Infinity;
   for (let t = 0; t < 44; t++) {
@@ -94,7 +96,12 @@ function skyLayout(figs, W, H, seed) {
         const v = stars.map((s) => s[k]), a = Math.min(...v), b = Math.max(...v), f = Math.min(most, (hi - lo) / Math.max(1, b - a)), c = (a + b) / 2, to = f >= most ? Math.max(lo + ((b - a) * f) / 2, Math.min(hi - ((b - a) * f) / 2, c)) : (lo + hi) / 2;
         if (f > 1) for (const s of stars) s[k] = to + (s[k] - c) * f;
       }
-      for (const s of stars) { s.x = Math.max(L, Math.min(X1, s.x)); s.y = Math.max(top, Math.min(Y1, s.y)); }
+      for (const s of stars) {
+        s.x = Math.max(L, Math.min(X1, s.x)); s.y = Math.max(top, Math.min(Y1, s.y));
+        if (!corner) continue;
+        const ox = JAMBOX.w + BOX.w / 2 - s.x, oy = s.y + BOX.h - 18 - (H - JAMBOX.h); // out of the corner the short way
+        if (ox > 0 && oy > 0) { if (ox < oy) s.x += ox; else s.y -= oy; }
+      }
     }
     let bad = 0;
     // each figure's lines: the shortest way to join it up
@@ -160,11 +167,11 @@ function buildSky() {
   const a = sky.a, W = skyBox.clientWidth, H = skyBox.clientHeight;
   $('#skyTop').hidden = !a;
   if (!a || !W || !H) { sky.stars = []; sky.edges = []; sky.names = []; skyEls.replaceChildren(); drawSky(); return; }
-  const loops = a._kind === 'loop';
+  const loops = a._kind === 'loop', corner = !PHONE && loops && W > 760 && H > 440;
   if (!sky.tab) sky.tab = canJoin(a) ? 'fits' : 'similar';
   $('#skyTabs').hidden = !loops;
   document.querySelectorAll('#skyTabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === sky.tab));
-  const room = Math.max(4, Math.min(PHONE ? 11 : 21, Math.floor((W * (H - 70)) / (BOX.w * BOX.h * 2.5)) - 1));
+  const room = Math.max(4, Math.min(PHONE ? 11 : 21, Math.floor((W * (H - 70) - (corner ? JAMBOX.w * JAMBOX.h : 0)) / (BOX.w * BOX.h * 2.5)) - 1));
   const { out, more } = skyPick(a, room);
   $('#skyMore').hidden = !more;
   const own = a._sound || 'loop', figs = out.map((f) => ({ ...f, list: f.list.filter((x) => x.r !== a) }));
@@ -179,7 +186,7 @@ function buildSky() {
     const t = p.rec._sound || 'loop', f = figs.find((x) => x.type === t);
     if (f) f.list.splice(f === mine ? 1 : 0, 0, { r: p.rec, c: 0 }); else figs.push({ type: t, list: [{ r: p.rec, c: 0 }] });
   }
-  const got = skyLayout(figs, W, H, hashOf(a.id + sky.tab + sky.page));
+  const got = skyLayout(figs, W, H, hashOf(a.id + sky.tab + sky.page), corner);
   // brightness: how well it goes, over all of them. few bright ones, most of them dimmer, like the real thing
   const cost = new Map(figs.flatMap((f) => f.list.map((x) => [x.r, x.c]))), rank = [...cost.keys()].sort((x, y) => cost.get(x) - cost.get(y));
   const was = new Map(sky.stars.map((s) => [s.r, s]));

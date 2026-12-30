@@ -118,16 +118,16 @@ every push gets built and tested on github (the actions tab), the apps are there
 any person or ai should be able to carry on from here without asking flah. rules and the code map are in `CLAUDE.md`. keep this current after every change.
 
 ## where it stands (2026-12-30)
-- `main` and the installer in `dist` = 0.8.2. **0.9.0 is on branch `galaxy`**, not merged yet
+- `main` and the installer in `dist` = 0.9.0. nothing half done on it
 - 0.9.0 is: the galaxy, layers, short settings, three filter buttons, the intro. spec: `docs/specs/galaxy.md`
 - three pages: **list**, **galaxy** (3d, clusters of glowing stars), **stars** (constellations round one sound). one search box with **type / key / bpm** and a dice. player with bpm lock, key lock, transpose, jam and layer. the **layers** box floats over the page. **convert** and the cog top right
 - a frame of the galaxy takes 13 ms with flah's 28,000 sounds on the built-in graphics chip (it was 49 before tiny stars got a cheap version), up to 27 deep inside it
 
 ## where I stopped
-2026-12-30, claude, branch `galaxy` (pushed).
-- **done**: everything in `docs/specs/galaxy.md`, docs, version numbers, tests here. github's mac and android pass
-- **half done**: the release. next steps: 1. the `reviewer` agent (cut off once by the usage limit, before it found anything) 2. `git push -f origin galaxy:try-pc` and `:try-ios`, look at the results 3. merge, `npm run dist`, delete the 0.8.2 setup, `node sync-mac.js`, push main and the mac branch (`Mac-Sample-Shelf`), delete `galaxy` and the `try-*` branches 4. then the game plan below
-- **waiting on flah**: does the galaxy look right · stretch A or B (`Music\stretch test`) · `mix-peaks` clips (`Music\mix pass\Sample Shelf`) · dead sounds stepping off by themselves (yes or no)
+2026-12-30, claude, branch `main`.
+- **done**: 0.9.0 is out: the galaxy, layers, filters, intro, and the eleven bugs the `reviewer` agent found in it, each with a test where one can run here
+- **next step**: branch `song-tempo` (the game plan below): bring it up to date with `main`, test, release
+- **waiting on flah**: does the galaxy look right · dragging one layer into studio pro: the rest goes quiet but stays, right? · should one-shots also wait for the next beat over layers (now only loops do) · stretch A or B (`Music\stretch test`) · `mix-peaks` clips (`Music\mix pass\Sample Shelf`) · dead sounds stepping off by themselves (yes or no)
 - **traps**: `song-tempo`, `stretch-swap` and `mix-peaks` are from before the galaxy, `song-tempo` first. one full test run at a time. E: is read only. his tracks never go to openai: the ears (`C:\flah-team\kit\listen`, about $2 of $10 used) only get sounds the app makes from made-up loops
 - **mix pass**: noizyboi, Jungle Jim's and Slimehedron's website still owe results. then flah gets one plain list per project: what changed, which clips to listen to
 
@@ -165,6 +165,8 @@ any person or ai should be able to carry on from here without asking flah. rules
 dragging loops, stars and layers into studio pro · how the stretch and jam sound · a real mac, android or iphone · iphone's folder picker
 
 ## what we learned
+- the tests never layered a loop while it was already playing, so it played twice and nobody noticed. test the way it gets used: listen first, then layer
+- the layers box covered stars in 23 of 25 full skies. its corner stays free now
 - one test run on 2026-12-30 had three checks waiting on a render for 25 to 40 s, in two windows at once. never came back in 6 runs after, also not with four at once. a render takes 0.6 s, 2.8 s with every core swamped, and the pc didn't sleep. cause unknown. found while looking: a render dropped from the queue made its layer vanish, now it's asked for again. if it happens again the check prints what it's waiting for
 - laying out 28,000 stars took 1.2 s, over 4 on a busy pc: whole sorts just to find a middle. 0.1 s now
 - eight jams from flah's own samples against 93 of his tracks (measured, 2026-12-30): balance inside his range on all but 6 of 56 spots, -17 lufs, no clipping. the layer levels stay. the audio model heard which of two takes was in time, both ways round
@@ -178,7 +180,7 @@ dragging loops, stars and layers into studio pro · how the stretch and jam soun
 
 ## changelog
 newest first, each line says which ai made it from 0.9.0 on (before that: claude). every round up to 0.5.0 in detail: `docs/handoff.md`
-- 0.9.0 (2026-12-30, claude): the map is a 3d galaxy again with glowing stars, over a nebula instead of the grass. layers replace hold and the old jam: drag loops in, × out. type, key and bpm each got a button, drums got their own filter, the dice sits next to the search. short settings, five keys. an intro of three tips you can skip. every sound starts at its beginning, also with the bpm lock on
+- 0.9.0 (2026-12-30, claude): the map is a 3d galaxy again with glowing stars, over a nebula instead of the grass. layers replace hold and the old jam: drag loops in, × out. type, key and bpm each got a button, drums got their own filter, the dice sits next to the search. short settings, five keys. an intro of three tips you can skip. every sound starts at its beginning, also with the bpm lock on. dragging a layer into the daw keeps the others (quiet, a click brings them back)
 - 0.8.2 (2026-12-30): convert always leaves 1 gb free on the drive, and stopping it or closing the app halfway leaves no half files behind. a wav with broken samples in it (a crashed plugin) no longer kills the whole stretched loop or plays them. file names like `KickDrum`, `ClosedHH`, `808 Kick`, `Synth Bass` and `Loop_128_BPM` get read right (393 sounds on flah's shelf), and "I Am ..." isn't A minor anymore
 - 0.8.1 (2026-12-29): our own small ffmpeg for windows and mac. same sound, a smaller app
 - 2026-12-29: one command for all tests (`node test/all.js`), a test gate, a spec skill and a reviewer for claude. no change in the app
