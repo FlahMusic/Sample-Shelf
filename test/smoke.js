@@ -18,7 +18,7 @@ for (const s of list) { fs.mkdirSync(P('pack', s.type), { recursive: true }); fs
 fs.writeFileSync(P('pack', 'broken.wav'), 'not audio');
 // something to convert, kept out of the scan's way (skipped folder)
 fs.mkdirSync(P('pack', 'mp3s'));
-require('child_process').spawnSync(String(require('ffmpeg-static')).replace('app.asar', 'app.asar.unpacked'), ['-v', 'error', '-i', P('pack', 'kick', 'kick 1.wav'), P('pack', 'mp3s', 'a.flac')], { windowsHide: true });
+require('child_process').spawnSync(require('../lib/ffmpeg').FFMPEG, ['-v', 'error', '-i', P('pack', 'kick', 'kick 1.wav'), P('pack', 'mp3s', 'a.flac')], { windowsHide: true });
 if (process.env.MODELS) fs.cpSync(process.env.MODELS, P('data', 'models'), { recursive: true });
 // it starts on a damaged shelf file: the copy from the last good start has to take over
 fs.writeFileSync(P('data', 'shelf.json'), '{"roots":["cut of');
@@ -202,7 +202,7 @@ async function run() {
   check('and stays there once it is rendered', done && moved(n0, n2) === 3 && await ev("[...jam.parts.values()].every((p) => p.by === 0)"), moved(n0, n2));
   check('the drums stay as they are', await ev("[...jam.parts.values()].find((p) => p.kind === 'drums').semis === 0"));
   await ev("state.prefs.transpose = 0; lockChanged()");
-  await until("!jam.tune && [...jam.parts.values()].find((p) => p.kind === 'keys').semis === 0", 20); await sleep(400);
+  await until("!jam.tune && [...jam.parts.values()].find((p) => p.kind === 'keys').semis === 0 && [...jam.parts.values()].every((p) => p.by === 0)", 40); await sleep(1500);
   check('back to 0', moved(n0, await ev(note)) === 0);
   await ev("(() => { window._b = sky.a; skyAround(sky.stars.find((s) => s.r !== sky.a && s.on !== 'on') ? sky.stars.find((s) => s.r !== sky.a && s.on !== 'on').r : sky.stars[1].r); })()"); await sleep(900);
   check('a new sky keeps what is playing', await ev("sky.a !== _b && jam.parts.size === 2 && [...jam.parts.values()].every((p) => sky.stars.some((s) => s.r === p.rec && s.on === 'on'))"));

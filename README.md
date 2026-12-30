@@ -106,3 +106,58 @@ words used in the app: see `docs/glossary.md`
 `mobile/` is the android and iphone app: same map, list and stretch engine. pick a folder and it reads your sounds where they are. share a sound (or a stretched loop) to any other app. on a phone, sounds get told apart by simple spectrum numbers instead of the sound model.
 
 every push gets built and tested on github (the actions tab), the apps are there to download: android .apk, mac .dmg, iphone .ipa (unsigned).
+
+# for whoever works on this next
+any person or ai should be able to carry on from here without asking flah. rules and the code map are in `CLAUDE.md`. keep this current after every change.
+
+## where it stands (2026-12-29)
+- version 0.8.1, on `main`. passes on windows, mac, android and iphone (github's machines). installer: `dist\sample shelf Setup 0.8.1.exe`
+- three pages: **list**, **map** (islands > bubbles > dots), **stars** (constellations round one sound). one search box with one **filter** button. player with bpm lock, key lock, transpose, hold. **jam** plays loops together. **convert** and the cog top right
+- the last app change was stars + jam by hand + instant transpose in a jam
+
+## game plan, in this order
+1. replace the parts that don't allow a closed app, each on its own branch. ffmpeg is done (0.8.1), the stretch is next. the stretch gets before / after clips, flah picks by ear before it's merged. then key, notes and tempo. the list is under "License sweep" on the team board
+2. convert: check free disk space before writing, and refuse when the drive would get too full
+3. dead sounds step off the shelf by themselves (needs his yes)
+4. a vst3 (idea, needs his yes): start with a bare test plugin that reads the bpm, plays a sound and drags one wav into studio pro
+
+## what flah decided, don't reopen
+- a scan never copies, moves or converts. no wav copies, no duplicates, no wasted disk space (old versions filled 26 gb)
+- setup: a normal installer with welcome / folder / shortcuts / finish, into program files. first start only asks where the samples are. no tutorial, show don't tell
+- options live behind the cog. no "match my song" or "drag processed": you always drag out what you hear
+- key lock moves every loop with a key, guessed ones too, but not drums. transpose moves everything, but in a jam not the drums
+- click empty space on the map = let go of everything. zoom and movement stay near the sounds, recenter button up top
+- map: room to click matters more than density. grouped by how it sounds first, then bpm, key, and what won't clash in frequency
+- stars: shaped like real constellations, bpm / key / length on every star, colour = type, click = in / mute
+- right side list as wide as its longest name when there's room
+- look: see `renderer/` under layout. he turned down: grey y2k, black, white, plain seafoam, one flat dark green
+- windows, mac, android and iphone all stay up to date. flah only tests on windows
+- beatboxing search was tried and dropped: it found real kicks 2% of the time
+
+## known problems
+- android test screenshots show faint leftovers of the player behind the page while a jam plays. could be the emulator, nobody has checked a real phone
+- phones match similar sounds worse than pc (no sound model there), and drum loops can land under keys
+- about 18% of the sounds without a type in their name get the wrong one; some detected keys are wrong too
+- the first scan on a pc waits on a 118 mb download
+- 107 sounds on flah's shelf are dead (files deleted 2026-12-24). offered: drop dead ones by itself. no answer yet
+
+## never checked by a person
+dragging loops, stars and jam parts into studio pro · how the stretch and jam sound · a real mac, android or iphone · iphone's folder picker
+
+## what we learned
+- ffmpeg is only gpl because of its extras. built without them it's lgpl, reads every sound the old one did and is 9 mb instead of 83 (2026-12-29)
+- electron-builder ignores `build.files` when `win.files` or `mac.files` only hold `!` lines: it packs the whole project. each system has its full list now, and `test/packed.js` stops a build that holds anything else
+- ffmpeg 8.1 can't open caf files whose packet table comes first and is empty (iphone sounds). 8.0 can. `test/formats.js` checks it
+- `spawn` gives a null exit code when a program gets killed: count that as failed
+
+## changelog
+newest first. every round up to 0.5.0 in detail: `docs/handoff.md`
+- 0.8.1 (2026-12-29): our own small ffmpeg for windows and mac. same sound, a smaller app
+- 2026-12-29: one command for all tests (`node test/all.js`), a test gate, a spec skill and a reviewer for claude. no change in the app
+- 0.8.0 (2026-12-29): the stars page, jam by hand with mute, transpose heard right away in a jam, one search box with one filter button
+- 0.7.0, 0.7.1 (2026-12-24): jam: your loops play together in one tempo and key
+- 0.6.0 to 0.6.3 (2026-12-24): fix a sound's type, undo, hold, a damaged shelf comes back, dead files dimmed, the map fits any window size
+- 0.5.0, 0.5.1 (2026-12-24): bubble map, the frutiger aero look, much faster map and search, the phone app, tests on github
+- 0.4.0 (2026-12-24): scans never copy, the convert button, better sound types
+- 0.3.0, 0.3.1 (2026-12-23): neo y2k look, installs to program files
+- 0.2.0 to 0.2.2 (2026-12-23): setup wizard, the cog, transpose, key lock fixed, faster scans
