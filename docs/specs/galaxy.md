@@ -24,7 +24,7 @@ what flah asked for on 2026-12-30: the 3d galaxy back, the grass gone, less clut
 - dice (r): plays a random one of what's shown, and flies there
 
 ## settings and keys
-- settings: folders, playing, converted files, keys, "show the intro". everything rare sits folded under "more"
+- settings: folders, playing, keys, "show the intro". everything rare (where stretched loops go, saved setups) sits folded under "more"
 - keys: space, up / down, r, f, l (layer it). nothing else listed
 
 ## intro

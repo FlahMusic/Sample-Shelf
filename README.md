@@ -1,6 +1,6 @@
 # sample shelf
 
-finds the samples in your folders, sorts them by bpm, key and sound, and lays them out on a map.
+finds the samples in your folders, sorts them by bpm, key and sound, and lays them out as a galaxy.
 
 ## run it
 double-click `start.bat`. first run installs stuff (needs node.js from nodejs.org).
@@ -15,7 +15,7 @@ double-click `start.bat`. first run installs stuff (needs node.js from nodejs.or
 | `start.bat` / `start.command` | run it without installing (windows / mac) |
 | `main.js`, `preload.js` | the window, your shelf file, dragging |
 | `lib` | scanning, bpm, key, sound types, stretching |
-| `renderer` | everything you see: list, map, stars, jam |
+| `renderer` | everything you see: list, galaxy, stars, layers |
 | `mobile` | the android and iphone app |
 | `test` | the automatic test |
 | `docs` | the words used in the app, and the history of what was built and why |
@@ -47,25 +47,30 @@ free software, GNU AGPL 3.0 or later (`LICENSE`). what it's built on and those l
 ## can't decode
 .rx2 / .rex / .rcy, .soundx, .ncw — proprietary, ffmpeg can't read them. scan reports how many it skipped. macOS `._` files (metadata that comes along with packs made on a mac) aren't audio and get skipped.
 
-## map
-switch **list / map / stars** up top. same search, filters, preview and locks in all three.
-- each sound type is an island, made of bubbles of up to 36 samples that belong together (sound, how high, key, bpm). click an island or a bubble to go in
-- every shown sample is a dot, near ones that sound alike (its first 10 s go through a sound model, CLAP: laion clap-htsat-unfused, apache-2.0, run with onnxruntime. 32 numbers per sample, laid out with umap). on 3,355 of your samples with a sound word in the name, the 10 nearest from **other** packs share the sound 57% of the time (the hand-made features before: 39%, chance: 13%). the bigger CLAP models were no better and twice as slow. colours = sound (kick, snare, hat, perc, bass, keys, vocal, fx), loops are rings
+## galaxy
+switch **list / galaxy / stars** up top. same search, filters, preview and locks in all three.
+- every star is a sound. where it sits says what it's like: **round** = its type, three arms in rainbow order. **up / down** = bright / dark. **middle / edge** = punchy and busy / calm and long. alike sounds sit in clusters of up to 36, a loop has a ring
+- near ones sound alike (its first 10 s go through a sound model, CLAP: laion clap-htsat-unfused, apache-2.0, run with onnxruntime. 32 numbers per sample, laid out with umap). on 3,355 of your samples with a sound word in the name, the 10 nearest from **other** packs share the sound 57% of the time (the hand-made features before: 39%, chance: 13%). the bigger CLAP models were no better and twice as slow. colours = sound (kick, snare, hat, perc, bass, keys, vocal, fx), loops are rings
 - sound comes from name/folder words. the rest get a guess from their nearest labelled neighbours. checked on your shelf with other packs only as neighbours: right 64% of the time (one-shots: kick 84%, snare 84%, hat 84%, bass 70%, perc 47%)
-- click a dot: it becomes the centre. the side list shows **similar** (nearest by sound, circles on the map) or **matches** (loops whose key sits next to it on the camelot wheel and whose bpm is within 6% or half/double; with a lock on, that half is skipped). ↑↓ steps through the list and plays each one (shift = 5), ←→ goes back/forward through what you played, enter makes the current one the centre
+- click a cluster to fly in, a star to play it: it becomes the centre. the side list shows **similar** (nearest by sound, rings in the galaxy) or **matches** (loops whose key sits next to it on the camelot wheel and whose bpm is within 6% or half/double; with a lock on, that half is skipped). ↑↓ steps through the list and plays each one (shift = 5), ←→ goes back/forward through what you played, enter makes the current one the centre
 - click empty space: lets go of the sound, the selection and the folder, everything's lit again
-- drag across dots to hear them. ctrl+drag a dot (or drag a row in the side list) into studio pro. drag empty space to move, right-drag to turn, wheel to zoom, **recenter** up top to go home
-- the map fills in while a scan runs. the first scan downloads the model once (118 mb, into the app's own folder, checked against its sha256). new sounds get placed next to their neighbours so the map doesn't move; settings → rebuild map lays it all out again (~1 min)
+- drag = turn, wheel = zoom to the pointer, right-drag = move, **recenter** = home. drag across stars to hear them. ctrl+drag a star (or drag a row in the side list) into studio pro. left alone it turns slowly by itself
+- it fills in while a scan runs. the first scan downloads the model once (118 mb, into the app's own folder, checked against its sha256). new sounds get placed next to their neighbours so the map doesn't move; settings → more → rebuild the galaxy lays it all out again (~1 min)
 - speed: about 36 ms a sound on flah's pc (3060 laptop), so 30,000 take about 20 minutes. half the cpu's threads (8 at most) read and measure, the sound model runs on the graphics card if it gives the same answers as the cpu, else on the cpu. before 0.2 it was about 400 ms
 
 ## stars
 one sound in the middle and what goes with it as constellations, a figure for each type of sound, in its colour. every star shows its bpm, key and length. the brighter, the better it fits.
 - click a loop: it plays. click more and they join in on the beat, in one tempo and key. click again = muted, again = back in. a one-shot plays once over it
 - **matches** = loops that fit by key and tempo, **similar** = close by sound. the arrow = other ones (what's playing stays)
-- double-click a star: its own sky. drag a star into your daw. J or the jam button picks a drum, bass, keys and vocal star for you
+- double-click a star: its own sky. drag a star into your daw. the jam button picks a drum, bass, keys and vocal star for you
 
 ## filters
-the **filter** button in the search box: all / loops / one-shots, ★ favourites, any number of keys, sounds, a bpm range. they all stack with the search box. a filter that's on turns teal and says what's picked.
+three buttons in the search box, each turns teal and says what's picked. they stack with each other and the search:
+- **type**: all / loops / drums / one-shots, then only the sounds that make sense for it. drums has hits / loops. ★ = favourites
+- **key**: any number of keys. "keys that fit too" adds the ones next to them
+- **bpm**: a range with one click, or type your own
+
+the **dice** (or R) plays a random one of what's shown and goes there.
 
 loop vs one-shot: under 1 s is always a one-shot (a bar at 240 bpm is 1 s). then the closest "loop" / "one shot" / "hit" word in the name or folders wins, then studio one loop files and stated tempos count as loops, then anything under 2 s is a one-shot. longer files are loops only if the detector finds a solid tempo **and** 4+ onsets in the first 8 s (a phrase, not one held note): 99% of files your words call loops have that many, 76% of one-shots fewer. right-click to set it yourself.
 
@@ -80,15 +85,17 @@ the bar at the bottom: click the waveform to play from there. drag the name (or 
 - **key lock**: loops move to one key. minor loops go to it, major loops to its relative major, always the smallest shift. detected keys count too. drums stay as they are (right-click → key lock to change that)
 - **transpose**: -12 to +12 semitones on everything, on top of the key lock. drag up / down, double-click = 0
 
-- **hold** (the two arrows, or H): the loop that's playing keeps going while you try others over it. loops you pick meanwhile play at its tempo, on its beat, and drag out like that. press it again to let go
-- **jam** (or J): your own loops playing together, picked to fit: drums first, then bass, keys and vocals come in on the bar, all in one tempo and key. every 8 bars one part changes. click a part = muted, its pin = it stays, its arrow = another one, drag it (or the button at the end for all of them) into your daw. it picks from what's shown, starts from the loop that's playing, and follows the bpm lock, key lock and transpose. a transpose is heard right away, and leaves the drums as they are
+every sound starts at its beginning. over layers a loop waits for their next beat, so it's in time.
+
+- **layers**: drag a loop towards the bottom left and a see-through box shows up: drop it in and it keeps looping. or press the stack button (L). all in one tempo and key, they follow the bpm lock, key lock and transpose. click a layer = muted, × = out, drag it = into your daw. the arrow drags out all of them
+- **jam** fills the box for you: drums, bass, keys and a vocal that fit what's in there. press it again for other ones, what you put in yourself stays. nothing changes by itself
 
 teal = changed. the small number under it is what it was. a bpm that was detected at half or double: right-click → half / double bpm. a wrong key: double-click it. a wrong sound (a kick filed as fx): right-click → sound. your fixes, stars and tags stay through rescans, also when a file gets moved or renamed. ctrl+z takes back the last change.
 
 how it stretches: it starts right away on a live stretcher (signalsmith), while the full quality version renders in the background (rubber band 3.3, R3 engine; the thin teal line under the waveform). then it switches over by itself, and that render is the exact file you drag. drum loops with only a tempo change get the original attack of every hit back. vocals keep their formants. drag sooner and it goes out once it's done, as long as you keep holding.
 
 ## cleanup
-settings → "remove samples outside these folders" drops everything outside your scan folders (unticked ones still count as yours). "clear shelf" wipes everything. select rows + delete removes those. removing only ever deletes the wav copies this app made, never your originals.
+settings → more → "remove samples outside these folders" drops everything outside your scan folders (unticked ones still count as yours). "clear shelf" wipes everything. select rows + delete removes those. removing only ever deletes the wav copies this app made, never your originals.
 
 dimmed = the file isn't there right now (deleted, moved, or its drive isn't plugged in).
 
@@ -98,12 +105,12 @@ the shelf file (`shelf.json`) gets copied to `shelf.json.bak` at every start. if
 `kick` `-vocal` `bpm:120` `bpm:120-128` `bpm:>140` `key:Am` `key:F#` `scale:minor` `tag:dark` `ext:audioloop` `len:<2`
 
 ## keys
-space play/stop · enter from the top · esc stop · arrows / page up/down / home / end move · ← → back / forward through what you played · H hold · J jam · S stars · ctrl+z undo · T tag selected · F star selected · double-click bpm/key to fix · alt-click tag to remove · drag rows into your DAW · right-click: show in explorer, loop/one-shot, sound, tags, set major/minor, transposing, remove · delete removes selected
+space play/stop · ↑ ↓ next sound · R random · L layer it · F star. those are all you need. also: enter from the top · esc stop · page up/down / home / end move · ← → back / forward through what you played · ctrl+z undo · double-click bpm/key to fix · / search
 
 words used in the app: see `docs/glossary.md`
 
 ## phone
-`mobile/` is the android and iphone app: same map, list and stretch engine. pick a folder and it reads your sounds where they are. share a sound (or a stretched loop) to any other app. on a phone, sounds get told apart by simple spectrum numbers instead of the sound model.
+`mobile/` is the android and iphone app: same galaxy, list and stretch engine. pick a folder and it reads your sounds where they are. share a sound (or a stretched loop) to any other app. on a phone, sounds get told apart by simple spectrum numbers instead of the sound model.
 
 every push gets built and tested on github (the actions tab), the apps are there to download: android .apk, mac .dmg, iphone .ipa (unsigned).
 
@@ -111,26 +118,29 @@ every push gets built and tested on github (the actions tab), the apps are there
 any person or ai should be able to carry on from here without asking flah. rules and the code map are in `CLAUDE.md`. keep this current after every change.
 
 ## where it stands (2026-12-30)
-- version 0.8.2, on `main`. passes on windows, mac, android and iphone (github's machines). installer: `dist\sample shelf Setup 0.8.2.exe`
-- three pages: **list**, **map** (islands > bubbles > dots), **stars** (constellations round one sound). one search box with one **filter** button. player with bpm lock, key lock, transpose, hold. **jam** plays loops together. **convert** and the cog top right
-- the last app change was stars + jam by hand + instant transpose in a jam
+- version 0.9.0: the galaxy, layers, short settings, three filter buttons, the intro. spec: `docs/specs/galaxy.md`
+- three pages: **list**, **galaxy** (3d, clusters of glowing stars), **stars** (constellations round one sound). one search box with **type / key / bpm** and a dice. player with bpm lock, key lock, transpose, jam and layer. the **layers** box floats over the page. **convert** and the cog top right
+- a frame of the galaxy takes 13 ms with flah's 28,000 sounds on the built-in graphics chip (it was 49 before tiny stars got a cheap version), up to 27 deep inside it
 
 ## game plan, in this order
 1. replace the parts that don't allow a closed app, each on its own branch. ffmpeg is done (0.8.1). the stretch is finished on branch `stretch-swap` and waits for flah's ears (clips in `Music\stretch test`, A now, B new). then key, notes and tempo. the list is under "License sweep" on the team board
-   0.8.3 also gets branch `song-tempo` (tempo of songs, 21 of 33 right instead of 12, loops the same) and, if flah picks it by ear, `mix-peaks` (convert turns down mp3s louder than full scale, clips in `Music\mix pass\Sample Shelf`). `mix-peaks` is only on his pc until he picks
+   the next version also gets branch `song-tempo` (tempo of songs, 21 of 33 right instead of 12, loops the same) and, if flah picks it by ear, `mix-peaks` (convert turns down mp3s louder than full scale, clips in `Music\mix pass\Sample Shelf`). `mix-peaks` is only on his pc until he picks
 2. dead sounds step off the shelf by themselves (needs his yes)
 3. a vst3 (idea, needs his yes): start with a bare test plugin that reads the bpm, plays a sound and drags one wav into studio pro
 
 ## what flah decided, don't reopen
 - a scan never copies, moves or converts. no wav copies, no duplicates, no wasted disk space (old versions filled 26 gb)
-- setup: a normal installer with welcome / folder / shortcuts / finish, into program files. first start only asks where the samples are. no tutorial, show don't tell
+- setup: a normal installer with welcome / folder / shortcuts / finish, into program files. first start only asks where the samples are. then three one-line tips on the real buttons, with a tick to skip them (2026-12-30). nothing longer, show don't tell
 - options live behind the cog. no "match my song" or "drag processed": you always drag out what you hear
-- key lock moves every loop with a key, guessed ones too, but not drums. transpose moves everything, but in a jam not the drums
+- key lock moves every loop with a key, guessed ones too, but not drums. transpose moves everything, but in the layers not the drums
 - click empty space on the map = let go of everything. zoom and movement stay near the sounds, recenter button up top
-- map: room to click matters more than density. grouped by how it sounds first, then bpm, key, and what won't clash in frequency
+- the galaxy is 3d with glowing stars of different brightness. he hated it flat (2026-12-30). where a star sits means something, colours flow by type, and there's room to click
+- layers: a see-through box, drag in, × out, follows the locks. nothing changes by itself
+- every sound starts at its beginning when you move through the list
+- settings and keys: only what you need, the rest folded under more
 - stars: shaped like real constellations, bpm / key / length on every star, colour = type, click = in / mute
 - right side list as wide as its longest name when there's room
-- look: see `renderer/` under layout. he turned down: grey y2k, black, white, plain seafoam, one flat dark green
+- look: see `renderer/` under layout. he turned down: grey y2k, black, white, plain seafoam, one flat dark green, the frutiger aero grass
 - windows, mac, android and iphone all stay up to date. flah only tests on windows
 - beatboxing search was tried and dropped: it found real kicks 2% of the time
 
@@ -142,9 +152,11 @@ any person or ai should be able to carry on from here without asking flah. rules
 - 107 sounds on flah's shelf are dead (files deleted 2026-12-24). offered: drop dead ones by itself. no answer yet
 
 ## never checked by a person
-dragging loops, stars and jam parts into studio pro · how the stretch and jam sound · a real mac, android or iphone · iphone's folder picker
+dragging loops, stars and layers into studio pro · how the stretch and jam sound · a real mac, android or iphone · iphone's folder picker
 
 ## what we learned
+- eight jams from flah's own samples against 93 of his tracks (measured, 2026-12-30): balance inside his range on all but 6 of 56 spots, -17 lufs, no clipping. the layer levels stay. the audio model heard which of two takes was in time, both ways round
+- with 28,000 stars the glow is what costs frames, not the count: antialiasing off, a small glow with cheap math for the tiny ones
 - ffmpeg is only gpl because of its extras. built without them it's lgpl, reads every sound the old one did and is 9 mb instead of 83 (2026-12-29)
 - electron-builder ignores `build.files` when `win.files` or `mac.files` only hold `!` lines: it packs the whole project. each system has its full list now, and `test/packed.js` stops a build that holds anything else
 - ffmpeg 8.1 can't open caf files whose packet table comes first and is empty (iphone sounds). 8.0 can. `test/formats.js` checks it
@@ -154,6 +166,7 @@ dragging loops, stars and jam parts into studio pro · how the stretch and jam s
 
 ## changelog
 newest first. every round up to 0.5.0 in detail: `docs/handoff.md`
+- 0.9.0 (2026-12-30): the map is a 3d galaxy again with glowing stars, over a nebula instead of the grass. layers replace hold and the old jam: drag loops in, × out. type, key and bpm each got a button, drums got their own filter, the dice sits next to the search. short settings, five keys. an intro of three tips you can skip. every sound starts at its beginning, also with the bpm lock on
 - 0.8.2 (2026-12-30): convert always leaves 1 gb free on the drive, and stopping it or closing the app halfway leaves no half files behind. a wav with broken samples in it (a crashed plugin) no longer kills the whole stretched loop or plays them. file names like `KickDrum`, `ClosedHH`, `808 Kick`, `Synth Bass` and `Loop_128_BPM` get read right (393 sounds on flah's shelf), and "I Am ..." isn't A minor anymore
 - 0.8.1 (2026-12-29): our own small ffmpeg for windows and mac. same sound, a smaller app
 - 2026-12-29: one command for all tests (`node test/all.js`), a test gate, a spec skill and a reviewer for claude. no change in the app

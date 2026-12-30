@@ -24,7 +24,7 @@ electron app (windows 11) that scans flah's sample folders where they are (never
 
 1. a short plan first, then go. one feature per session
 2. every feature, patch or version gets its own branch. `main` is always a version that works
-3. prove it: the smoke test in two halves, the phone test, then look at the screenshots. measure speed and sound claims, on a copy of his real shelf when it matters. usable, not just running
+3. prove it: the smoke test in three parts, the phone test, then look at the screenshots. measure speed and sound claims, on a copy of his real shelf when it matters. usable, not just running
 4. test the branch on github before merging: `git push -f origin <branch>:try-pc` (also `:try-android`, `:try-ios`). delete the try branches after
 5. merge into `main` only when it all passes, push, `node sync-mac.js`, push the mac folder to `Mac-Sample-Shelf`. delete the merged branch
 6. app changed? bump the version (`package.json`, `mobile/package.json` and both lock files), build the installer, delete the old one from `dist`
@@ -70,11 +70,11 @@ electron app (windows 11) that scans flah's sample folders where they are (never
 - `lib/hear.js`: audio for measuring. `lib/decode.js`: any file as wav bytes. `lib/stretch.js`: renders (rubber band)
 - `lib/keys.js`, `lib/classify.js`: shared helpers (node + window)
 - `lib/beats.js` (beat model input + onnx), `lib/tempo.js` (bpm from its beats): tempo detection
-- `lib/spread.js`: where every sound sits on the map: islands (type) > bubbles (up to 36 alike) > dots. runs in the window
-- `renderer/jam.js`: the jam. picks loops that fit, listens to each first (on the beat? in the key?), one shared clock. drawn on the map by `drawJam`
+- `lib/spread.js`: where every sound sits in the galaxy: arms (type) > clusters (up to 36 alike) > stars. up = bright, out = calm. runs in the window. `test/spread.js`
+- `renderer/jam.js`: the layers box, and jam that fills it. picks loops that fit, listens to each first (on the beat? in the key?), one shared clock. drawn in the galaxy by `drawJam`
 - `renderer/stars.js`: the stars page: constellations of what goes with a sound. lays them out (no label on another), clicks go through `joinJam` in jam.js
-- `renderer/`: ui. frutiger aero after dark (flah's pick): azure, aqua, lime, glossy see-through glass over a still scene (`aero.webp`), michroma. flah hates white, near-black and one flat colour ("all same dark green is boring af"). no clutter / hint text. options go in the settings panel. nothing in map.js may walk every dot per frame or mouse move (that was the lag)
-- `test/`: `node test/all.js [out]` = everything on this pc, side by side. `electron test/smoke.js [out]` runs the whole app hidden on made-up sounds. `MODELS` = a folder with the models, `SHELF` = a packed app.asar, `EACH=5` = quicker, `PART=stars` / `PART=rest` = half of it each, side by side. look at the screenshots too: a white map once passed every check
+- `renderer/`: ui. deep space (flah wanted the galaxy back and the frutiger grass gone, 2026-12-30): a nebula in indigo, blue, teal and violet (`space.webp`, a still picture) behind see-through glass, michroma. the galaxy has to stay 3d with stars that glow at different strengths. flah hates white, near-black and one flat colour ("all same dark green is boring af"). no clutter / hint text. options go in the settings panel. nothing in map.js may walk every dot per frame or mouse move (that was the lag)
+- `test/`: `node test/all.js [out]` = everything on this pc, side by side. `electron test/smoke.js [out]` runs the whole app hidden on made-up sounds. `MODELS` = a folder with the models, `SHELF` = a packed app.asar, `EACH=5` = quicker, `PART=stars` / `layers` / `rest` = a third of it each, side by side. look at the screenshots too: a white map once passed every check
 - `docs/`: `glossary.md` (the app's words), `handoff.md` (history). new notes go here, not in the main folder
 
 ## Team board
