@@ -18,19 +18,33 @@ const run = (name, exe, args, more) => new Promise((done) => {
   const add = (b) => { text += b; };
   p.stdout.on('data', add); p.stderr.on('data', add);
   p.on('error', (e) => { add(e.message); });
-  p.on('close', (code) => {
+  p.on('close', (n, sig) => {
+    const code = n === 0 ? 0 : n || sig || 1;
     const lines = text.split(/\r?\n/), good = lines.filter((l) => /^ok\b/.test(l)).length;
     console.log(`${code ? 'FAIL' : 'ok  '}  ${name}: ${good} checks good`);
     if (code) console.log((lines.filter((l) => /^FAIL/.test(l)).join('\n') || lines.slice(-15).join('\n')).slice(0, 4000));
     done(!code);
   });
 });
+// one run at a time: they'd share mobile/www
+const lock = path.join(os.tmpdir(), 'shelf-all.lock');
+async function turn() {
+  for (;;) {
+    try { fs.writeFileSync(lock, String(process.pid), { flag: 'wx' }); break; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+    let alive = true;
+    try { process.kill(+fs.readFileSync(lock, 'utf8') || -1, 0); } catch { alive = false; }
+    if (!alive) fs.rmSync(lock, { force: true }); else await new Promise((ok) => setTimeout(ok, 1000));
+  }
+  process.on('exit', () => fs.rmSync(lock, { force: true }));
+}
 (async () => {
-  const phone = async () => await run('phone build', process.execPath, ['mobile/build.js', '--test']) && run('phone', electron, ['mobile/test-here.js', path.join(out, 'phone')]);
+  await turn();
+  const phone = async () => !fs.existsSync(path.join(root, 'mobile')) || (await run('phone build', process.execPath, ['mobile/build.js', '--test']) && run('phone', electron, ['mobile/test-here.js', path.join(out, 'phone')]));
   const res = await Promise.all([
     run('stars + jam', electron, ['test/smoke.js', path.join(out, 'stars')], { PART: 'stars' }),
     run('the rest', electron, ['test/smoke.js', path.join(out, 'rest')], { PART: 'rest' }),
     phone(),
+    ...(fs.existsSync(path.join(root, '.claude')) ? [run('test gate', process.execPath, ['.claude/hooks/test-gate.test.js'])] : []),
   ]);
   if (!keep) fs.rmSync(out, { recursive: true, force: true });
   fs.rmSync(path.join(root, 'mobile', 'www'), { recursive: true, force: true });

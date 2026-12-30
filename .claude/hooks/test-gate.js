@@ -54,6 +54,8 @@ function gist(text) {
 }
 
 (async () => {
+  let who = '';
+  try { who = JSON.parse(fs.readFileSync(0, 'utf8')).session_id || ''; } catch { /* run by hand */ }
   const file = path.join(ROOT, '.claude', 'test-gate.json');
   if (!fs.existsSync(file)) return say({ systemMessage: 'test gate: no .claude/test-gate.json, nothing was tested' });
   cfg = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -63,6 +65,7 @@ function gist(text) {
   try { state = JSON.parse(fs.readFileSync(memo, 'utf8')); } catch { /* first time */ }
   const now = mark();
   if (state.passed === now) return;
+  if (state.who !== who) state.misses = 0; // a new session starts counting at one
   const t0 = Date.now();
   const res = await Promise.all(cfg.test.map(run));
   const bad = res.filter((r) => !r.ok), secs = Math.round((Date.now() - t0) / 1000);
@@ -71,11 +74,11 @@ function gist(text) {
     save();
     return say({ systemMessage: `test gate: passed (${secs} s)` });
   }
-  state = { ...state, passed: null, misses: (state.misses || 0) + 1, failedAt: new Date().toISOString(), why: bad.map((r) => `${r.cmd}: ${r.why}`) };
+  state = { who, passed: null, misses: (state.misses || 0) + 1, failedAt: new Date().toISOString(), why: bad.map((r) => `${r.cmd}: ${r.why}`) };
   const n = state.misses, most = cfg.tries || 4;
   if (n >= most) state.misses = 0;
   save();
   const what = bad.map((r) => `${r.cmd} (${r.why})\n${gist(r.text)}`).join('\n\n');
   if (n >= most) return say({ systemMessage: `test gate: STILL FAILING after ${n} tries, this is not done\n${what}` });
-  say({ decision: 'block', reason: `The tests fail, so this isn't finished (try ${n} of ${most}). Fix the cause, never the test or this gate just to get past it.${n > 1 ? ' If the same fix has now failed twice: stop trying, write what you learned in the README, and tell Flah it needs a fresh session, with the prompt for it. Say plainly that the tests fail.' : ''}\n\n${what}` });
+  say({ decision: 'block', reason: `The tests fail, so this isn't finished (try ${n} of ${most}). Fix the cause, never the test or this gate just to get past it.${n > 1 ? ' If the same fix has now failed twice: stop trying, write what you learned in the README under "what we learned", and tell Flah it needs a fresh session, with the prompt for it. Say plainly that the tests fail.' : ''}\n\n${what}` });
 })().catch((e) => say({ decision: 'block', reason: `The test gate itself broke, so nothing was tested: ${e.message}` }));

@@ -2,43 +2,7 @@
 
 electron app (windows 11) that scans flah's sample folders where they are (never copies), sorts by bpm/key/type, previews, and drags wavs into his daw (fender studio pro 8, formerly studio one).
 
-**new session? read this file, then the team board (last section), your saved memory and `git log -8`. don't ask flah anything you can find there.**
-
-## where it stands (2026-12-29)
-- version 0.8.0, on `main`. passes on windows, mac, android and iphone (github's machines). installer: `dist\sample shelf Setup 0.8.0.exe`
-- three pages: **list**, **map** (islands > bubbles > dots), **stars** (constellations round one sound). one search box with one **filter** button. player with bpm lock, key lock, transpose, hold. **jam** plays loops together. **convert** and the cog top right
-- nothing half-built. the last app change was stars + jam by hand + instant transpose in a jam
-
-### decided by flah, don't reopen
-- a scan never copies, moves or converts. no wav copies, no duplicates, no wasted disk space (old versions filled 26 gb, flah was furious)
-- setup: a normal installer with welcome / folder / shortcuts / finish, into program files. first start only asks where the samples are. no tutorial, show don't tell
-- options live behind the cog. no "match my song" or "drag processed": you always drag out what you hear
-- key lock moves every loop with a key, guessed ones too, but not drums. transpose moves everything, but in a jam not the drums
-- click empty space on the map = let go of everything. zoom and movement stay near the sounds, recenter button up top
-- map: room to click matters more than density. grouped by how it sounds first, then bpm, key, and what won't clash in frequency
-- stars: shaped like real constellations, bpm / key / length on every star, colour = type, click = in / mute
-- right side list as wide as its longest name when there's room
-- look: see `renderer/` under layout. he turned down: grey y2k, black, white, plain seafoam, one flat dark green
-- windows, mac, android and iphone all stay up to date. flah only tests on windows
-- beatboxing search was tried and dropped: it found real kicks 2% of the time
-
-### known problems
-- android test screenshots show faint leftovers of the player behind the page while a jam plays. could be the emulator, nobody has checked a real phone
-- phones match similar sounds worse than pc (no sound model there), and drum loops can land under keys
-- about 18% of the sounds without a type in their name get the wrong one; some detected keys are wrong too
-- the first scan on a pc waits on a 118 mb download
-- 107 sounds on flah's shelf are dead (files deleted 2026-12-24). offered: drop dead ones by itself. no answer yet
-
-### never checked by a person
-dragging loops, stars and jam parts into studio pro · how the stretch and jam sound · a real mac, android or iphone · iphone's folder picker
-
-### next, in this order
-1. swap the parts listed for this project under "License sweep" on the team board, each on its own branch: ffmpeg first, then stretch (flah said go 2026-12-29). stretch gets before / after clips, he picks by ear before it's merged
-2. convert: check free disk space before writing, and refuse when the drive would get too full
-3. dead sounds step off the shelf by themselves (needs his yes)
-4. a vst3 (idea, needs his yes): start with a bare test plugin that reads the bpm, plays a sound and drags one wav into studio pro
-
-history: `docs/handoff.md` has every round up to 0.5.0, flah's decisions and what's verified vs not. look things up there, it's not a to-do list. later rounds are in `git log`.
+**start here: read `README.md`, from "for whoever works on this next" down: where it stands, the game plan, what flah decided, known problems, the changelog.** then the team board (last section), your saved memory and `git log -8`. don't ask flah anything you can find there. keep the README current after every change.
 
 ## how flah wants you to work
 - ask before assuming intent, architecture or requirements. the "ask flah" parts in the handoff were answered 2026-11-02.
@@ -65,12 +29,14 @@ history: `docs/handoff.md` has every round up to 0.5.0, flah's decisions and wha
 5. merge into `main` only when it all passes, push, `node sync-mac.js`, push the mac folder to `Mac-Sample-Shelf`. delete the merged branch
 6. app changed? bump the version (`package.json`, `mobile/package.json` and both lock files), build the installer, delete the old one from `dist`
 7. clean up: test output, `mobile/www`, `dist/win-unpacked`, local copies of the results branches. never delete what the app needs to run, or what another project made
-8. tests stay hidden and muted: no window may pop up on his pc. don't install the app or close his running one
+8. backup: push your branch to github after every change that passes, so nothing lives only on this pc
+9. update the README: where it stands, game plan, changelog
+10. tests stay hidden and muted: no window may pop up on his pc. don't install the app or close his running one
 
 ## working rules (from C:\flah-team\kit)
 - **spec first**: a new feature starts with the `spec` skill and gets built from `docs/specs/<name>.md` in a clean session. small fixes don't need one
 - **test gate**: `.claude/hooks/test-gate.js` runs the tests whenever you finish, and sends you back while they fail. never weaken a test or the gate to get through
-- **two misses, then restart**: if the same fix fails twice, stop. write what you learned in the README (what was tried, what really happens, what's ruled out), then have Flah start a fresh session with a better prompt that you write for them
+- **two misses, then restart**: if the same fix fails twice, stop. write what you learned in the README under "what we learned" (what was tried, what really happens, what's ruled out), then have Flah start a fresh session with a better prompt that you write for them
 - **fresh eyes**: before a change counts as done, hand the `reviewer` agent the spec, a file with the diff and the test output. fix what it finds
 - the gate runs `node test/all.js`: both app halves + the phone app, about a minute. after an edit run it yourself, don't wait for the gate
 
