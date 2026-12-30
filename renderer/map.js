@@ -1,14 +1,14 @@
 /* global addKey, state, Keys, play, stop, select, scrollTo, fmtBpm, fmtBpmShown, fmtKey, fmtKeyShown, fmtSemis, xposeFor, rateFor, savePrefs, n, rowMenu, dragOut, hearSound, guessed, COLORS, SOUND_NAMES, toggleSound, HOT, keyNow, playsIn, activeSetup, setupIds, progSet, progDone, setStatus, spread, PHONE, jam, drawJam, sky, skyAround, skyStart, buildSky, renderEmpty */
-// map view: islands (one per type of sound) of glass bubbles (up to 36 sounds that belong together) of dots.
-// lib/spread.js decides who sits where. click a bubble = go in, click a dot = it plays and becomes the anchor, lines go
-// to its list: similar (by sound) or matches (by key + bpm, and not fighting over the same frequencies).
-// nothing picked = every dot evenly lit. picked = brightness is how well it goes with the picks (see matchField()).
-// the anchor and what goes with it as constellations: the stars page (stars.js)
+// the galaxy: every sound a star, in clusters of up to 36 that belong together, in an arm for each type. where one sits
+// says what it is: round = type, up = bright, out = calm (lib/spread.js). click a cluster = fly in, click a star = it
+// plays and becomes the anchor, lines go to its list: similar (by sound) or matches (by key + bpm, and not fighting over
+// the same frequencies). nothing picked = every star lit. picked = brightness is how well it goes with the picks (see
+// matchField()). the anchor and what goes with it as constellations: the stars page (stars.js)
 // up/down steps through the list, shift = 5. left/right = back/forward through what you played.
-// drag = move the map, drag off a dot = sweep (plays what it passes), ctrl+drag (cmd on a mac) a dot = drag it out,
-// right drag (or alt + drag) = turn, wheel = zoom at the pointer. touch: drag, pinch, tap, hold = menu.
-// nothing here may walk every dot per frame or per mouse move (that was the lag in 0.4): only the ones needed get
-// projected, and the mouse looks at bubbles first.
+// drag = turn, right drag = move, wheel = zoom at the pointer, drag off a star = sweep (plays what it passes), ctrl+drag
+// (cmd on a mac) a star = drag it out. touch: drag, pinch, tap, hold = menu. it turns slowly until you touch it.
+// nothing here may walk every star per frame or per mouse move (that was the lag in 0.4): only the ones needed get
+// projected, and the mouse looks at clusters first.
 const canvas = $('#map');
 const over = $('#mapOver');
 const g2 = over.getContext('2d');
@@ -28,22 +28,16 @@ const map = {
   ptOf: new Map(),
   hover: null,
   homeDist: 4,
-  R: 1, cells: [], isles: [], // from spread(): the map's radius, its bubbles and islands
+  R: 1, H: 0.3, cells: [], isles: [], // from spread(): how wide and (half) how tall it is, its clusters and arms
   hoverCell: null,
   history: [],
   hpos: -1,
   zDirty: true,
   progress: '',
   layout: null, // the active setup's own spots { id: [x, y] }, or null = the whole shelf's
-  cam: { yaw: 0, pitch: 0.98, dist: 4, t: [0, 0, 0] },
+  homeAt: [0, 0, 0], // where home looks
+  cam: { yaw: 0, pitch: 0.5, dist: 4, t: [0, 0, 0] },
 };
-$('#legend').replaceChildren(...SOUND_NAMES.map((s) => {
-  const el = document.createElement('span');
-  el.textContent = s;
-  el.style.setProperty('--c', COLORS[s]);
-  el.dataset.s = s; el.addEventListener('click', () => toggleSound(s));
-  return el;
-}));
 const sound = (r) => r._sound;
 // colour = the sound, the same as the list's sound column. loops are drawn as rings
 const colorOf = (r) => COLORS[sound(r)] || COLORS.none;
@@ -223,8 +217,8 @@ function relist() {
   drawMap();
 }
 
-// ---------- webgl for the dots, bubbles and islands, a 2d canvas on top for lines, rings and labels ----------
-const gl = canvas.getContext('webgl', { antialias: !PHONE, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
+// ---------- webgl for the stars, clouds and dust, a 2d canvas on top for lines, rings and labels ----------
+const gl = canvas.getContext('webgl', { antialias: false, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
 const DOT = 0.12; // a dot's width in world units (they sit 0.2 apart)
 const FOV = (50 * Math.PI) / 180;
 
@@ -242,105 +236,117 @@ function program(vs, fs) {
 }
 // everything that lives on the graphics card. made again if the card resets (a game, a driver update, sleep): without
 // that the map stays a white box
-let dotProg, bubProg, flatProg, dl, bl, fl, dotBuf, matchBuf, bubBuf, discBuf;
-const RIM = 96;
-// dots: beads (a loop is a ring), sized by distance. mt = how well it matches the picks, -1 = nothing picked
+let dotProg, puffProg, dl, bl, dotBuf, matchBuf, puffBuf, dustBuf, dustMatch, dustCount = 0, puffCount = 0;
+const HALO = 3.4; // a big star's glow reaches this many times its size. a tiny one's 2.1: there are thousands of those, and the glow of each is a pixel or two
+// stars: a hot middle, a soft glow that adds light instead of covering, each its own brightness, the brightest with four
+// thin rays. a loop has a ring round it, like a planet. mt = how well it matches the picks, -1 = nothing picked.
+// far ones are dimmer. the glow of tiny ones is held back, or thousands of them pile up into white
 const DOT_GL = [`
-attribute vec3 pos; attribute vec3 col; attribute float mt; attribute float ring;
-uniform mat4 mvp; uniform float px; uniform float dpr;
-varying vec3 vCol; varying float vM; varying float vRing; varying float vBig;
+attribute vec3 pos; attribute vec3 col; attribute float mt; attribute float ring; attribute float mag;
+uniform mat4 mvp; uniform float px; uniform float dpr; uniform vec2 depth; uniform float t;
+varying vec3 vCol; varying float vRing; varying float vBig; varying float vMag; varying float vLit; varying float vReach;
 void main() {
   gl_Position = mvp * vec4(pos, 1.0);
   float m = max(mt, 0.0);
-  float s = px / gl_Position.w * (mt < 0.0 ? 1.0 : mix(0.75, 1.3, m));
-  gl_PointSize = clamp(s, (mt < 0.0 ? 1.7 : mix(1.4, 8.0, m)) * dpr, 46.0 * dpr);
-  vCol = col; vM = mt; vRing = ring * smoothstep(5.0, 8.0, gl_PointSize / dpr); vBig = smoothstep(5.0, 11.0, gl_PointSize / dpr);
+  float s = px / gl_Position.w * (mt < 0.0 ? 1.0 : mix(0.75, 1.3, m)) * mix(0.72, 1.45, mag);
+  s = clamp(s, (mt < 0.0 ? mix(1.0, 2.6, mag) : mix(1.1, 6.0, m)) * dpr, 40.0 * dpr);
+  float far = clamp((gl_Position.w - depth.x) / depth.y, 0.0, 1.0);
+  vMag = mag; vBig = smoothstep(3.0, 10.0, s / dpr); vRing = ring * smoothstep(5.0, 9.0, s / dpr);
+  vReach = mix(2.1, mix(2.5, float(${HALO}), smoothstep(0.35, 0.8, mag)), smoothstep(2.5, 6.0, s / dpr)); // only the bright ones have rays
+  gl_PointSize = s * vReach;
+  vLit = mix(1.0, 0.42, far) * (1.0 + 0.16 * sin(t * (0.7 + mag) + mag * 90.0)) * mix(0.62, 1.15, mag);
+  vCol = mix(col, vec3(0.45, 0.62, 1.0), 0.18 * far);
+  if (mt >= 0.0) {
+    // a poor match sinks into the backdrop, a good one keeps its colour, the best light up
+    vLit *= mix(0.16, 1.25, smoothstep(0.0, 0.6, mt));
+    vCol = mix(vec3(0.36, 0.48, 0.72), vCol, smoothstep(0.0, 0.35, mt));
+  }
 }`, `
 precision mediump float;
-varying vec3 vCol; varying float vM; varying float vRing; varying float vBig;
+varying vec3 vCol; varying float vRing; varying float vBig; varying float vMag; varying float vLit; varying float vReach;
 void main() {
-  float d = length(gl_PointCoord - 0.5) * 2.0;
-  float a = (1.0 - smoothstep(0.82, 1.0, d)) * mix(1.0, smoothstep(0.42, 0.56, d), vRing);
-  vec3 hue = vCol;
-  if (vM >= 0.0) {
-    // a poor match sinks into the backdrop, a good one keeps its colour, the best light up
-    a *= mix(0.26, 1.0, smoothstep(0.0, 0.5, vM));
-    hue = mix(vec3(0.34, 0.50, 0.62), vCol, smoothstep(0.0, 0.35, vM));
-    hue = mix(hue, vec3(1.0), 0.22 * smoothstep(0.6, 1.0, vM));
+  vec2 q = (gl_PointCoord - 0.5) * 2.0 * vReach;
+  float dd = dot(q, q);
+  if (dd > vReach * vReach) discard;
+  float lit = vLit;
+  if (vReach < 2.2) { // a tiny one: the same light, worked out the short way
+    float e = max(0.0, 1.0 - dd / (vReach * vReach)), b = e * e * e, h = b * b * b;
+    vec3 k = (vCol * (b * 0.8 + e * 0.05) + mix(vCol, vec3(1.0), 0.85) * h * 0.45) * lit;
+    gl_FragColor = vec4(k / max(1.0, max(k.r, max(k.g, k.b))), min(1.0, b * lit * 0.8));
+    return;
   }
-  // a glass bead: darker rim, light pooling at the bottom, a glint up top. only once it's big enough to see
-  float bead = vBig * (1.0 - vRing);
-  hue *= 1.0 - 0.36 * d * d * bead;
-  hue += vCol * 0.35 * bead * smoothstep(0.42, 0.0, length((gl_PointCoord - vec2(0.5, 0.82)) * vec2(0.8, 1.5)));
-  hue = mix(hue, vec3(1.0), 0.8 * bead * smoothstep(0.24, 0.10, length((gl_PointCoord - vec2(0.5, 0.24)) * vec2(0.62, 1.3))));
-  if (a < 0.004) discard;
-  gl_FragColor = vec4(hue * a, a);
+  float d = sqrt(dd);
+  vec3 hue = vCol;
+  // no edge anywhere: light that falls off, white hot in the middle and the type's colour round it
+  float fade = 1.0 - smoothstep(vReach * 0.5, vReach, d);
+  float body = exp(-dd * 1.7) * fade;
+  float hot = exp(-dd * 7.5);
+  float glow = exp(-d * 1.35) * fade * mix(0.16, 0.60, vBig) * mix(0.5, 1.25, vMag);
+  vec2 a = abs(q);
+  float ray = max(exp(-a.y * 9.0) * exp(-a.x * 0.95), exp(-a.x * 9.0) * exp(-a.y * 0.95)) * fade * vBig * smoothstep(0.35, 0.85, vMag);
+  float orbit = vRing * (1.0 - smoothstep(0.02, 0.09, abs(d - 1.75)));
+  vec3 c = hue * body * 0.8 + mix(hue, vec3(1.0), 0.85) * hot * mix(0.45, 1.0, vBig) + hue * (glow + ray * 0.75 + orbit * 0.4);
+  c *= lit;
+  // a ceiling for all three colours together: it never burns out to white
+  c /= max(1.0, max(c.r, max(c.g, c.b)));
+  gl_FragColor = vec4(c, min(1.0, body * lit * 0.8));
 }`];
-// bubbles: a rim in the type's colour, a glossy cap, clear in the middle. they fade away as you get inside one
-const BUB_GL = [`
+// clouds: a breath of the arm's colour round each cluster, big soft ones along the arms and a glow in the middle
+const PUFF_GL = [`
 attribute vec4 pos; attribute vec4 col;
-uniform mat4 mvp; uniform float px; uniform float dpr; uniform float dim;
-varying vec3 vCol; varying float vA; varying float vPx;
+uniform mat4 mvp; uniform float px; uniform float dim; uniform float most;
+varying vec3 vCol; varying float vA;
 void main() {
   gl_Position = mvp * vec4(pos.xyz, 1.0);
   float s = px * pos.w * 2.0 / gl_Position.w;
-  gl_PointSize = min(s, 1000.0);
-  float r = s / dpr;
-  vA = smoothstep(5.0, 16.0, r) * mix(1.0, 0.3, smoothstep(170.0, 420.0, r)) * (1.0 - smoothstep(700.0, 960.0, s)) * dim;
-  vA = max(vA, col.a * (1.0 - smoothstep(700.0, 960.0, s)));
-  vCol = mix(col.rgb, vec3(1.0), col.a * 0.35); vPx = r;
+  gl_PointSize = min(s, most);
+  vA = col.a * dim * (1.0 - smoothstep(most * 0.55, most, s));
+  vCol = col.rgb;
 }`, `
 precision mediump float;
-varying vec3 vCol; varying float vA; varying float vPx;
+varying vec3 vCol; varying float vA;
 void main() {
-  vec2 q = (gl_PointCoord - 0.5) * 2.0;
-  float d = length(q), soft = 3.0 / max(vPx, 6.0);
-  if (d > 1.0 || vA < 0.01) discard;
-  float edge = 1.0 - smoothstep(1.0 - soft, 1.0, d);
-  float rim = smoothstep(0.72, 1.0, d);
-  float cap = smoothstep(1.0, 0.75, length((q - vec2(0.0, -0.47)) * vec2(1.35, 2.35))) * (0.55 - 0.6 * (q.y + 0.47));
-  float pool = smoothstep(1.0, 0.2, length((q - vec2(0.0, 0.72)) * vec2(1.1, 2.2)));
-  vec3 c = vCol * (0.07 + 0.62 * rim * rim + 0.20 * pool) + vec3(0.85, 0.97, 1.0) * (0.26 * max(cap, 0.0) + 0.22 * rim * rim * smoothstep(0.2, -0.9, q.y));
-  float a = 0.05 + 0.5 * rim * rim + 0.10 * pool + 0.16 * max(cap, 0.0);
-  gl_FragColor = vec4(c, a) * edge * vA;
+  float d = length(gl_PointCoord - 0.5) * 2.0;
+  float a = exp(-d * d * 3.2) * (1.0 - smoothstep(0.7, 1.0, d)) * vA;
+  if (a < 0.002) discard;
+  gl_FragColor = vec4(vCol * a, a * 0.35);
 }`];
-const FLAT_GL = [`
-attribute vec3 pos; uniform mat4 mvp; uniform vec4 at; varying float vD;
-void main() { vD = length(pos.xz); gl_Position = mvp * vec4(pos * at.w + at.xyz, 1.0); }`, `
-precision mediump float; uniform vec4 col; uniform float line; varying float vD;
-void main() { gl_FragColor = col * mix(0.35 + 0.65 * vD * vD, 1.0, line); }`];
 const locs = (p, as, us) => Object.fromEntries([...as.map((k) => [k, gl.getAttribLocation(p, k)]), ...us.map((k) => [k, gl.getUniformLocation(p, k)])]);
+let mostPx = 1000; // the biggest dot this card draws
 function glInit() {
-  dotProg = program(...DOT_GL); bubProg = program(...BUB_GL); flatProg = program(...FLAT_GL);
-  dl = locs(dotProg, ['pos', 'col', 'mt', 'ring'], ['mvp', 'px', 'dpr']);
-  bl = locs(bubProg, ['pos', 'col'], ['mvp', 'px', 'dpr', 'dim']);
-  fl = locs(flatProg, ['pos'], ['mvp', 'at', 'col', 'line']);
-  [dotBuf, matchBuf, bubBuf, discBuf] = [0, 0, 0, 0].map(() => gl.createBuffer());
-  const v = [0, 0, 0];
-  for (let i = 0; i <= RIM; i++) v.push(Math.cos((i / RIM) * 2 * Math.PI), 0, Math.sin((i / RIM) * 2 * Math.PI));
-  gl.bindBuffer(gl.ARRAY_BUFFER, discBuf);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+  dotProg = program(...DOT_GL); puffProg = program(...PUFF_GL);
+  dl = locs(dotProg, ['pos', 'col', 'mt', 'ring', 'mag'], ['mvp', 'px', 'dpr', 'depth', 't']);
+  bl = locs(puffProg, ['pos', 'col'], ['mvp', 'px', 'dim', 'most']);
+  [dotBuf, matchBuf, puffBuf, dustBuf, dustMatch] = [0, 0, 0, 0, 0].map(() => gl.createBuffer());
+  mostPx = Math.min(1000, gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1]);
 }
 if (!gl.isContextLost()) glInit();
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); canvas.style.visibility = 'hidden'; });
-canvas.addEventListener('webglcontextrestored', () => { glInit(); upload(); uploadBubbles(); canvas.style.visibility = ''; drawMap(); });
+canvas.addEventListener('webglcontextrestored', () => { glInit(); upload(); uploadClouds(); canvas.style.visibility = ''; drawMap(); });
 
 const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
 const RGB = {};
 const rgbOf = (r) => { const c = colorOf(r); return RGB[c] || (RGB[c] = hex(c)); };
+// at an arm's edge its colour leans towards the arm next to it, so they flow round. a third at most: the type stays clear
+function edgeTints() {
+  const l = map.isles, N = l.length;
+  l.forEach((i, k) => { for (const c of i.cells) { const s = c.side, far = Math.max(0, Math.abs(s - 0.5) * 2 - 0.55) / 0.45, o = l[(k + (s > 0.5 ? 1 : N - 1)) % N], a = RGB[COLORS[i.sound] || COLORS.none] || hex(COLORS[i.sound] || COLORS.none), b = hex(COLORS[o.sound] || COLORS.none); c.rgb = N < 3 ? null : a.map((v, q) => v + (b[q] - v) * 0.34 * far); } });
+}
 let dotCount = 0, dotData = new Float32Array(0), matchData = new Float32Array(0);
+const WORDS = 8; // numbers per star: where, colour, loop or not, how bright
+// how bright a star is by nature: most are small, a few are big. always the same for the same sound
+const magOf = (r) => { if (r._mag == null) { let h = 2166136261; for (let i = 0; i < r.id.length; i++) h = Math.imul(h ^ r.id.charCodeAt(i), 16777619); r._mag = (((h ^ (h >>> 15)) >>> 0) / 2 ** 32) ** 2.4; } return r._mag; };
 function upload() {
   const k = map.pts.length;
-  if (dotData.length < k * 7) dotData = new Float32Array(k * 7);
+  if (dotData.length < k * WORDS) dotData = new Float32Array(k * WORDS);
   for (let i = 0, o = 0; i < k; i++) {
-    const p = map.pts[i], c = rgbOf(p.r);
-    dotData[o++] = p.x; dotData[o++] = p.y; dotData[o++] = p.z; dotData[o++] = c[0]; dotData[o++] = c[1]; dotData[o++] = c[2]; dotData[o++] = isLoop(p.r) ? 1 : 0;
+    const p = map.pts[i], c = (p.cell && p.cell.rgb) || rgbOf(p.r);
+    dotData[o++] = p.x; dotData[o++] = p.y; dotData[o++] = p.z; dotData[o++] = c[0]; dotData[o++] = c[1]; dotData[o++] = c[2]; dotData[o++] = isLoop(p.r) ? 1 : 0; dotData[o++] = magOf(p.r);
   }
   dotCount = k;
   if (gl.isContextLost()) return;
   gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf);
-  gl.bufferData(gl.ARRAY_BUFFER, dotData.subarray(0, k * 7), gl.DYNAMIC_DRAW);
-  dotCount = k;
+  gl.bufferData(gl.ARRAY_BUFFER, dotData.subarray(0, k * WORDS), gl.DYNAMIC_DRAW);
   uploadMatch();
 }
 function uploadMatch() {
@@ -351,12 +357,33 @@ function uploadMatch() {
   gl.bindBuffer(gl.ARRAY_BUFFER, matchBuf);
   gl.bufferData(gl.ARRAY_BUFFER, matchData.subarray(0, k), gl.DYNAMIC_DRAW);
 }
-function uploadBubbles() {
+// the clouds, and the dust: faint stars that aren't sounds, thin along the arms and all round far behind them. what's
+// near slides past what's far when it turns: that's most of the depth
+function uploadClouds() {
   if (gl.isContextLost()) return;
-  const a = new Float32Array(map.cells.length * 8);
-  map.cells.forEach((c, i) => { const k = RGB[COLORS[c.sound] || COLORS.none] || hex(COLORS[c.sound] || COLORS.none); a.set([c.x, c.y + c.R * 0.1, c.z, c.R, k[0], k[1], k[2], c === map.hoverCell ? 1 : 0], i * 8); });
-  gl.bindBuffer(gl.ARRAY_BUFFER, bubBuf);
-  gl.bufferData(gl.ARRAY_BUFFER, a, gl.DYNAMIC_DRAW);
+  const out = [], R = map.R, dust = [];
+  let seed = 9;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rgb = (t) => RGB[COLORS[t] || COLORS.none] || (RGB[COLORS[t] || COLORS.none] = hex(COLORS[t] || COLORS.none));
+  out.push(0, 0, 0, R * 0.42, 0.95, 0.62, 0.5, 0.15, 0, 0, 0, R * 0.15, 1, 0.84, 0.56, 0.3);
+  const many = map.cells.length, thin = Math.min(1, Math.sqrt(90 / Math.max(1, many))); // many clusters: each cloud is thinner, or the middle burns
+  map.cells.forEach((c, i) => {
+    const k = rgb(c.sound);
+    out.push(c.x, c.y, c.z, c.R * 2.1, k[0], k[1], k[2], 0.12 * thin);
+    if (i % Math.max(1, Math.ceil(many / 90)) === 0) out.push(c.x, c.y * 0.6, c.z, Math.max(c.R * 3, R * 0.24), k[0], k[1], k[2], 0.055);
+    if (many) for (let d = 0; d < Math.min(6, 1500 / many); d++) {
+      const s = c.R * 5, g = () => (rnd() + rnd() - 1) * s;
+      dust.push(c.x + g(), c.y + g() * 0.6, c.z + g(), k[0] * 0.5 + 0.3, k[1] * 0.5 + 0.3, k[2] * 0.5 + 0.36, 0, rnd() ** 3 * 0.35);
+    }
+  });
+  for (let i = 0; i < 1400; i++) {
+    const y = rnd() * 2 - 1, a = rnd() * 2 * Math.PI, d = R * (4 + rnd() * 5), f = Math.sqrt(1 - y * y), w = rnd();
+    dust.push(Math.cos(a) * f * d, y * d, Math.sin(a) * f * d, 0.62 + w * 0.3, 0.74 + w * 0.14, 1, 0, rnd() ** 4 * 0.9);
+  }
+  puffCount = out.length / 8; dustCount = dust.length / WORDS;
+  gl.bindBuffer(gl.ARRAY_BUFFER, puffBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, dustBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dust), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, dustMatch); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dustCount).fill(-1), gl.STATIC_DRAW);
 }
 
 // ---------- camera ----------
@@ -373,21 +400,22 @@ function matrix(w, h) {
   const e = eye(), t = map.cam.t;
   const z = unit(sub(e, t)), x = unit(cross([0, 1, 0], z)), y = cross(z, x);
   const view = [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot3(x, e), -dot3(y, e), -dot3(z, e), 1];
-  const f = 1 / Math.tan(FOV / 2), near = 0.05, far = 600;
+  const f = 1 / Math.tan(FOV / 2), near = 0.05, far = 900;
   const proj = [f / (w / h), 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, (2 * far * near) / (near - far), 0];
   const m = new Float32Array(16);
   for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += proj[k * 4 + r] * view[c * 4 + k]; m[c * 4 + r] = s; }
   return { m, right: x, up: y };
 }
-// the camera stays on the sounds: what it looks at can't leave them, it can't back off further than a bit past seeing
-// all of it, and it always looks down at them (from the side they'd hide each other)
-const NEAR = 1.3;
-const HOMEP = 0.98;
+// the camera stays on the sounds: what it looks at can't leave them and it can't back off further than a bit past seeing
+// all of it, so there's nowhere to get lost. it can go all the way round, and under
+const NEAR = 1.1;
+const tallView = () => canvas.clientHeight > canvas.clientWidth;
+const homeTilt = () => (tallView() ? 1.0 : 0.56); // from the side it's wider than tall, like a screen. a phone stands up
 const maxDist = () => map.homeDist * 1.08;
-const tilt = (v) => Math.max(0.6, Math.min(1.5, v));
+const tilt = (v) => Math.max(-1.4, Math.min(1.4, v));
 function inBox(t) {
-  const m = [0, 0, 0], R = map.R, x = t[0] - m[0], z = t[2] - m[2], d = Math.hypot(x, z), k = d > R ? R / d : 1;
-  return [m[0] + x * k, Math.max(m[1] - 0.6, Math.min(m[1] + 0.6, t[1])), m[2] + z * k];
+  const d = Math.hypot(t[0], t[2]), k = d > map.R ? map.R / d : 1;
+  return [t[0] * k, Math.max(-map.H, Math.min(map.H, t[1])), t[2] * k];
 }
 // how far back to stand so something R wide fills this much of the shorter side
 const distFor = (R, part) => { const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1; return Math.max(NEAR, (h * R) / (Math.tan(FOV / 2) * part * Math.min(w, h))); };
@@ -447,23 +475,30 @@ function stepAnim(now) {
 function home() {
   setHome();
   // turned the short way round, however many times it's been spun
-  moveCam({ yaw: Math.round(map.cam.yaw / (2 * Math.PI)) * 2 * Math.PI, pitch: HOMEP, t: [0, 0, 0], dist: map.homeDist });
+  moveCam({ yaw: Math.round(map.cam.yaw / (2 * Math.PI)) * 2 * Math.PI, pitch: homeTilt(), t: [...map.homeAt], dist: map.homeDist });
 }
-// the closest the camera can stand (at the usual angle) with every island on screen
+// the closest the camera can stand (at the usual angle) with all of it on screen, whichever way it's turned
 function setHome() {
-  const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1, f = 1 / Math.tan(FOV / 2), s = Math.sin(HOMEP), c = Math.cos(HOMEP);
-  const top = 1 - (2 * (PHONE ? 50 : 62)) / h, side = 0.96, low = 1 - (2 * (PHONE ? 20 : 40)) / h;
-  const fits = (d) => map.isles.every((i) => {
-    for (let k = 0; k < 16; k++) {
-      const a = (k / 16) * 2 * Math.PI, x = i.x + Math.cos(a) * i.R, z = i.z + Math.sin(a) * i.R;
-      const cw = d - z * c, y = -z * s; // looking at the middle from the front
-      if (cw < 0.1 || (Math.abs(x) * f * h) / w / cw > side || (y * f) / cw > top || (-y * f) / cw > low) return false;
+  const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1, f = 1 / Math.tan(FOV / 2), P = homeTilt(), s = Math.sin(P), c = Math.cos(P);
+  const top = 1 - (2 * (PHONE ? 50 : 62)) / h, side = 0.97, low = 1 - (2 * (PHONE ? 30 : 44)) / h;
+  const edge = map.cells.length > 80 ? 0.92 : 1; // a big one frays out, nothing much is at the very edge
+  // what it covers from this far, aimed at this height: up, down and to the side
+  const see = (d, at) => {
+    let wide = 0, up = -9, down = -9;
+    for (let k = 0; k < 24; k++) for (const e of [-0.4, 0.4]) {
+      const a = (k / 24) * 2 * Math.PI, x = Math.cos(a) * map.R * edge, z = Math.sin(a) * map.R * edge, y = e * map.H - at;
+      const cw = d - z * c - y * s, v = ((y * c - z * s) * f) / cw; // looking at the middle from the front
+      if (cw < 0.1) return null;
+      wide = Math.max(wide, (Math.abs(x) * f * h) / w / cw); up = Math.max(up, v - top); down = Math.max(down, -v - low);
     }
-    return true;
-  });
-  let lo = NEAR * 1.6, hi = 500;
-  if (map.isles.length && !fits(lo)) { for (let n = 0; n < 30; n++) { const m = (lo + hi) / 2; if (fits(m)) hi = m; else lo = m; } lo = hi; }
-  map.homeDist = lo;
+    return { wide, up, down };
+  };
+  // the near side takes more of the screen than the far one, so the camera aims a bit under the middle
+  const aim = (d) => { let a = -map.H, b = map.H; for (let n = 0; n < 16; n++) { const m = (a + b) / 2, v = see(d, m); if (v && v.up > v.down) a = m; else b = m; } return (a + b) / 2; };
+  const fits = (d) => { const v = see(d, aim(d)); return !!v && v.wide <= side && v.up <= 0 && v.down <= 0; };
+  let lo = NEAR * 1.6, hi = 800;
+  if (map.cells.length && !fits(lo)) { for (let n = 0; n < 30; n++) { const m = (lo + hi) / 2; if (fits(m)) hi = m; else lo = m; } lo = hi; }
+  map.homeDist = lo; map.homeAt = [0, map.cells.length ? aim(lo) : 0, 0];
 }
 // the map got wider or narrower (the side panel, the window). seeing all of it stays seeing all of it, and a picked
 // sound stays on screen
@@ -471,20 +506,19 @@ function refit(w, h) {
   if (!map.cloud.length) return;
   const at = anim ? anim.to : glide || map.cam, all = Math.abs(at.dist / map.homeDist - 1) < 0.01 && Math.hypot(at.t[0], at.t[2]) < map.R * 0.02;
   setHome();
-  if (all) { if (Math.abs(map.homeDist / at.dist - 1) > 0.002) moveCam({ t: [0, 0, 0], dist: map.homeDist }, 240); return; }
+  if (all) { if (Math.abs(map.homeDist / at.dist - 1) > 0.002) moveCam({ t: [...map.homeAt], dist: map.homeDist }, 240); return; }
   const p = !anim && map.anchor && map.ptOf.get(map.anchor), q = p && proj(p.x, p.y, p.z);
   if (p && (!q || q[0] < 30 || q[0] > w - 30 || q[1] < 30 || q[1] > h - 30)) centerOn(map.anchor);
 }
 // move so r sits in the middle, close enough to click round it
 function centerOn(r) {
   const p = map.ptOf.get(r);
-  if (p) moveCam({ t: [p.x, p.y, p.z], dist: Math.min(map.cam.dist, 3.4) });
+  if (p) moveCam({ t: [p.x, p.y, p.z], dist: Math.min(map.cam.dist, 4.2) });
 }
-// into a bubble. from far out an island first, so it's never a jump into nowhere
+// into a cluster. from far out to the part of the arm it's in first: a cluster is tiny from there
 function goIn(c) {
-  const small = screenR(c.x, c.y, c.z, c.R) < (PHONE ? 17 : 12) && map.isles.length > 1;
-  const to = small ? c.isle : c;
-  moveCam({ t: [to.x, small ? 0 : c.y, to.z], dist: distFor(to.R, small ? 0.92 : 0.74), pitch: small ? HOMEP : 1.12 }, 620);
+  const small = screenR(c.x, c.y, c.z, c.R) < (PHONE ? 26 : 22) && map.cells.length > 12;
+  moveCam({ t: [c.x, c.y, c.z], dist: small ? Math.min(map.cam.dist * 0.42, distFor(c.R, 0.16)) : distFor(c.R, 0.7) }, 760);
 }
 
 // ---------- which samples, where ----------
@@ -509,20 +543,21 @@ function mapRefilter() {
     const brs = all.filter((p) => p.r.br != null).map((p) => p.r.br).sort((a, b) => a - b);
     const lo = brs.length ? brs[Math.floor(brs.length * 0.02)] : 0, hi = brs.length ? brs[Math.floor(brs.length * 0.98)] : 1;
     for (const p of all) p.h = p.r.br == null ? 0.5 : Math.min(1, Math.max(0, (p.r.br - lo) / (hi - lo || 1)));
-    const got = spread(all, canvas.clientHeight > canvas.clientWidth);
-    map.cells = got.cells; map.isles = got.isles; map.R = got.R;
+    const got = spread(all);
+    map.cells = got.cells; map.isles = got.isles; map.R = got.R; map.H = got.H;
     for (const c of map.cells) c.label = cellLabel(c);
     for (const p of all) { p.x = p.cx; p.y = p.cy; p.z = p.cz; p.r._pt = p; }
     map.cloud = all;
     map.ptOf = new Map(all.map((p) => [p.r, p]));
     map.pts = all;
     map.hover = null; map.hoverCell = null; fieldKey = '';
-    uploadBubbles();
+    edgeTints();
+    uploadClouds();
     setHome();
     tw = null;
     // what's shown changed size: go look at all of it, unless a sound's picked and still there
     if (!first && Math.abs(wasR - map.R) > wasR * 0.02) { const pa = map.anchor && map.ptOf.get(map.anchor); if (pa) centerOn(map.anchor); else home(); }
-    if (first) { anim = null; map.cam = { yaw: 0, pitch: HOMEP, dist: map.homeDist, t: [0, 0, 0] }; }
+    if (first) { anim = null; map.cam = { yaw: 0, pitch: homeTilt(), dist: map.homeDist, t: [...map.homeAt] }; }
     upload();
   }
   map.favs = map.cloud.filter((p) => p.r.fav);
@@ -532,7 +567,7 @@ function mapRefilter() {
   mapStatus();
   drawMap();
 }
-// a bubble of loops says its tempo and key when most of it shares them
+// a cluster of loops says its tempo and key when most of it shares them
 function cellLabel(c) {
   if (c.kind !== 'loop' || c.pts.length < 3) return '';
   const b = c.pts.map((p) => p.r.bpm).filter(Boolean).sort((x, y) => x - y), out = [];
@@ -553,15 +588,32 @@ function drawMap() {
     drawQueued = false;
     if (lastMouse) { const e = lastMouse; lastMouse = null; hover(e); }
     const a = stepAnim(now), b = stepTween(now), c = stepGlide(now);
+    const d = drift(now);
     paint(now);
-    if (a || b || c || map.flaring || jam) drawMap(); else lastFrame = 0;
+    if (a || b || c || d || map.flaring || jam) drawMap(); else lastFrame = 0;
   });
+}
+// it turns by itself, slowly, while nobody's using it: that's when it looks deepest. any move of the mouse stops it at
+// once, so a star never slides away from under the pointer. after two minutes alone it rests
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const REST = 8000; // turned by hand it stays the way you put it for a while
+let touched = 0, driftT = 0, wake = 0;
+function drift(now) {
+  const quiet = now - touched, on = !still.matches && !drag && !pinch && !anim && !glide && !map.anchor && !map.hover && map.cloud.length && quiet > REST && quiet < 120e3;
+  if (on) map.cam.yaw += Math.min(50, now - (driftT || now)) * 0.00003 * Math.min(1, (quiet - REST) / 1500);
+  driftT = on ? now : 0;
+  return on;
+}
+function touchMap() {
+  touched = performance.now();
+  clearTimeout(wake);
+  wake = setTimeout(drawMap, REST + 100);
 }
 let pxScale = 1; // css px per world unit at distance 1
 let VM = new Float32Array(16), VW = 1, VH = 1; // the last painted view
 const matchSize = (p) => (p.m == null || p.m < 0 ? 1 : 0.75 + 0.55 * p.m);
-// a dot's radius on screen, the same as the shader draws it
-const radiusOf = (p) => Math.max(p.m == null || p.m < 0 ? 0.85 : 0.7 + 3.3 * p.m, Math.min(23, ((pxScale * DOT) / p.w / 2) * matchSize(p)));
+// a star's radius on screen (without its glow), the same as the shader draws it
+const radiusOf = (p) => { const m = magOf(p.r); return Math.min(20, Math.max(p.m == null || p.m < 0 ? 0.5 + 0.8 * m : 0.55 + 2.45 * p.m, ((pxScale * DOT) / p.w / 2) * matchSize(p) * (0.72 + 0.73 * m))); };
 // where a spot is on screen: [x, y, distance]
 const proj = (x, y, z) => {
   const m = VM, cw = m[3] * x + m[7] * y + m[11] * z + m[15];
@@ -588,49 +640,34 @@ function paint(now = performance.now()) {
   if (matchField()) uploadMatch();
   const picked = map.anchor && map.ptOf.has(map.anchor) ? 0.45 : 1;
   const attr = (l, size, stride, off) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, stride, off); };
-  // islands: pools of their colour's light
-  {
-    gl.useProgram(flatProg);
-    gl.uniformMatrix4fv(fl.mvp, false, m);
-    gl.bindBuffer(gl.ARRAY_BUFFER, discBuf);
-    attr(fl.pos, 3, 0, 0);
-    for (const i of map.isles) {
-      const c = RGB[COLORS[i.sound] || COLORS.none] || hex(COLORS[i.sound] || COLORS.none);
-      // once you're on one its edge is off screen: no need for its light
-      const near = 1 - Math.min(1, Math.max(0, screenR(i.x, 0, i.z, i.R) / Math.max(w, h) - 0.5) / 0.35);
-      if (near <= 0) continue;
-      const put = (al, line) => { gl.uniform4f(fl.col, c[0] * al, c[1] * al, c[2] * al, al * 0.8); gl.uniform1f(fl.line, line); };
-      gl.uniform4f(fl.at, i.x, -0.1, i.z, i.R);
-      put(0.13 * picked * near, 0); gl.drawArrays(gl.TRIANGLE_FAN, 0, RIM + 2);
-      put(0.4 * picked * near, 1); gl.drawArrays(gl.LINE_STRIP, 1, RIM + 1);
-    }
-    gl.disableVertexAttribArray(fl.pos);
-  }
-  // dots
+  // clouds first: they only add a little light, the stars go over them
+  gl.useProgram(puffProg);
+  gl.uniformMatrix4fv(bl.mvp, false, m);
+  gl.uniform1f(bl.px, pxScale * dpr); gl.uniform1f(bl.dim, picked); gl.uniform1f(bl.most, mostPx);
+  gl.bindBuffer(gl.ARRAY_BUFFER, puffBuf);
+  attr(bl.pos, 4, 32, 0); attr(bl.col, 4, 32, 16);
+  gl.drawArrays(gl.POINTS, 0, puffCount);
+  gl.disableVertexAttribArray(bl.pos); gl.disableVertexAttribArray(bl.col);
+  // then the dust, then the sounds
   gl.useProgram(dotProg);
   gl.uniformMatrix4fv(dl.mvp, false, m);
-  gl.uniform1f(dl.px, pxScale * DOT * dpr);
-  gl.uniform1f(dl.dpr, dpr);
-  gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf);
-  attr(dl.pos, 3, 28, 0); attr(dl.col, 3, 28, 12); attr(dl.ring, 1, 28, 24);
-  gl.bindBuffer(gl.ARRAY_BUFFER, matchBuf);
-  attr(dl.mt, 1, 0, 0);
-  gl.drawArrays(gl.POINTS, 0, dotCount);
-  for (const l of [dl.pos, dl.col, dl.mt, dl.ring]) gl.disableVertexAttribArray(l);
-  // bubbles
-  if (map.cells.length) {
-    gl.useProgram(bubProg);
-    gl.uniformMatrix4fv(bl.mvp, false, m);
-    gl.uniform1f(bl.px, pxScale * dpr); gl.uniform1f(bl.dpr, dpr); gl.uniform1f(bl.dim, picked);
-    gl.bindBuffer(gl.ARRAY_BUFFER, bubBuf);
-    attr(bl.pos, 4, 32, 0); attr(bl.col, 4, 32, 16);
-    gl.drawArrays(gl.POINTS, 0, map.cells.length);
-    gl.disableVertexAttribArray(bl.pos); gl.disableVertexAttribArray(bl.col);
+  gl.uniform1f(dl.dpr, dpr); gl.uniform1f(dl.t, still.matches ? 0 : (now / 1000) % 6283);
+  gl.uniform2f(dl.depth, Math.max(0.5, map.cam.dist - map.R * 0.6), map.R * 1.7);
+  for (const [buf, mt, count, px] of [[dustBuf, dustMatch, dustCount, pxScale * DOT * dpr * 0.5], [dotBuf, matchBuf, dotCount, pxScale * DOT * dpr]]) {
+    if (!count) continue;
+    gl.uniform1f(dl.px, px);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    attr(dl.pos, 3, WORDS * 4, 0); attr(dl.col, 3, WORDS * 4, 12); attr(dl.ring, 1, WORDS * 4, 24); attr(dl.mag, 1, WORDS * 4, 28);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mt);
+    attr(dl.mt, 1, 0, 0);
+    gl.drawArrays(gl.POINTS, 0, count);
   }
+  for (const l of [dl.pos, dl.col, dl.mt, dl.ring, dl.mag]) gl.disableVertexAttribArray(l);
 
   g2.setTransform(dpr, 0, 0, dpr, 0, 0);
   g2.clearRect(0, 0, w, h);
   names(w, h);
+  axes();
 
   // dots on their way to a new spot leave a short trail
   if (tw) {
@@ -740,25 +777,25 @@ function paint(now = performance.now()) {
     g2.beginPath(); g2.arc(hv.sx, hv.sy, R, 0, Math.PI * 2); g2.stroke();
   }
 }
-// island names from far out, a loop bubble's tempo and key from closer
+// the arms' names from far out, a loop cluster's tempo and key from closer. a ring round the cluster under the pointer
 function names(w, h) {
-  const k = (map.anchor && map.ptOf.has(map.anchor) ? 0.55 : 1);
+  const k = (map.anchor && map.ptOf.has(map.anchor) ? 0.5 : 1);
   g2.save();
   g2.textAlign = 'center';
-  g2.shadowColor = 'rgba(4, 18, 40, .8)'; g2.shadowBlur = 6;
-  const took = []; // a bubble's name that would sit on another name isn't drawn
-  for (const i of map.isles) {
-    const q = proj(i.x, 0, i.z), R = q ? (pxScale * i.R) / q[2] : 0;
-    if (!q || R > Math.max(w, h) * 0.75) continue;
-    const back = proj(i.x + Math.sin(map.cam.yaw) * -i.R, 0, i.z - Math.cos(map.cam.yaw) * i.R);
-    if (!back) continue;
-    const y = Math.max(PHONE ? 26 : 58, back[1] - 9);
-    if (y > q[1]) continue;
-    g2.globalAlpha = k;
-    g2.font = `400 ${R > 90 ? 14 : 11}px Michroma, Archivo, sans-serif`;
-    g2.fillStyle = '#eaf8fb';
-    g2.fillText(i.sound, back[0], y);
-    took.push([back[0], y, g2.measureText(i.sound).width / 2]);
+  g2.shadowColor = 'rgba(10, 12, 44, 1)'; g2.shadowBlur = 9;
+  const out = map.cam.dist / map.homeDist, took = []; // a name that would sit on another one isn't drawn
+  if (out > 0.45) for (const i of map.isles) {
+    // at the back the arm itself is in the way: the name goes over it
+    const p = proj(i.x, i.y, i.z), q = p && proj(i.x, map.H * 1.15 * Math.max(0, Math.min(1, (p[2] - map.cam.dist) / map.R / 0.6)), i.z);
+    if (!q || q[0] < 20 || q[0] > w - 20 || q[1] < 16 || q[1] > h - 10) continue;
+    // the ones at the back are fainter
+    g2.globalAlpha = k * Math.min(1, (out - 0.45) / 0.2) * Math.max(0.45, Math.min(1, 1.15 - (q[2] - map.cam.dist) / map.R / 2));
+    g2.font = '400 13px Michroma, Archivo, sans-serif';
+    const half = g2.measureText(i.sound).width / 2 + 5;
+    if (took.some(([x, y, hw]) => Math.abs(x - q[0]) < hw + half && Math.abs(y - q[1]) < 18)) continue;
+    took.push([q[0], q[1], half]);
+    g2.fillStyle = COLORS[i.sound] || COLORS.none;
+    g2.fillText(i.sound, q[0], q[1] + 4); g2.fillText(i.sound, q[0], q[1] + 4); // twice: the dark round it holds up over stars
   }
   g2.font = '600 11.5px Archivo, sans-serif';
   for (const c of map.cells) {
@@ -766,31 +803,57 @@ function names(w, h) {
     const q = proj(c.x, c.y, c.z);
     if (!q || q[0] < 0 || q[0] > w || q[1] < 0 || q[1] > h) continue;
     const R = (pxScale * c.R) / q[2];
-    if (R < 34) continue;
+    if (R < 40) continue;
     const half = g2.measureText(c.label).width / 2 + 4, ly = q[1] - R - 3;
     if (took.some(([x, y, hw]) => Math.abs(x - q[0]) < hw + half && Math.abs(y - ly) < 14)) continue;
     took.push([q[0], ly, half]);
-    g2.globalAlpha = k * Math.min(1, (R - 34) / 14) * 0.95;
-    g2.fillStyle = '#d6eef6';
-    g2.fillText(c.label, q[0], q[1] - R - 3);
+    g2.globalAlpha = k * Math.min(1, (R - 40) / 14) * 0.95;
+    g2.fillStyle = '#dfe6ff';
+    g2.fillText(c.label, q[0], ly);
+  }
+  const c = map.hoverCell, q = c && proj(c.x, c.y, c.z);
+  if (q) {
+    const R = Math.max(9, (pxScale * c.R) / q[2] + 3);
+    g2.shadowBlur = 0; g2.globalAlpha = 0.9; g2.strokeStyle = COLORS[c.sound] || COLORS.none; g2.lineWidth = 1.5;
+    g2.beginPath(); g2.arc(q[0], q[1], R, 0, Math.PI * 2); g2.stroke();
   }
   g2.restore();
 }
+// what up, down, middle and edge mean: only while you turn it
+let axisLit = 0;
+function axes() {
+  const on = drag && drag.mode === 'orbit' && drag.moved && map.cam.dist > map.homeDist * 0.5;
+  axisLit += ((on ? 1 : 0) - axisLit) * 0.14;
+  if (axisLit < 0.02) { axisLit = 0; return; }
+  const a = -map.cam.yaw, R = map.R, H = map.H * 1.25;
+  g2.save();
+  g2.globalAlpha = axisLit * 0.85; g2.strokeStyle = 'rgba(206, 218, 255, .55)'; g2.fillStyle = '#e8edff'; g2.lineWidth = 1;
+  g2.font = '600 12px Archivo, sans-serif'; g2.textAlign = 'center';
+  const top = proj(0, H, 0), low = proj(0, -H, 0), mid = proj(0, 0, 0), edge = proj(Math.cos(a) * R, 0, Math.sin(a) * R);
+  g2.setLineDash([2, 5]); g2.beginPath();
+  if (top && low) { g2.moveTo(top[0], top[1]); g2.lineTo(low[0], low[1]); }
+  if (mid && edge) { g2.moveTo(mid[0], mid[1]); g2.lineTo(edge[0], edge[1]); }
+  g2.stroke(); g2.setLineDash([]);
+  if (top) g2.fillText('bright', top[0], top[1] - 6);
+  if (low) g2.fillText('dark', low[0], low[1] + 15);
+  if (mid) g2.fillText('punchy', mid[0] - 30, mid[1] - 6);
+  if (edge) g2.fillText('calm', edge[0] - 16, edge[1] - 6);
+  g2.restore();
+  if (!on) drawMap();
+}
 
-// a dot on the overlay: solid for a one-shot, a ring for a loop
+// a star on the overlay, the same as the shader's: glow, colour, a hot middle. a loop has its ring
 function dot2(q, r, rad) {
-  g2.beginPath(); g2.arc(q.sx, q.sy, rad, 0, Math.PI * 2);
-  if (isLoop(r)) { g2.strokeStyle = colorOf(r); g2.lineWidth = Math.max(1.5, rad * 0.45); g2.stroke(); }
-  else {
-    g2.fillStyle = colorOf(r); g2.fill();
-    if (rad <= 3) return;
-    // the same glass bead the shader draws
-    const c = colorOf(r), gr = g2.createRadialGradient(q.sx, q.sy, rad * 0.3, q.sx, q.sy, rad);
-    gr.addColorStop(0, 'rgba(6, 26, 52, 0)'); gr.addColorStop(1, 'rgba(6, 26, 52, .38)');
-    g2.fillStyle = gr; g2.fill();
-    g2.fillStyle = c; g2.globalAlpha *= 0.6; g2.beginPath(); g2.ellipse(q.sx, q.sy + rad * 0.55, rad * 0.55, rad * 0.3, 0, 0, Math.PI * 2); g2.fill(); g2.globalAlpha /= 0.6;
-    g2.fillStyle = 'rgba(255, 255, 255, .78)'; g2.beginPath(); g2.ellipse(q.sx, q.sy - rad * 0.52, rad * 0.5, rad * 0.26, 0, 0, Math.PI * 2); g2.fill();
-  }
+  const c = colorOf(r), R = rad * HALO, was = g2.globalCompositeOperation;
+  g2.globalCompositeOperation = 'lighter';
+  const glow = g2.createRadialGradient(q.sx, q.sy, 0, q.sx, q.sy, R);
+  glow.addColorStop(0, c + 'c0'); glow.addColorStop(0.3, c + '58'); glow.addColorStop(1, c + '00');
+  g2.fillStyle = glow; g2.beginPath(); g2.arc(q.sx, q.sy, R, 0, Math.PI * 2); g2.fill();
+  g2.globalCompositeOperation = was;
+  const body = g2.createRadialGradient(q.sx, q.sy, 0, q.sx, q.sy, rad * 1.5);
+  body.addColorStop(0, '#ffffff'); body.addColorStop(0.22, '#f0f4ff'); body.addColorStop(0.45, c); body.addColorStop(1, c + '00');
+  g2.fillStyle = body; g2.beginPath(); g2.arc(q.sx, q.sy, rad * 1.5, 0, Math.PI * 2); g2.fill();
+  if (isLoop(r) && rad > 2.5) { g2.strokeStyle = c; g2.lineWidth = Math.max(1, rad * 0.09); g2.beginPath(); g2.arc(q.sx, q.sy, rad * 1.75, 0, Math.PI * 2); g2.stroke(); }
 }
 // the anchor's sight: two turning rings with gaps, four ticks, and a tag with its name, key and bpm
 function reticle(p, rad, t, w) {
@@ -820,14 +883,14 @@ function reticle(p, rad, t, w) {
   const bx = flip ? ex - tw2 : ex;
   g2.strokeStyle = 'rgba(124, 240, 216, .8)'; g2.lineWidth = 1;
   g2.beginPath(); g2.moveTo(p.sx + (flip ? -1 : 1) * (R * 0.72), p.sy - R * 0.72); g2.lineTo(ex + (flip ? -12 : 12), ey - 4); g2.stroke();
-  g2.fillStyle = 'rgba(10, 38, 66, .92)';
+  g2.fillStyle = 'rgba(30, 40, 96, .92)';
   g2.beginPath(); g2.roundRect(bx, ey - 42, tw2, 38, 14); g2.fill(); g2.stroke();
-  g2.fillStyle = '#e4f4f3'; g2.fillText(line1, bx + 12, ey - 26);
-  g2.fillStyle = 'rgba(170, 208, 226, .95)'; g2.fillText(line2, bx + 12, ey - 11);
+  g2.fillStyle = '#e8edff'; g2.fillText(line1, bx + 12, ey - 26);
+  g2.fillStyle = 'rgba(178, 194, 236, .95)'; g2.fillText(line2, bx + 12, ey - 11);
 }
 
-// the dot under the pointer: the closest on screen. only once dots are big enough to aim at (before that the bubble is
-// the thing to click). looks through the bubbles near the pointer, not every dot
+// the star under the pointer: the closest on screen. only once they're big enough to aim at (before that the cluster is
+// the thing to click). looks through the clusters near the pointer, not every star
 function hit(x, y, slop = 4) {
   let best = null, bd = Infinity;
   const test = (p) => {
@@ -846,26 +909,29 @@ function hit(x, y, slop = 4) {
   }
   return best;
 }
-// the bubble under the pointer, unless you're already inside it
+// the cluster under the pointer, unless you're already inside it
 function hitCell(x, y) {
   if (map.pts !== map.cloud) return null;
   let best = null, bd = Infinity;
   for (const c of map.cells) {
-    const q = proj(c.x, c.y + c.R * 0.1, c.z);
+    const q = proj(c.x, c.y, c.z);
     if (!q) continue;
-    const R = (pxScale * c.R) / q[2], d = Math.hypot(q[0] - x, q[1] - y);
-    if (R < Math.min(VW, VH) * 0.26 && d < R + (PHONE ? 10 : 3) && d < bd) { bd = d; best = c; }
+    // of two in line the nearer one, unless the pointer is much more on the other
+    const R = Math.max(6, (pxScale * c.R) / q[2]), d = Math.hypot(q[0] - x, q[1] - y), s = d / R + q[2] / map.cam.dist * 0.6;
+    if (R < Math.min(VW, VH) * 0.26 && d < R + (PHONE ? 10 : 3) && s < bd) { bd = s; best = c; }
   }
   return best;
 }
-// the spot on the map's floor under the pointer
-function ground(x, y) {
+// the spot under the pointer: as deep as what the camera looks at, or (near) as the closest cluster there
+function ground(x, y, near) {
   const { right, up } = matrix(VW, VH), e = eye(), f = unit(sub(map.cam.t, e)), k = Math.tan(FOV / 2);
   const a = ((x / VW) * 2 - 1) * k * (VW / VH), b = (1 - (y / VH) * 2) * k;
-  const d = f.map((v, i) => v + right[i] * a + up[i] * b);
-  if (d[1] > -0.05) return null;
-  const s = (map.cam.t[1] - e[1]) / d[1];
-  return s > 0 && s < 500 ? [e[0] + d[0] * s, map.cam.t[1], e[2] + d[2] * s] : null;
+  let deep = map.cam.dist;
+  if (near) {
+    let best = Infinity;
+    for (const c of map.cells) { const q = proj(c.x, c.y, c.z); if (!q) continue; const d = Math.hypot(q[0] - x, q[1] - y) - (pxScale * c.R) / q[2]; if (d < 60 && Math.max(0, d) + q[2] * 0.5 < best) { best = Math.max(0, d) + q[2] * 0.5; deep = q[2]; } }
+  }
+  return e.map((v, i) => v + (f[i] + right[i] * a + up[i] * b) * deep);
 }
 
 // ---------- side panel ----------
@@ -1030,6 +1096,7 @@ const touches = new Map();
 let pinch = null, holdT = 0;
 const spotOn = (e) => { const b = canvas.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
 canvas.addEventListener('pointerdown', (e) => {
+  touchMap();
   const [x, y] = spotOn(e), touch = e.pointerType !== 'mouse';
   if (touch) {
     e.preventDefault();
@@ -1049,11 +1116,11 @@ canvas.addEventListener('pointerdown', (e) => {
   canvas.draggable = false;
   anim = null; spin = null; glide = null;
   // alt / option + drag does the same as right drag, for trackpads
-  if (e.button === 2 || (e.button === 0 && e.altKey)) { drag = { mode: 'orbit', x, y, moved: false, p }; e.preventDefault(); return; }
+  if (e.button === 2 || (e.button === 0 && e.altKey)) { drag = { mode: 'pan', menu: e.button === 2, x, y, x0: x, y0: y, moved: false, p, at: ground(x, y) }; e.preventDefault(); return; }
   if (e.button === 1) e.preventDefault(); else if (e.button !== 0) return;
   // a click that only closes a menu or the settings doesn't let go of anything
   const menu = !$('#settings').hidden || [...document.querySelectorAll('.pop')].some((el) => !el.hidden);
-  drag = { mode: p && !touch && e.button === 0 ? 'sweep' : 'pan', touch, x, y, x0: x, y0: y, moved: false, last: p && p.r, p, empty: !p && !e.shiftKey && !menu && e.button === 0, at: ground(x, y) };
+  drag = { mode: e.button === 1 ? 'pan' : p && !touch ? 'sweep' : 'orbit', touch, x, y, x0: x, y0: y, moved: false, last: p && p.r, p, empty: !p && !e.shiftKey && !menu && e.button === 0, at: ground(x, y) };
   if (touch) { if (p) holdT = setTimeout(() => { if (drag && !drag.moved && drag.p) { drag = null; pickOnly(p.r); drawMap(); rowMenu(p.r); } }, 480); return; }
   if (p && drag.mode === 'sweep') {
     if (e.shiftKey) { state.sel.has(p.r.id) ? state.sel.delete(p.r.id) : state.sel.add(p.r.id); drawMap(); return; }
@@ -1075,6 +1142,7 @@ window.addEventListener('pointermove', (e) => {
     touches.set(e.pointerId, spotOn(e));
   }
   if (!drag && !pinch && e.target !== canvas && !map.hover && !map.hoverCell) return;
+  touchMap();
   lastMouse = { x: spotOn(e)[0], y: spotOn(e)[1], on: e.target === canvas, add: addKey(e), touch: e.pointerType !== 'mouse' };
   drawMap();
 });
@@ -1084,8 +1152,7 @@ function hover(e) {
   if (pinch) {
     if (touches.size < 2) return;
     const q = pinchNow(), was = pinch;
-    const g = ground(was.x, was.y);
-    zoomAt(was.d / q.d, g, true);
+    zoomAt(was.d / q.d, ground(was.x, was.y, true), true);
     let turn = q.a - was.a; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     map.cam.yaw += turn;
     const g1 = ground(was.x, was.y), g2n = ground(q.x, q.y);
@@ -1097,6 +1164,8 @@ function hover(e) {
     const dx = x - drag.x, dy = y - drag.y;
     if (!drag.moved && Math.abs(x - (drag.x0 ?? drag.x)) + Math.abs(y - (drag.y0 ?? drag.y)) > (drag.touch ? 9 : 3)) { drag.moved = true; clearTimeout(holdT); }
     if (drag.mode === 'orbit') {
+      if (!drag.moved) return;
+      canvas.style.cursor = 'grabbing'; clearHover();
       map.cam.yaw -= dx * 0.006;
       map.cam.pitch = tilt(map.cam.pitch + dy * 0.006);
       // how fast it's turning, smoothed: let go mid-move and it carries on
@@ -1114,7 +1183,8 @@ function hover(e) {
       if (drag.moved) { canvas.style.cursor = 'grabbing'; clearHover(); }
       return;
     }
-    // sweep: every new dot it passes plays, the newest cuts the last
+    // sweep: every new star it passes plays, the newest cuts the last
+    if (drag.moved && !carried) carry([drag.p.r]);
     const p = hit(x, y);
     if (p && p.r !== drag.last) { drag.last = p.r; audition(p.r); }
   }
@@ -1122,7 +1192,7 @@ function hover(e) {
   const p = hit(x, y), r = p && p.r, c = r || drag ? null : hitCell(x, y);
   canvas.style.cursor = r ? (e.add ? 'grab' : 'pointer') : c ? 'pointer' : 'default';
   map.hover = r;
-  if (c !== map.hoverCell) { map.hoverCell = c; uploadBubbles(); }
+  map.hoverCell = c;
   if ((!r && !c) || r === map.anchor) { tip.hidden = true; return; } // the anchor has its own tag
   tip.hidden = false;
   if (tip._of !== (r || c)) {
@@ -1137,7 +1207,7 @@ function hover(e) {
 }
 function clearHover() {
   tip.hidden = true; map.hover = null; tip._of = null;
-  if (map.hoverCell) { map.hoverCell = null; uploadBubbles(); }
+  map.hoverCell = null;
 }
 function letUp(e) {
   if (e.pointerType !== 'mouse') {
@@ -1159,10 +1229,12 @@ function letUp(e) {
     return;
   }
   // a sweep ends on the last sound it played: that's the new anchor
+  // let go of on the layers box: the one you grabbed goes in
+  if (d.mode === 'sweep' && d.moved && overLayers(e)) { dropOnLayers(); return; }
   if (d.mode === 'sweep' && d.moved && d.last && d.last !== map.anchor) setAnchor(d.last);
   if (d.mode === 'orbit' && d.moved && performance.now() - (d.t || 0) < 60 && Math.abs(d.vy || 0) + Math.abs(d.vp || 0) > 2e-4) { spin = { yaw: d.vy, pitch: -d.vp }; drawMap(); }
   // right-click without dragging on a dot = the usual menu
-  if (d.mode === 'orbit' && !d.moved && e.button === 2 && d.p) { pickOnly(d.p.r); drawMap(); rowMenu(d.p.r); }
+  if (d.menu && !d.moved && d.p) { pickOnly(d.p.r); drawMap(); rowMenu(d.p.r); }
 }
 window.addEventListener('pointerup', letUp);
 window.addEventListener('pointercancel', letUp);
@@ -1174,12 +1246,12 @@ function zoomAt(k, g, now) {
   if (!glide) glide = { dist: map.cam.dist, t: [...map.cam.t] };
   const was = glide.dist;
   glide.dist = Math.max(NEAR, Math.min(maxDist(), was * k));
-  if (glide.dist > was) { const mid = [0, 0, 0], f = Math.min(1, (glide.dist - was) / Math.max(1e-6, maxDist() - was)); glide.t = glide.t.map((v, i) => v + (mid[i] - v) * f); }
+  if (glide.dist > was) { const mid = map.homeAt, f = Math.min(1, (glide.dist - was) / Math.max(1e-6, maxDist() - was)); glide.t = glide.t.map((v, i) => v + (mid[i] - v) * f); }
   else if (g) { const f = 1 - glide.dist / was; glide.t = inBox(glide.t.map((v, i) => v + (g[i] - v) * f)); }
   if (now) { map.cam.dist = glide.dist; map.cam.t = glide.t; glide = null; }
   drawMap();
 }
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); anim = null; zoomAt(Math.exp(e.deltaY * 0.0016), ground(e.offsetX, e.offsetY)); }, { passive: false });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); touchMap(); anim = null; zoomAt(Math.exp(e.deltaY * 0.0016), ground(e.offsetX, e.offsetY, true)); }, { passive: false });
 $('#recenter').addEventListener('click', () => home());
 canvas.addEventListener('dblclick', (e) => { const p = hit(e.offsetX, e.offsetY); if (p) centerOn(p.r); });
 window.addEventListener('resize', () => { if (map.anchor) setSideW(sideWant); drawMap(); });

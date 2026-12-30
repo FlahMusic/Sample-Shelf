@@ -5,7 +5,7 @@
 const skyBox = $('#starView'), skyCv = $('#sky'), sk = skyCv.getContext('2d'), skyEls = $('#skyStars');
 const sky = { a: null, tab: null, page: 0, stars: [], figs: [], edges: [], W: 0, H: 0, born: 0, sig: '' };
 const BOX = PHONE ? { w: 112, h: 62 } : { w: 164, h: 68 }; // a star with its label
-const isOn = (r) => { const p = jam && jam.sky && jam.parts.get(r.id); return p ? (p.mute ? 'mute' : 'on') : jam && jam.busy.has(r.id) ? 'busy' : ''; };
+const isOn = (r) => { const p = jam && jam.parts.get(r.id); return p ? (p.mute ? 'mute' : 'on') : jam && jam.busy.has(r.id) ? 'busy' : ''; };
 const canJoin = (r) => r._kind === 'loop' && !!barsOf(r);
 
 // ---------- which sounds ----------
@@ -174,7 +174,7 @@ function buildSky() {
   figs.unshift(mine);
   // what's going in the jam stays up there when the rest changes. muted ones that left it are done
   const here = new Set(figs.flatMap((f) => f.list.map((x) => x.r)));
-  if (jam && jam.sky) for (const p of partsOf(jam)) {
+  if (jam) for (const p of partsOf(jam)) {
     if (here.has(p.rec)) continue;
     if (p.mute) { dropPart(jam, p.slot); continue; }
     const t = p.rec._sound || 'loop', f = figs.find((x) => x.type === t);
@@ -197,7 +197,7 @@ function buildSky() {
   }));
   syncSky();
   drawSky();
-  if (jam && jam.sky) warm(jam, rank);
+  if (jam) warm(jam, rank);
 }
 // names without what's written under them anyway
 const shortName = (r) => {
@@ -249,7 +249,6 @@ function dustFor(W, H, dpr) {
   return dust;
 }
 let skyRaf = 0, skyLast = 0;
-const still = matchMedia('(prefers-reduced-motion: reduce)');
 function drawSky() { if (state.mode === 'stars' && !skyRaf) skyRaf = requestAnimationFrame(skyFrame); }
 function skyFrame(now) {
   skyRaf = 0;
@@ -314,18 +313,8 @@ function paintSky(now = performance.now()) {
 
 // ---------- clicks ----------
 function starPlay(r) {
-  if (r._kind === 'loop' && canJoin(r)) { state.sel.clear(); state.cur = r; joinJam(r); mapPlayed(r); if (jam && jam.sky) warm(jam, sky.stars.map((s) => s.r).sort((x, y) => (y === sky.a) - (x === sky.a))); }
+  if (r._kind === 'loop' && canJoin(r)) { state.sel.clear(); state.cur = r; joinJam(r); mapPlayed(r); if (jam) warm(jam, sky.stars.map((s) => s.r).sort((x, y) => (y === sky.a) - (x === sky.a))); }
   else { pickOnly(r); play(r, { toggle: r._kind === 'loop' }); }
-}
-// the jam button here: the middle one with the best star of every other part
-function jamSky() {
-  if (!sky.a) return;
-  const has = new Set(), pick = [];
-  for (const s of [...sky.stars].sort((x, y) => y.mag - x.mag)) { const k = canJoin(s.r) && partOf(s.r); if (!k || has.has(k)) continue; has.add(k); pick.push(s.r); }
-  if (pick.length < 2) { startJam(); return; } // nothing up here to jam with
-  pick.sort((x, y) => (y === sky.a) - (x === sky.a));
-  for (const r of pick) joinJam(r);
-  if (jam) warm(jam, sky.stars.map((s) => s.r));
 }
 const starOf = (e) => { const el = e.target.closest('.st'); return el && el._s; };
 skyEls.addEventListener('click', (e) => { const s = starOf(e); if (s && !(PHONE && Date.now() - heldAt < 700)) starPlay(s.r); });

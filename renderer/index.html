@@ -10,13 +10,14 @@
 <header>
   <button id="homeBtn" class="brand" title="show everything">sample shelf</button>
   <button id="treeBtn" class="icon" title="folders"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.2h8.5A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg></button>
-  <div id="viewSeg" class="seg"><button data-v="list" class="on">list</button><button data-v="map">map</button><button data-v="stars">stars</button></div>
+  <div id="viewSeg" class="seg"><button data-v="list" class="on">list</button><button data-v="map">galaxy</button><button data-v="stars">stars</button></div>
   <div id="find">
     <input id="q" type="text" spellcheck="false" autocomplete="off" placeholder="search">
     <span id="count"></span>
     <button id="clearFilters" title="clear" hidden>×</button>
-    <button id="filterBtn" title="filter"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg><span>filter</span></button>
+    <div id="picks"><button id="typeBtn" class="pick">type</button><button id="keyBtn" class="pick">key</button><button id="bpmBtn" class="pick">bpm</button></div>
   </div>
+  <button id="rnd" class="icon" title="play a random one (r)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.6 8.6h.01M15.4 8.6h.01M12 12h.01M8.6 15.4h.01M15.4 15.4h.01" stroke-width="2.6"/></svg></button>
   <button id="convBtn" class="btn">convert</button>
   <button id="cog" class="icon" title="settings"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-2.88 1.2V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-2.9-1.2l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0-1.2-2.88H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.2-2.9l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.54V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 2.9 1.2l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.54 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></button>
 </header>
@@ -26,11 +27,18 @@
   <div class="ptrack"><div id="progFill"></div></div>
 </div>
 
-<div id="filterPop" class="pop" hidden>
-  <div class="poprow"><div id="kindSeg" class="seg"><button data-v="all" class="on">all</button><button data-v="loop">loops</button><button data-v="oneshot">one-shots</button></div><button id="fFav" class="flt" title="favourites">★</button></div>
+<div id="typePop" class="pop" hidden>
+  <div class="poprow"><div id="kindSeg" class="seg"><button data-v="all" class="on">all</button><button data-v="loop">loops</button><button data-v="drums">drums</button><button data-v="oneshot">one-shots</button></div><button id="fFav" class="flt" title="favourites">★</button></div>
   <div class="soundgrid" id="soundGrid"></div>
+  <div id="drumSeg" class="seg" hidden><button data-v="all">all</button><button data-v="oneshot">hits</button><button data-v="loop">loops</button></div>
+</div>
+<div id="keyPop" class="pop" hidden>
   <div class="keygrid" id="keyGrid"></div>
-  <div class="poprow"><input id="bpmMin" class="numbox" type="number" min="20" max="400" placeholder="bpm"><span class="to">to</span><input id="bpmMax" class="numbox" type="number" min="20" max="400" placeholder="bpm"><label class="check"><input type="checkbox" id="fNamed"><span>only sure keys</span></label></div>
+  <div class="poprow"><label class="check"><input type="checkbox" id="fNear"><span>keys that fit too</span></label><label class="check"><input type="checkbox" id="fNamed"><span>key in name</span></label></div>
+</div>
+<div id="bpmPop" class="pop" hidden>
+  <div id="bpmSteps"></div>
+  <div class="poprow"><input id="bpmMin" class="numbox" type="number" min="20" max="400" placeholder="from"><span class="to">to</span><input id="bpmMax" class="numbox" type="number" min="20" max="400" placeholder="to"></div>
 </div>
 <div id="lockKeyPop" class="pop" hidden>
   <div class="keygrid" id="lockGrid"></div>
@@ -59,7 +67,6 @@
       <canvas id="mapOver"></canvas>
       <button id="recenter" class="btn" title="back to the middle"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>recenter</button>
       <div id="mapTip" hidden></div>
-      <div id="legend"></div>
       <div id="mapNote"></div>
     </div>
     <aside id="side" hidden>
@@ -79,11 +86,11 @@
     <button class="btn primary" id="emptyBtn">add your samples</button>
   </div>
 </main>
-</div>
-
 <div id="jam" hidden>
-  <div id="jamNow"></div><div id="jamParts"></div>
-  <div id="jamAll" draggable="true" title="drag all of it into your daw, a file for each part"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11M8 10.5l4 4 4-4M4 17v3h16v-3"/></svg></div>
+  <div class="jamtop"><b id="jamNow"></b><button id="jamAll" class="icon" draggable="true" title="drag all of it into your daw"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M4 17v3h16v-3"/></svg></button><button id="jamStop" class="icon" title="clear">×</button></div>
+  <div id="jamParts"></div>
+  <div id="jamDrop">drop loops here</div>
+</div>
 </div>
 
 <div id="player">
@@ -96,9 +103,8 @@
   <div id="kBpm" class="knob drag" title="drag up / down. click = on / off, double-click = type"><i>bpm lock</i><b></b><em></em></div>
   <div id="kKey" class="knob" title="click to pick a key"><i>key lock</i><b></b><em></em></div>
   <div id="kPitch" class="knob drag" title="drag up / down. double-click = 0"><i>transpose</i><b></b><em></em></div>
-  <button id="jamBtn" class="btn" title="your loops, playing together (j)">jam</button>
-  <button id="hold" class="icon" title="keep this loop going under the next ones (h)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a6 6 0 0 1 6-6h8M15 2l3 3-3 3M20 13a6 6 0 0 1-6 6H6M9 22l-3-3 3-3"/></svg></button>
-  <button id="rnd" class="icon" title="random (r)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3c4 0 6 10 10 10h4M3 17h3c1.6 0 2.8-1.6 3.9-3.6M14 9.6C15 8 16 7 17 7h3M18 4l3 3-3 3M18 14l3 3-3 3"/></svg></button>
+  <button id="jamBtn" class="btn" title="fills the layers with loops that fit. again = other ones">jam</button>
+  <button id="layer" class="icon" title="layer this loop (l)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 4 8 4.5-8 4.5-8-4.5zM4 13l8 4.5 4-2.25M18.500 16v5M16 18.500h5"/></svg></button>
   <input type="range" id="vol" min="0" max="1" step="0.01" value="0.8" title="volume">
 </div>
 
@@ -107,49 +113,39 @@
     <h2>folders</h2>
     <div id="rootList"></div>
     <div class="poprow"><button id="addRoot" class="btn">add folder…</button><button id="scan" class="btn primary">scan</button></div>
-    <label class="check"><input type="checkbox" id="showAll"><span>show unticked folders too</span></label>
-  </section>
-  <section>
-    <h2>files</h2>
-    <div class="where" id="loopWhere"></div>
-    <button id="copiesDrop" class="btn" hidden></button>
   </section>
   <section>
     <h2>playing</h2>
     <label class="check"><input type="checkbox" id="autoplay"><span>play on click</span></label>
     <label class="check"><input type="checkbox" id="even"><span>even volume</span></label>
-    <label class="check"><span>similar + matches: keys within</span><select id="maxShift"><option value="0">0</option><option value="1">±1</option><option value="2">±2</option><option value="3">±3</option><option value="6">any</option></select></label>
-  </section>
-  <section>
-    <h2>saved setups</h2>
-    <div id="setupList"></div>
-    <div class="poprow"><input id="setupName" class="textbox" type="text" spellcheck="false" autocomplete="off" placeholder="name"><button id="setupSave" class="btn">save</button></div>
   </section>
   <section>
     <h2>keys</h2>
     <div class="keys">
       <kbd>space</kbd><span>play / stop</span>
+      <kbd>↑ ↓</kbd><span>next sound</span>
       <kbd>r</kbd><span>random</span>
-      <kbd>j</kbd><span>jam</span>
+      <kbd>l</kbd><span>layer it</span>
       <kbd>f</kbd><span>favourite</span>
-      <kbd>t</kbd><span>tag</span>
-      <kbd>s</kbd><span>stars</span>
-      <kbd>click a star</kbd><span>in / mute</span>
-      <kbd>double-click a star</kbd><span>its own sky</span>
-      <kbd>drag a star</kbd><span>into your daw</span>
-      <kbd>click a bubble</kbd><span>go in</span>
-      <kbd>drag</kbd><span>move the map</span>
-      <kbd>right-drag</kbd><span>turn the map</span>
-      <kbd>drag off a dot</kbd><span>play what you pass</span>
-      <kbd>ctrl + drag</kbd><span>a dot into your daw</span>
-      <kbd>double-click</kbd><span>fix a bpm or key</span>
     </div>
   </section>
   <section class="last">
-    <button id="rebuildMap" class="link">rebuild map</button>
-    <button id="prune" class="link">remove samples outside these folders</button>
-    <button id="clearAll" class="link">clear shelf</button>
-    <button id="licenses" class="link">licenses</button>
+    <button id="showIntro" class="link">show the intro</button>
+    <details id="more">
+      <summary>more</summary>
+      <div class="where" id="loopWhere"></div>
+      <button id="copiesDrop" class="btn" hidden></button>
+      <label class="check"><input type="checkbox" id="showAll"><span>show unticked folders</span></label>
+      <label class="check"><span>matches: keys within</span><select id="maxShift"><option value="0">0</option><option value="1">±1</option><option value="2">±2</option><option value="3">±3</option><option value="6">any</option></select></label>
+      <div id="setups">
+        <div id="setupList"></div>
+        <div class="poprow"><input id="setupName" class="textbox" type="text" spellcheck="false" autocomplete="off" placeholder="save this view as"><button id="setupSave" class="btn">save</button></div>
+      </div>
+      <button id="rebuildMap" class="link">rebuild the galaxy</button>
+      <button id="prune" class="link">remove samples outside these folders</button>
+      <button id="clearAll" class="link">clear shelf</button>
+      <button id="licenses" class="link">licenses</button>
+    </details>
   </section>
 </aside>
 
@@ -176,9 +172,12 @@
     <div id="startRoots"></div>
     <button id="startAdd" class="btn">add folder…</button>
     <button id="startGo" class="btn">scan</button>
+    <label class="check"><input type="checkbox" id="startSkip"><span>skip the intro</span></label>
     <button id="startClose" class="link">not now</button>
   </div>
 </div>
+
+<div id="tour" hidden><p></p><div class="poprow"><span id="tourDots"></span><button id="tourSkip" class="link">skip</button><button id="tourNext" class="btn primary">next</button></div></div>
 
 <div id="tagger" hidden>
   <input id="taginput" type="text" spellcheck="false" placeholder="add tags, comma between">
