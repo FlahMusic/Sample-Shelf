@@ -153,7 +153,7 @@ dragging loops, stars and jam parts into studio pro · how the stretch and jam s
 
 ## changelog
 newest first. every round up to 0.5.0 in detail: `docs/handoff.md`
-- 0.8.2 (2026-12-30): convert always leaves 1 gb free on the drive, and stopping it or closing the app halfway leaves no half files behind
+- 0.8.2 (2026-12-30): convert always leaves 1 gb free on the drive, and stopping it or closing the app halfway leaves no half files behind. a wav with broken samples in it (a crashed plugin) no longer kills the whole stretched loop or plays them
 - 0.8.1 (2026-12-29): our own small ffmpeg for windows and mac. same sound, a smaller app
 - 2026-12-29: one command for all tests (`node test/all.js`), a test gate, a spec skill and a reviewer for claude. no change in the app
 - 0.8.0 (2026-12-29): the stars page, jam by hand with mute, transpose heard right away in a jam, one search box with one filter button

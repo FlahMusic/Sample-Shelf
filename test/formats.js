@@ -6,6 +6,8 @@ const { spawnSync } = require('child_process');
 const { FFMPEG, FFPROBE } = require('../lib/ffmpeg');
 const { wavBytesSync } = require('../lib/decode');
 const { parseWav } = require('../lib/peaks');
+const { hear } = require('../lib/hear');
+const { readChans } = require('../lib/stretch');
 const T = fs.mkdtempSync(path.join(os.tmpdir(), 'shelf-formats-'));
 let bad = 0;
 const check = (name, ok, got) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${ok ? '' : ': ' + got}`); };
@@ -35,7 +37,14 @@ for (const [n, ...a] of [['24-bit wav', '-c:a', 'pcm_s24le', 'a.wav'], ['32-bit 
   tag('pakt'); u64(24); u64(0); u64(packs * 64 - 20); u32(0); u32(20); tag('data'); u64(4 + packs * 34); u32(0);
   for (let i = 0; i < packs; i++) { b[p + 1] = 40; for (let k = 2; k < 34; k++) b[p + k] = k & 8 ? 0x77 : 0xff; p += 34; }
   const f = path.join(T, 'iphone.caf'); fs.writeFileSync(f, b); loud('caf with an empty packet table', f, packs * 64 / 44100); }
+// a crashed plugin's float wav: samples that aren't numbers, or huge. a header with 0 hz
+{ const f = path.join(T, 'b.wav'), w = parseWav(fs.readFileSync(f)), b = fs.readFileSync(f), at = b.indexOf('data') + 8;
+  [NaN, Infinity, -Infinity, 1e30].forEach((v, i) => b.writeFloatLE(v, at + 4000 + i * 400));
+  const g = path.join(T, 'crashed.wav'); fs.writeFileSync(g, b);
+  const fine = (d) => d.length === w.frames && d.every((v) => Math.abs(v) < 1.01);
+  check('broken samples are silence when stretched', fine(readChans(g).chans[0]), 'they got through');
+  hear(g).then((h) => check('and when measured', fine(h.chs[0]), 'they got through'), (e) => check('and when measured', false, e.message)).then(() => {
+    b.writeUInt32LE(0, 24); fs.writeFileSync(g, b); check('0 hz says it can\'t be read', !!read(g).error, 'no error'); done(); }); }
 fs.writeFileSync(path.join(T, 'no.mp3'), 'not audio');
 check('a broken file says so', !!read(path.join(T, 'no.mp3')).error, 'no error');
-fs.rmSync(T, { recursive: true, force: true });
-process.exit(bad ? 1 : 0);
+function done() { fs.rmSync(T, { recursive: true, force: true }); process.exit(bad ? 1 : 0); }

@@ -81,7 +81,10 @@ function engine() {
 
 async function decode(r) {
   const bytes = await window.shelf.readAudio(r.wav);
-  return ctx.decodeAudioData(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+  const buf = await ctx.decodeAudioData(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+  // broken samples (see sane in lib/peaks.js) are silence here too: a huge one would be very loud
+  for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) if (!(Math.abs(d[i]) < 1000)) d[i] = 0; }
+  return buf;
 }
 
 // decoded sounds: the newest few, plus the next and previous one while you step through, so the arrows don't wait for a file
