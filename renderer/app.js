@@ -373,7 +373,7 @@ function refilter() {
   $('#spacer').style.height = state.view.length * ROW + 'px';
   renderEmpty();
   const fl = state.filt;
-  $('#clearFilters').hidden = !(fl.loop !== fl.oneshot || fl.fav || fl.named || fl.keys.size || fl.sounds.size || fl.bpmMin != null || fl.bpmMax != null || fl.dirs.size || $('#q').value.trim());
+  $('#clearFilters').hidden = !(fl.loop !== fl.oneshot || fl.drums || fl.fav || fl.named || fl.keys.size || fl.sounds.size || fl.bpmMin != null || fl.bpmMax != null || fl.dirs.size || $('#q').value.trim());
   render();
   renderTree();
   if (state.mode === 'map') mapRefilter();
@@ -630,7 +630,7 @@ function playRandom() {
   const r = state.view[i];
   select(i);
   if (state.mode === 'map') { map.anchor = r; map.step = -1; centerOn(r); relist(); }
-  else if (state.mode === 'stars') { skyAround(r); if (!jam) starPlay(r); return; }
+  else if (state.mode === 'stars') skyAround(r); // it plays by itself there too: a click on its star layers it
   else scrollTo(i);
   play(r, { toggle: false });
 }
@@ -711,7 +711,7 @@ function nowText(r) {
 function stop() {
   playToken++;
   if (live) { fadeOut(live, ctx.currentTime); live = null; idleLater(); }
-  state.playingId = null; $('#pp').textContent = jam ? '■' : '▶'; document.body.classList.toggle('playing', !!jam); render(); drawWave();
+  state.playingId = null; const on = !!(jam && !jam.hush); $('#pp').textContent = on ? '■' : '▶'; document.body.classList.toggle('playing', on); render(); drawWave();
   if (state.mode === 'map') renderSide();
 }
 // at: seconds into the file to start from (seek, or 0 = from the top, no in-time swap)
@@ -1934,11 +1934,14 @@ function renderStart() {
 }
 $('#startAdd').addEventListener('click', async () => { applySettings(await window.shelf.addRoot()); renderStart(); });
 $('#startClose').addEventListener('click', () => { $('#start').hidden = true; });
-$('#startGo').addEventListener('click', (e) => {
+$('#startGo').addEventListener('click', async (e) => {
   e.stopPropagation();
   $('#start').hidden = true; refilter();
-  if (!state.scanning && !checking) toggleScan();
-  if ($('#startSkip').checked) { state.prefs.toured = true; savePrefs(); } else tour();
+  if ($('#startSkip').checked) { state.prefs.toured = true; savePrefs(); }
+  if (!state.scanning && !checking) await toggleScan();
+  // the scan may ask something first: the intro waits for the answer
+  while (!$('#scanPop').hidden) await new Promise((ok) => setTimeout(ok, 200));
+  if (!state.prefs.toured && $('#start').hidden) tour();
 });
 
 // ---------- the intro: three short tips, each next to the thing itself ----------
@@ -1977,7 +1980,7 @@ window.addEventListener('dragstart', () => { ownDrag = true; });
 window.addEventListener('mousedown', () => { ownDrag = false; letGoOf(); });
 // what's being dragged, for the layers box: it shows up while a loop is on its way
 let carried = null, outT = 0;
-function carry(recs) { carried = recs.filter((r) => r && r._kind === 'loop'); if (carried.length) document.body.classList.add('carrying'); showJam(); }
+function carry(recs) { const l = recs.filter((r) => r && r._kind === 'loop'); if (!l.length) return; carried = l; document.body.classList.add('carrying'); showJam(); }
 function letGoOf() { if (!carried) return; carried = null; document.body.classList.remove('carrying'); $('#jam').classList.remove('over'); showJam(); }
 const overLayers = (e) => !!(e.target.closest && e.target.closest('#jam'));
 function dropOnLayers() { const l = carried || []; letGoOf(); dragNo++; if ($('#status').textContent.startsWith('rendering')) setStatus(''); for (const r of l.slice(0, 6)) if (!(jam && jam.parts.has(r.id))) layer(r); }
@@ -1986,7 +1989,7 @@ window.addEventListener('mouseup', (e) => { if (!carried) return; if (overLayers
 window.addEventListener('mousemove', (e) => { if (!carried) return; if (!e.buttons) letGoOf(); else $('#jam').classList.toggle('over', overLayers(e)); });
 window.addEventListener('dragover', (e) => { clearTimeout(outT); $('#jam').classList.toggle('over', !!carried && overLayers(e)); });
 // out of the window with it: it's going to the daw, so nothing here plays over that
-window.addEventListener('dragleave', (e) => { if (ownDrag && !e.relatedTarget && (e.clientX <= 0 || e.clientY <= 0 || e.clientX >= innerWidth || e.clientY >= innerHeight)) { clearTimeout(outT); outT = setTimeout(() => { stopJam(); letGoOf(); }, 150); } });
+window.addEventListener('dragleave', (e) => { if (ownDrag && !e.relatedTarget && (e.clientX <= 0 || e.clientY <= 0 || e.clientX >= innerWidth || e.clientY >= innerHeight)) { clearTimeout(outT); outT = setTimeout(() => { hushJam(true); letGoOf(); }, 150); } });
 window.addEventListener('dragover', (e) => { e.preventDefault(); });
 window.addEventListener('drop', async (e) => {
   e.preventDefault();

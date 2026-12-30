@@ -1287,6 +1287,7 @@ function setMode(mode) {
     if (!map.anchor) { const r = state.byId.get([...state.sel][0]); if (r) map.anchor = r; }
     mapRefilter();
     if (map.anchor) relist(); else renderSide();
+    touchMap(); // left alone it starts turning in a moment
   } else if (mode === 'stars') {
     const r = skyStart();
     if (r) skyAround(r); else { sky.a = null; buildSky(); }

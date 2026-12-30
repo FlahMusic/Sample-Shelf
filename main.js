@@ -698,7 +698,7 @@ ipcMain.handle('context-menu', (_e, info) => new Promise((resolve) => {
     { label: 'let the app decide loop/one-shot', click: pick('autokind') },
     { label: 'sound', submenu: [...info.sounds.map((s) => ({ label: s, type: 'checkbox', checked: s === info.sound, click: pick('sound:' + s) })), { type: 'separator' }, { label: 'let the app decide', click: pick('sound:') }] },
     { type: 'separator' },
-    { label: 'add tag (t)', click: pick('tag') },
+    { label: 'add tag', click: pick('tag') },
     ...(info.tags.length ? [{ label: 'remove tag', submenu: info.tags.map((t) => ({ label: t, click: pick('untag:' + t) })) }] : []),
     { type: 'separator' },
     { label: 'set major', click: pick('major'), enabled: !!info.hasRoot },

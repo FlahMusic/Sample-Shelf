@@ -124,7 +124,12 @@ async function makePart(r, kind, j, any) {
   const key = kind === 'drums' || !j.key || !hasKey(r) ? '' : fmtKey({ key: Keys.PITCHES[(((Keys.pitchClass(j.key.root) + jamShift()) % 12) + 12) % 12], scale: j.key.scale });
   const w = { opts, sig, key: r.id + '|' + sig, label: [key, fmtBpm(j.bpm) + 'bpm'].filter(Boolean).join(' ') };
   j.wants.add(w.key);
-  try { const got = await processed(r, w); return got && { kind, rec: r, beats: f.beats, semis, buf: got.buf, out: got }; } finally { j.wants.delete(w.key); }
+  try {
+    // it can be dropped from the queue by an ask from just before it was wanted here: then it's asked for again
+    let got = null;
+    for (let n = 0; n < 3 && !got && jam && jam.wants === j.wants; n++) { j.wants.add(w.key); got = await processed(r, w); }
+    return got && { kind, rec: r, beats: f.beats, semis, buf: got.buf, out: got };
+  } finally { j.wants.delete(w.key); }
 }
 // its renders stay in line while other sounds get picked
 const jamWants = () => (jam ? [...jam.wants] : []);
@@ -231,18 +236,36 @@ async function newPart(kind, j, first) {
   }
   return null;
 }
-const newJam = () => ({ bpm: 0, key: null, t0: null, parts: new Map(), recent: [], wants: new Set(), wave: new Float32Array(512), busy: new Set(), asks: new Map() });
+const newJam = () => ({ bpm: 0, key: null, t0: null, parts: new Map(), recent: [], wants: new Set(), wave: new Float32Array(512), busy: new Set(), asks: new Map(), none: new Set() });
 // the first part is ready: the clock starts with it
 function begin(j, part) {
   stop();
   const lim = ctx.createDynamicsCompressor();
   lim.threshold.value = -8; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.12;
-  j.bus = ctx.createGain(); j.bus.connect(lim); lim.connect(master); j.lim = lim;
+  j.bus = ctx.createGain(); j.bus.gain.value = j.hush ? 0 : 1; j.bus.connect(lim); lim.connect(master); j.lim = lim;
   j.t0 = ctx.currentTime + 0.08; j.sig = stamp(j);
   enter(j, part, 0);
   j.timer = setInterval(() => tickJam(j), 60);
   retime(); render(); drawMap();
 }
+
+// a sound went out to the daw: quiet, so nothing plays over it there. the set stays, a click or a key in here brings it back
+function hushJam(on) {
+  const j = jam;
+  if (!j || !!j.hush === on) return;
+  j.hush = on;
+  if (j.bus) j.bus.gain.setTargetAtTime(on ? 0 : 1, ctx.currentTime, 0.01);
+  showJam();
+}
+function unhush(e) {
+  if (!jam || !jam.hush || (e.target.closest && e.target.closest('#jamStop'))) return;
+  hushJam(false);
+  if (e.type === 'click' ? e.target.closest && e.target.closest('#pp') : e.key === ' ') { e.preventDefault(); e.stopImmediatePropagation(); } // ▶ and space only do that
+}
+window.addEventListener('click', unhush, true);
+window.addEventListener('keydown', unhush, true);
+// nothing in it and nothing on its way: the box goes
+const shutIfEmpty = (j) => { if (!j.parts.size && !j.busy.size && !j.filling) stopJam(); else showJam(); };
 
 // ---------- picked by hand: in, muted, back in ----------
 // the + in the player, the l key and dropping a loop on the box
@@ -254,8 +277,9 @@ function layer(r) {
 }
 async function joinJam(r) {
   const j = jam || (jam = newJam()), id = r.id;
+  hushJam(false);
   if (j.parts.has(id)) { mutePart(id); return; }
-  if (j.asks.delete(id)) { j.busy.delete(id); if (j.t0 == null && !j.asks.size) stopJam(); else showJam(); return; } // clicked again before it was ready: never mind
+  if (j.asks.delete(id)) { j.busy.delete(id); shutIfEmpty(j); return; } // clicked again before it was ready: never mind
   const ask = {}, mine = () => jam === j && j.asks.get(id) === ask, kind = partOf(r) || 'other', p = state.prefs;
   j.asks.set(id, ask); j.busy.add(id); showJam();
   try {
@@ -276,18 +300,19 @@ async function joinJam(r) {
       part = null;
     }
     if (!part) throw new Error('it changed too much');
+    if (state.playingId === id) stop(); // it was playing by itself: not twice
     if (j.t0 == null) begin(j, part); else enter(j, part, nextBar(j, 1));
   } catch (err) {
     if (!mine()) return;
     setStatus(r._gone ? "the file isn't there any more" : `can't play: ${err.message}`);
-    if (j.t0 == null) stopJam();
+    j.asks.delete(id); j.busy.delete(id); shutIfEmpty(j);
   } finally { if (mine()) { j.asks.delete(id); j.busy.delete(id); showJam(); } }
 }
 function dropPart(j, slot) {
   const p = j.parts.get(slot);
   if (!p) return;
   leave(p, ctx.currentTime + 0.01); j.parts.delete(slot);
-  if (!j.parts.size && !j.busy.size && !j.filling) stopJam(); else showJam();
+  shutIfEmpty(j);
 }
 // gets the other stars ready one by one while it plays, so they join right away
 async function warm(j, recs) {
@@ -305,16 +330,23 @@ async function warm(j, recs) {
 async function startJam() {
   if (jam && (jam.filling || (jam.t0 == null && jam.busy.size))) return;
   const j = jam || (jam = newJam()), p = state.prefs, had = j.parts.size;
-  j.filling = true; showJam();
+  j.filling = true; hushJam(false); showJam();
   const say = (s) => { if (jam !== j) return; if (!j.parts.size) stopJam(); setStatus(s); };
   try {
     await engine();
     if (ctx.state !== 'running') await ctx.resume();
     if (jam !== j) return;
     const mine = (k) => partsOf(j).filter((x) => x.kind === k), missing = PARTS.filter((k) => !mine(k).length);
-    let todo = missing.length ? missing : PARTS.filter((k) => mine(k).every((x) => x.auto));
+    const gaps = missing.filter((k) => !j.none.has(k)); // nothing fitted there last time: then it's other ones for the rest
+    let todo = gaps.length ? gaps : PARTS.filter((k) => mine(k).every((x) => x.auto));
     if (missing.length === 1 && missing[0] === 'vocal' && had) todo = PARTS.filter((k) => mine(k).every((x) => x.auto)); // often nothing sings in key
     let lead2 = null;
+    // you put one in while this was starting: it goes from that one
+    const yours = async () => {
+      while (jam === j && j.t0 == null && j.asks.size) await new Promise((ok) => setTimeout(ok, 50));
+      if (jam === j && j.t0 == null) { j.bpm = 0; j.key = null; }
+      return j.t0 != null;
+    };
     if (!had) {
       // from the loop that's playing, else from some drums that keep time (with nothing locked: any tempo)
       const seed = state.playingId ? current() : state.mode === 'stars' ? sky.a : null;
@@ -330,6 +362,9 @@ async function startJam() {
           if (offBy(r, k, { bpm: barsOf(r).bpm, key: null }, buf) <= 1) break;
         }
       }
+      if (await yours()) todo = todo.filter((k) => !mine(k).length);
+      else {
+      if (jam !== j) return;
       if (!first) { say('no loops to jam with'); return; }
       j.bpm = p.sync ? p.syncBpm : barsOf(first).bpm;
       if (p.lockKey) j.key = { root: p.lockRoot, scale: p.lockScale };
@@ -340,6 +375,8 @@ async function startJam() {
       part.auto = first !== seed;
       if (j.t0 == null) begin(j, part); else enter(j, part, nextBar(j));
       todo = todo.filter((k) => k !== kind);
+      }
+      if (jam !== j) return;
     }
     // no key yet: it comes from the first bass or keys loop that fits, worked out while the drums play
     for (const k of ['bass', 'keys']) {
@@ -350,7 +387,10 @@ async function startJam() {
     }
     await Promise.all(todo.map(async (k) => {
       const part = await newPart(k, j, lead2 && partOf(lead2) === k ? lead2 : null);
-      if (jam !== j || !part || j.parts.has(part.rec.id)) return;
+      if (jam !== j) return;
+      if (!part) { j.none.add(k); return; }
+      j.none.delete(k);
+      if (j.parts.has(part.rec.id)) return;
       // the new one takes over from the old one on the same beat
       const beat = nextBar(j), t = timeOf(j, beat);
       for (const x of mine(k)) if (x.auto) { part.mute = x.mute; leave(x, t); j.parts.delete(x.slot); }
@@ -408,7 +448,8 @@ function showJam() {
   $('#jamBtn').classList.toggle('busy', !!(j && j.filling));
   $('#layer').classList.toggle('on', !!(j && r && j.parts.has(r.id)));
   $('#jam').hidden = !j && !carried;
-  $('#pp').textContent = j || state.playingId ? '■' : '▶'; document.body.classList.toggle('playing', !!(j || state.playingId));
+  const on = !!((j && !j.hush) || state.playingId);
+  $('#pp').textContent = on ? '■' : '▶'; document.body.classList.toggle('playing', on);
   $('.jamtop').hidden = !j;
   if (!j) { $('#jamParts').replaceChildren(); return; }
   $('#jamNow').textContent = j.t0 == null ? '' : [fmtBpm(Math.round(j.bpm * 10) / 10), j.key && fmtKey({ key: Keys.PITCHES[(((Keys.pitchClass(j.key.root) + jamShift()) % 12) + 12) % 12], scale: j.key.scale })].filter(Boolean).join(' · ');

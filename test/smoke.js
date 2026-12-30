@@ -46,6 +46,8 @@ e.app.setPath('music', P('music'));
 
 const errors = [], results = [];
 const PART = process.env.PART; // 'stars', 'layers' or 'rest': a third of it, so they can run side by side
+// what a layer that never came is waiting for
+const STUCK = "jam ? JSON.stringify({ parts: partsOf(jam).map((p) => p.rec.name + ' ' + p.level.toFixed(2)), asks: jam.asks.size, wants: [...jam.wants], tune: jam.tune || null, renders: [...procCache].map(([k, v]) => k.slice(0, 30) + (v.then ? ' waiting' : ' done')), failed: [...procFailed.values()], ctx: ctx.state, says: $('#status').textContent }) : 'no layers: ' + $('#status').textContent";
 const on = (p) => !PART || PART === p;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ev = (code) => win.webContents.executeJavaScript(code, true);
@@ -113,10 +115,10 @@ async function run() {
   await ev("state.prefs.sync = false; lockChanged(); state.filt.oneshot = true; refilter(); stop()");
   // the drums filter: all of them, hits or loops, and nothing with a key
   await ev("$('#typeBtn').click(); document.querySelector('#kindSeg [data-v=drums]').click()");
-  const dr = await ev("({ n: state.view.length, ok: state.view.every((r) => r._drum || drum(r)), kinds: [...new Set(state.view.map((r) => r._kind))].length, key: $('#keyBtn').hidden, says: $('#typeBtn').textContent })");
+  const dr = await ev("({ n: state.view.length, ok: state.view.every((r) => r._drum || drum(r)), kinds: [...new Set(state.view.map((r) => r._kind))].length, key: $('#keyBtn').hidden, says: $('#typeBtn').textContent, clear: !$('#clearFilters').hidden })");
   await shot('filter-drums');
   await ev("document.querySelector('#drumSeg [data-v=loop]').click()");
-  check('drums, and only their loops', dr.n > 0 && dr.ok && dr.kinds === 2 && dr.key && dr.says === 'drums' && await ev("state.view.length > 0 && state.view.every((r) => r._kind === 'loop' && drum(r))"), JSON.stringify(dr));
+  check('drums, and only their loops', dr.n > 0 && dr.ok && dr.kinds === 2 && dr.key && dr.says === 'drums' && dr.clear && await ev("state.view.length > 0 && state.view.every((r) => r._kind === 'loop' && drum(r))"), JSON.stringify(dr));
   await ev("document.querySelector('#kindSeg [data-v=all]').click(); document.querySelectorAll('.pop').forEach((p) => { p.hidden = true; })");
   check('and back to everything', await ev("$('#typeBtn').textContent === 'type' && !$('#keyBtn').hidden && state.view.some((r) => !drum(r))"));
   await ev("$('#bpmBtn').click(); [...document.querySelectorAll('#bpmSteps button')][2].click()");
@@ -129,12 +131,15 @@ async function run() {
   await ev(`layer(${L('synth loop 100')})`); await until('jam && jam.parts.size === 1', 20);
   await ev(`layer(${L('drum loop 110')})`);
   const two = await until("jam && jam.parts.size === 2 && [...jam.parts.values()].every((p) => p.level > 0.03)", 25);
-  check('two loops layered', two && await ev("jam.bpm === 100 && [...jam.parts.values()].every((p) => Math.abs(p.buf.duration - (p.beats * 60) / 100) < 0.06) && document.querySelectorAll('#jam .part').length === 2"), await ev("jam && JSON.stringify([jam.bpm, [...jam.parts.values()].map((p) => [p.beats, p.buf.duration])])"));
+  check('two loops layered', two && await ev("jam.bpm === 100 && [...jam.parts.values()].every((p) => Math.abs(p.buf.duration - (p.beats * 60) / 100) < 0.06) && document.querySelectorAll('#jam .part').length === 2"), await ev(STUCK));
   await shot('layers');
   await ev("document.querySelector('#jam .part').click()");
   check('a click mutes a layer', await until("[...jam.parts.values()].filter((p) => p.mute && p.level < 0.02).length === 1", 8), await ev("[...jam.parts.values()].map((p) => p.mute + ' ' + p.level.toFixed(3)).join(', ')"));
   await ev("state.prefs.sync = true; state.prefs.syncBpm = 120; lockChanged()");
-  check('layers follow the bpm lock', await until("jam && jam.bpm === 120 && !jam.tune && [...jam.parts.values()].every((p) => Math.abs(p.buf.duration - (p.beats * 60) / 120) < 0.06)", 30), await ev('jam && jam.bpm'));
+  check('layers follow the bpm lock', await until("jam && jam.bpm === 120 && !jam.tune && [...jam.parts.values()].every((p) => Math.abs(p.buf.duration - (p.beats * 60) / 120) < 0.06)", 30), await ev(STUCK));
+  // a render that gets dropped on the way is asked for again, the layer stays
+  await ev("window._was = processed; window._drops = 0; processed = (r, w) => (_drops++ < 1 ? Promise.resolve(null) : _was(r, w)); state.prefs.syncBpm = 112; lockChanged(); 0");
+  check('a dropped render is asked for again', await until('jam && jam.bpm === 112 && !jam.tune', 30) && await ev('jam.parts.size === 2 && _drops > 1'), await ev(STUCK)); await ev('processed = _was; 0');
   await ev("state.prefs.sync = false; lockChanged()"); await until('jam && !jam.tune', 30);
   await ev("document.querySelector('#jam .out').click()"); await sleep(200);
   check('× takes one out', await ev('jam && jam.parts.size === 1'));
@@ -147,6 +152,31 @@ async function run() {
   check('dropping a loop layers it', await until('jam && jam.parts.size === 1', 20));
   await ev(`stopJam(); carry([${L('drum loop 110')}]); document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, buttons: 0 }))`); await sleep(300);
   check('letting go elsewhere does nothing', await ev("!jam && !carried && $('#jam').hidden"));
+
+  check('a one-shot on its way shows no empty box', await ev("(() => { carry([state.all.find((r) => r.name === 'kick 2.wav')]); const ok = !carried && $('#jam').hidden; letGoOf(); return ok; })()"));
+  // the loop you're listening to goes in: it plays once, not twice
+  await ev(`layer(${L('synth loop 100')})`); await until('jam && jam.parts.size === 1', 20);
+  await ev(`play(${L('drum loop 110')}, { toggle: false })`); await until("live && live.rec.name.startsWith('drum loop 110')", 15);
+  await ev(`layer(${L('drum loop 110')})`);
+  check('layering what you hear stops the preview', await until('jam && jam.parts.size === 2', 25) && await ev('!live && !state.playingId'), await ev(STUCK));
+  // a sound dragged out to the daw: quiet, nothing lost, a click brings it back
+  await ev("ownDrag = true; window.dispatchEvent(new MouseEvent('dragleave', { clientX: -1, clientY: 50, relatedTarget: null }))"); await sleep(500);
+  check('out to the daw: quiet, the layers stay', await ev("jam && jam.parts.size === 2 && jam.bus.gain.value < 0.01 && $('#pp').textContent === '▶' && document.querySelectorAll('#jam .part').length === 2"), await ev(STUCK));
+  await ev("ownDrag = false; $('#pp').click()"); await sleep(300);
+  check('and ▶ brings them back', await ev("jam && jam.parts.size === 2 && jam.bus.gain.value > 0.95 && $('#pp').textContent === '■'"), await ev(STUCK));
+  // the last one out while another is on its way, and that one called off: no empty box
+  await ev(`stopJam(); layer(${L('synth loop 100')})`); await until('jam && jam.parts.size === 1', 20);
+  check('called off, nothing left: the box goes', await ev(`(() => { joinJam(${L('drum loop 110')}); dropPart(jam, ${L('synth loop 100')}.id); joinJam(${L('drum loop 110')}); return !jam && $('#jam').hidden; })()`), await ev(STUCK));
+  // jam pressed, then a loop of your own before jam has found its first: all of it goes at your loop's tempo
+  await ev(`(() => { const mine = ${L('synth loop 100')}; window._load = load; load = async (r) => { if (r !== mine) await new Promise((ok) => setTimeout(ok, 1500)); return _load(r); }; startJam(); joinJam(mine); })()`);
+  await until('jam && !jam.filling && jam.parts.size >= 2', 40);
+  check('your loop first: jam goes along with it', await ev(`jam && jam.bpm === 100 && jam.parts.has(${L('synth loop 100')}.id) && partsOf(jam).every((p) => Math.abs(p.buf.duration - (p.beats * 60) / 100) < 0.06)`), await ev(STUCK));
+  await ev('load = _load; stopJam()');
+  // two kinds that never fit: pressed again it still swaps the others
+  await ev("window._hear = hear; window._asked = []; hear = async (k, ...a) => { _asked.push(k); return k === 'drums' || k === 'keys' ? _hear(k, ...a) : null; }; startJam()"); await until('jam && !jam.filling && jam.parts.size >= 1', 40);
+  await ev('partsOf(jam).forEach((p) => { p.auto = true; }); jam.none = new Set(PARTS.filter((k) => !partsOf(jam).some((p) => p.kind === k))); _asked = []; startJam()'); await until('jam && !jam.filling', 40);
+  check('jam again also swaps when some kinds never fit', await ev("jam && jam.none.size >= 2 && partsOf(jam).every((p) => _asked.includes(p.kind))"), await ev('JSON.stringify([_asked, jam && partsOf(jam).map((p) => p.kind), jam && [...jam.none]])'));
+  await ev('hear = _hear; stopJam()');
 
   // jam: the parts come in on the beat, in one tempo and key, and it stops
   await ev('startJam()');
@@ -178,6 +208,10 @@ async function run() {
   check('stars keep their distance', await ev('(() => { let m = 9; for (const c of map.cells) for (const a of c.pts) for (const b of c.pts) if (a !== b) m = Math.min(m, Math.hypot(a.cx - b.cx, a.cy - b.cy, a.cz - b.cz)); return m > 0.17; })()'));
   check('it has depth', await ev('(() => { const s = (f) => { const v = map.pts.map(f), m = v.reduce((a, b) => a + b) / v.length; return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length); }; return Math.min(s((p) => p.cx), s((p) => p.cy) * 2, s((p) => p.cz)) > 0.4; })()'));
   // the side panel is open here, so the map is narrower than it was: nothing may be cut off
+  // left alone it starts to turn by itself, without a touch first
+  const y0 = await ev("(() => { window._a = map.anchor; map.anchor = map.hover = null; touched = 0; setMode('list'); setMode('map'); map.anchor = null; return map.cam.yaw; })()"); await sleep(10500);
+  check('left alone it turns slowly', await ev(`Math.abs(map.cam.yaw - ${y0}) > 0.005`), await ev('JSON.stringify({ yaw: map.cam.yaw, since: performance.now() - touched, still: still.matches, hover: !!map.hover, anchor: !!map.anchor })'));
+  await ev('touchMap(); setAnchor(_a)'); await sleep(1200);
   check('all of it is on screen', await ev('map.anchor && map.cells.every((c) => { const q = proj(c.x, c.y, c.z), R = (pxScale * c.R) / q[2]; return q[0] - R > -4 && q[0] + R < VW + 4 && q[1] > 0 && q[1] < VH; })'), await ev('VW + " x " + VH'));
   await shot('map');
   await ev("window._c = map.cells.find((c) => c.sound === 'kick')");
@@ -246,13 +280,18 @@ async function run() {
   await sleep(1500);
   const n2 = await ev(note);
   check('transpose moves a jam right away', quick && moved(n0, n1) === 3, moved(n0, n1));
-  check('and stays there once it is rendered', done && moved(n0, n2) === 3 && await ev("[...jam.parts.values()].every((p) => p.by === 0)"), moved(n0, n2));
+  check('and stays there once it is rendered', done && moved(n0, n2) === 3 && await ev("[...jam.parts.values()].every((p) => p.by === 0)"), moved(n0, n2) + ' ' + await ev(STUCK));
   check('the drums stay as they are', await ev("[...jam.parts.values()].find((p) => p.kind === 'drums').semis === 0"));
   await ev("state.prefs.transpose = 0; lockChanged()");
   await until("!jam.tune && [...jam.parts.values()].find((p) => p.kind === 'keys').semis === 0 && [...jam.parts.values()].every((p) => p.by === 0)", 40); await sleep(1500);
   check('back to 0', moved(n0, await ev(note)) === 0);
   await ev("(() => { window._b = sky.a; skyAround(sky.stars.find((s) => s.r !== sky.a && s.on !== 'on') ? sky.stars.find((s) => s.r !== sky.a && s.on !== 'on').r : sky.stars[1].r); })()"); await sleep(900);
   check('a new sky keeps what is playing', await ev("sky.a !== _b && jam.parts.size === 2 && [...jam.parts.values()].every((p) => sky.stars.some((s) => s.r === p.rec && s.on === 'on'))"));
+  // a muted one stays too, and the dice still plays with layers going
+  await ev("mutePart([...jam.parts.keys()][0], true); skyAround(_b)"); await sleep(600);
+  check('a muted layer stays when the sky changes', await ev('jam && jam.parts.size === 2 && partsOf(jam).filter((p) => p.mute).length === 1'), await ev(STUCK));
+  await ev('playRandom()'); const r1 = await until('live && live.rec === sky.a', 15); await ev('playRandom()');
+  check('every roll of the dice plays', r1 && await until('live && live.rec === sky.a && state.playingId === sky.a.id', 15) && await ev('jam.parts.size === 2'), await ev(STUCK));
   await key('Escape'); await key('Escape');
   check('and it all stops', await ev('!jam && !live'));
   await ev("$('#jamBtn').click()");
@@ -266,6 +305,10 @@ async function run() {
   await ev('state.prefs.toured = false; tour()'); const tips = [];
   for (let i = 0; i < 3; i++) { await sleep(350); tips.push(await ev("(() => { const b = $('#tour').getBoundingClientRect(); return !$('#tour').hidden && b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight; })()")); if (!i) await shot('intro'); await ev("$('#tourNext').click()"); }
   check('the intro has three tips and ends', tips.every(Boolean) && await ev("$('#tour').hidden && state.prefs.toured === true && !document.querySelector('.lit')"), JSON.stringify(tips));
+  // the start screen's scan asks something: the intro waits for the answer
+  await ev("window._scan = toggleScan; toggleScan = async () => { $('#scanPop').hidden = false; }; state.prefs.toured = false; $('#startSkip').checked = false; openStart(); $('#startGo').disabled = false; $('#startGo').click()"); await sleep(700);
+  const waits = await ev("!$('#scanPop').hidden && $('#tour').hidden"); await ev("$('#scanCancel').click()"); await sleep(600);
+  check('the intro waits for the scan question', waits && await ev("!$('#tour').hidden"), String(waits)); await ev("$('#tourSkip').click(); toggleScan = _scan; 0");
   await ev('goStars()'); await sleep(600);
   check('a frame of stars is quick', fr < 8, fr.toFixed(1) + ' ms');
   await ev("$('#keyBtn').click()"); await sleep(300); await shot('filter'); await ev("document.querySelectorAll('.pop').forEach((p) => { p.hidden = true; })");

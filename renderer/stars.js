@@ -172,11 +172,10 @@ function buildSky() {
   if (mine) figs.splice(figs.indexOf(mine), 1); else mine = { type: own, list: [] };
   mine.list = [{ r: a, c: -1 }, ...mine.list.slice(0, 6)];
   figs.unshift(mine);
-  // what's going in the jam stays up there when the rest changes. muted ones that left it are done
+  // what's in the layers stays up there when the rest changes, muted or not
   const here = new Set(figs.flatMap((f) => f.list.map((x) => x.r)));
   if (jam) for (const p of partsOf(jam)) {
     if (here.has(p.rec)) continue;
-    if (p.mute) { dropPart(jam, p.slot); continue; }
     const t = p.rec._sound || 'loop', f = figs.find((x) => x.type === t);
     if (f) f.list.splice(f === mine ? 1 : 0, 0, { r: p.rec, c: 0 }); else figs.push({ type: t, list: [{ r: p.rec, c: 0 }] });
   }
