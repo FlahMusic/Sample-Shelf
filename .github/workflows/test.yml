@@ -5,12 +5,20 @@ name: test
 on:
   push: { branches: [main, 'try-*'] } # try-pc, try-android, try-ios: just that one, without stopping what main is running
   workflow_dispatch:
+# a private repo gets 2000 free minutes a month, and a mac minute counts as 10. so there main only runs windows and
+# android: mac and iphone go through try-mac / try-ios, before a new version. a public repo runs everything
 concurrency: { group: "test-${{ github.ref_name }}", cancel-in-progress: true }
 permissions: { contents: write }
 jobs:
   pc:
-    if: ${{ !startsWith(github.ref_name, 'try-') || github.ref_name == 'try-pc' }}
-    strategy: { fail-fast: false, matrix: { include: [{ os: windows-latest, name: windows }, { os: macos-latest, name: mac }] } }
+    if: ${{ !startsWith(github.ref_name, 'try-') || github.ref_name == 'try-pc' || github.ref_name == 'try-mac' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: >-
+          ${{ fromJSON(github.ref_name == 'try-mac' && '[{"os":"macos-latest","name":"mac"}]'
+          || (github.event.repository.private && '[{"os":"windows-latest","name":"windows"}]'
+          || '[{"os":"windows-latest","name":"windows"},{"os":"macos-latest","name":"mac"}]')) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     defaults: { run: { shell: bash } }
@@ -24,6 +32,7 @@ jobs:
         run: |
           mkdir -p out
           node test/formats.js | tee out/formats.txt; test ${PIPESTATUS[0]} = 0
+          node test/convert.js | tee out/convert.txt; test ${PIPESTATUS[0]} = 0
           EACH=5 npx electron test/smoke.js out 2>&1 | grep -v "DevTools\| in, " | tee out/results.txt; exit ${PIPESTATUS[0]}
       - name: build the mac app
         if: ${{ !cancelled() && matrix.name == 'mac' }}
@@ -42,7 +51,7 @@ jobs:
         run: bash mobile/ci/results.sh ${{ matrix.name }}
       - if: ${{ !cancelled() && matrix.name == 'mac' }}
         uses: actions/upload-artifact@v4
-        with: { name: sample shelf mac, path: dist/*.dmg }
+        with: { name: sample shelf mac, path: dist/*.dmg, retention-days: 3 }
 
   android:
     if: ${{ !startsWith(github.ref_name, 'try-') || github.ref_name == 'try-android' }}
@@ -68,7 +77,7 @@ jobs:
         run: bash mobile/ci/why.sh out/build.txt
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: self test
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2, pinned: not github's own
         timeout-minutes: 14
         with:
           api-level: 35
@@ -82,7 +91,7 @@ jobs:
           script: node mobile/ci/android.js self mobile/test.apk out
       - name: the real app (folder picker, restart, share)
         if: ${{ !cancelled() && hashFiles('mobile/sample shelf.apk') != '' }}
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2, pinned: not github's own
         timeout-minutes: 14
         with:
           api-level: 35
@@ -102,10 +111,10 @@ jobs:
         run: bash mobile/ci/results.sh android
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
-        with: { name: sample shelf android, path: "mobile/sample shelf.apk" }
+        with: { name: sample shelf android, path: "mobile/sample shelf.apk", retention-days: 7 }
 
   ios:
-    if: ${{ !startsWith(github.ref_name, 'try-') || github.ref_name == 'try-ios' }}
+    if: ${{ github.ref_name == 'try-ios' || (!startsWith(github.ref_name, 'try-') && !github.event.repository.private) }}
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
@@ -137,4 +146,4 @@ jobs:
         run: bash mobile/ci/results.sh ios
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
-        with: { name: sample shelf iphone, path: "mobile/sample shelf.ipa" }
+        with: { name: sample shelf iphone, path: "mobile/sample shelf.ipa", retention-days: 7 }

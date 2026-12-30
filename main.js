@@ -462,7 +462,8 @@ ipcMain.handle('conv-run', async (_e, step, list) => {
   const ps = startWorker();
   converter = { step, stopped: null };
   const res = await new Promise((resolve) => {
-    converter.stopped = () => resolve({ type: 'stopped' });
+    // converting: the worker clears its half files first, and gets 5 seconds for it
+    converter.stopped = () => { if (step !== 'convert') return resolve({ type: 'stopped' }); ps.postMessage({ type: 'stop' }); setTimeout(resolve, 5000, { type: 'stopped' }); };
     ps.on('message', (m) => { if (m.type === 'progress') send('conv:progress', m); else resolve(m); });
     ps.on('error', (err) => resolve({ type: 'fatal', error: String(err) }));
     ps.postMessage({ type: step === 'convert' ? 'convert' : 'convert-check', paths: goodPaths(list), dest: convDir(), out: outOf() });

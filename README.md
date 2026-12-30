@@ -110,16 +110,15 @@ every push gets built and tested on github (the actions tab), the apps are there
 # for whoever works on this next
 any person or ai should be able to carry on from here without asking flah. rules and the code map are in `CLAUDE.md`. keep this current after every change.
 
-## where it stands (2026-12-29)
-- version 0.8.1, on `main`. passes on windows, mac, android and iphone (github's machines). installer: `dist\sample shelf Setup 0.8.1.exe`
+## where it stands (2026-12-30)
+- version 0.8.2, on `main`. passes on windows, mac, android and iphone (github's machines). installer: `dist\sample shelf Setup 0.8.2.exe`
 - three pages: **list**, **map** (islands > bubbles > dots), **stars** (constellations round one sound). one search box with one **filter** button. player with bpm lock, key lock, transpose, hold. **jam** plays loops together. **convert** and the cog top right
 - the last app change was stars + jam by hand + instant transpose in a jam
 
 ## game plan, in this order
-1. replace the parts that don't allow a closed app, each on its own branch. ffmpeg is done (0.8.1), the stretch is next. the stretch gets before / after clips, flah picks by ear before it's merged. then key, notes and tempo. the list is under "License sweep" on the team board
-2. convert: check free disk space before writing, and refuse when the drive would get too full
-3. dead sounds step off the shelf by themselves (needs his yes)
-4. a vst3 (idea, needs his yes): start with a bare test plugin that reads the bpm, plays a sound and drags one wav into studio pro
+1. replace the parts that don't allow a closed app, each on its own branch. ffmpeg is done (0.8.1). the stretch is finished on branch `stretch-swap` and waits for flah's ears (clips in `Music\stretch test`, A now, B new). then key, notes and tempo. the list is under "License sweep" on the team board
+2. dead sounds step off the shelf by themselves (needs his yes)
+3. a vst3 (idea, needs his yes): start with a bare test plugin that reads the bpm, plays a sound and drags one wav into studio pro
 
 ## what flah decided, don't reopen
 - a scan never copies, moves or converts. no wav copies, no duplicates, no wasted disk space (old versions filled 26 gb)
@@ -148,10 +147,13 @@ dragging loops, stars and jam parts into studio pro · how the stretch and jam s
 - ffmpeg is only gpl because of its extras. built without them it's lgpl, reads every sound the old one did and is 9 mb instead of 83 (2026-12-29)
 - electron-builder ignores `build.files` when `win.files` or `mac.files` only hold `!` lines: it packs the whole project. each system has its full list now, and `test/packed.js` stops a build that holds anything else
 - ffmpeg 8.1 can't open caf files whose packet table comes first and is empty (iphone sounds). 8.0 can. `test/formats.js` checks it
+- the key finder (essentia) on 107 clips of slimehedron's song engine, 12 keys x 9 scales, true key known: root right 101 times, root and major / minor 93. openai's audio model got 9 roots, the same as guessing (2026-12-30)
+- when the app closes, its workers get 'disconnect'. anything that writes files has to clean up there
 - `spawn` gives a null exit code when a program gets killed: count that as failed
 
 ## changelog
 newest first. every round up to 0.5.0 in detail: `docs/handoff.md`
+- 0.8.2 (2026-12-30): convert always leaves 1 gb free on the drive, and stopping it or closing the app halfway leaves no half files behind
 - 0.8.1 (2026-12-29): our own small ffmpeg for windows and mac. same sound, a smaller app
 - 2026-12-29: one command for all tests (`node test/all.js`), a test gate, a spec skill and a reviewer for claude. no change in the app
 - 0.8.0 (2026-12-29): the stars page, jam by hand with mute, transpose heard right away in a jam, one search box with one filter button

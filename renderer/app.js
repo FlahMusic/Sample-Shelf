@@ -1551,8 +1551,8 @@ $('#convGo').addEventListener('click', async () => {
   const r = await window.shelf.convRun('convert', conv.paths);
   conv.busy = null; conv.check = null;
   const s = r && r.stats;
-  conv.said = !r || r.type === 'fatal' ? 'that broke, try again' : r.type === 'stopped' ? 'stopped' : `${n(s.made)} converted` + (s.had ? ` · ${n(s.had)} were there already` : '') + (s.failed ? ` · ${n(s.failed)} couldn't be read` : '');
-  if (r && r.type === 'done') conv.paths = [];
+  conv.said = !r || r.type === 'fatal' ? 'that broke, try again' : r.type === 'stopped' ? 'stopped' : (s.full ? 'stopped, the drive is almost full · ' : '') + `${n(s.made)} converted` + (s.had ? ` · ${n(s.had)} were there already` : '') + (s.failed ? ` · ${n(s.failed)} couldn't be read` : '');
+  if (r && r.type === 'done' && !s.full) conv.paths = [];
   renderConv();
   setStatus(conv.said);
 });
