@@ -117,6 +117,7 @@ any person or ai should be able to carry on from here without asking flah. rules
 
 ## game plan, in this order
 1. replace the parts that don't allow a closed app, each on its own branch. ffmpeg is done (0.8.1). the stretch is finished on branch `stretch-swap` and waits for flah's ears (clips in `Music\stretch test`, A now, B new). then key, notes and tempo. the list is under "License sweep" on the team board
+   0.8.3 also gets branch `song-tempo` (tempo of songs, 21 of 33 right instead of 12, loops the same) and, if flah picks it by ear, `mix-peaks` (convert turns down mp3s louder than full scale, clips in `Music\mix pass\Sample Shelf`). `mix-peaks` is only on his pc until he picks
 2. dead sounds step off the shelf by themselves (needs his yes)
 3. a vst3 (idea, needs his yes): start with a bare test plugin that reads the bpm, plays a sound and drags one wav into studio pro
 
