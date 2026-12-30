@@ -110,13 +110,14 @@ every push gets built and tested on github (the actions tab), the apps are there
 # for whoever works on this next
 any person or ai should be able to carry on from here without asking flah. rules and the code map are in `CLAUDE.md`. keep this current after every change.
 
-## where it stands (2026-12-29)
+## where it stands (2026-12-30)
 - version 0.8.1, on `main`. passes on windows, mac, android and iphone (github's machines). installer: `dist\sample shelf Setup 0.8.1.exe`
 - three pages: **list**, **map** (islands > bubbles > dots), **stars** (constellations round one sound). one search box with one **filter** button. player with bpm lock, key lock, transpose, hold. **jam** plays loops together. **convert** and the cog top right
-- the last app change was stars + jam by hand + instant transpose in a jam
+- **branch `stretch-swap` is finished and waits for flah's ears.** all tests pass, all four systems on github too. the clips are in `Music\stretch test` (A now, B new). B wins: bump to 0.8.2, build the installer, test the packed app, merge, mac folder. A wins: keep the branch, don't merge. then delete the clips
+- the last app change on `main` was stars + jam by hand + instant transpose in a jam
 
 ## game plan, in this order
-1. replace the parts that don't allow a closed app, each on its own branch. ffmpeg is done (0.8.1), the stretch is next. the stretch gets before / after clips, flah picks by ear before it's merged. then key, notes and tempo. the list is under "License sweep" on the team board
+1. replace the parts that don't allow a closed app, each on its own branch. ffmpeg is done (0.8.1), the stretch is built and waits for flah's pick. then key, notes and tempo. the list is under "License sweep" on the team board
 2. convert: check free disk space before writing, and refuse when the drive would get too full
 3. dead sounds step off the shelf by themselves (needs his yes)
 4. a vst3 (idea, needs his yes): start with a bare test plugin that reads the bpm, plays a sound and drags one wav into studio pro
