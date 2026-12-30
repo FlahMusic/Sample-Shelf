@@ -460,16 +460,18 @@ ipcMain.handle('conv-run', async (_e, step, list) => {
   if (converter) { if (converter.step === 'convert') return null; converter.stopped(); }
   const mine = ++convNo;
   const ps = startWorker();
-  converter = { step, stopped: null };
+  let ended;
+  const me = converter = { step, stopped: null, ended: new Promise((ok) => { ended = ok; }) };
   const res = await new Promise((resolve) => {
     // converting: the worker clears its half files first, and gets 5 seconds for it
-    converter.stopped = () => { if (step !== 'convert') return resolve({ type: 'stopped' }); ps.postMessage({ type: 'stop' }); setTimeout(resolve, 5000, { type: 'stopped' }); };
+    me.stopped = () => { if (step !== 'convert') return resolve({ type: 'stopped' }); ps.postMessage({ type: 'stop' }); setTimeout(resolve, 5000, { type: 'stopped' }); };
     ps.on('message', (m) => { if (m.type === 'progress') send('conv:progress', m); else resolve(m); });
     ps.on('error', (err) => resolve({ type: 'fatal', error: String(err) }));
     ps.postMessage({ type: step === 'convert' ? 'convert' : 'convert-check', paths: goodPaths(list), dest: convDir(), out: outOf() });
   });
   ps.terminate();
   if (mine === convNo) converter = null;
+  ended();
   return { ...res, free: await freeOn(convDir()) };
 });
 ipcMain.handle('conv-stop', () => { if (converter) converter.stopped(); return true; });
@@ -817,4 +819,8 @@ ipcMain.handle('read-audio', async (_e, file) => {
 
 app.whenReady().then(() => { load(); createWindow(); win.webContents.once('did-finish-load', () => { layout(!!db.mapOwed); setTimeout(tempoPass, 3000); setTimeout(checkGone, 1500); }); });
 app.on('window-all-closed', () => app.quit());
-app.on('before-quit', () => { stopTempo(); for (const w of renderers) w.th.terminate(); if (worker) worker.terminate(); if (converter) converter.stopped(); if (mapper) mapper.terminate(); if (setupMapper) setupMapper.terminate(); save(true); });
+app.on('before-quit', (e) => {
+  // windows ends the worker with the app, so a convert gets to clear its half files first (5 seconds at most)
+  if (converter && converter.step === 'convert') { e.preventDefault(); converter.ended.then(() => app.quit()); converter.stopped(); return; }
+  stopTempo(); for (const w of renderers) w.th.terminate(); if (worker) worker.terminate(); if (converter) converter.stopped(); if (mapper) mapper.terminate(); if (setupMapper) setupMapper.terminate(); save(true);
+});

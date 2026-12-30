@@ -42,6 +42,7 @@ for (const [n, ...a] of [['24-bit wav', '-c:a', 'pcm_s24le', 'a.wav'], ['32-bit 
   [NaN, Infinity, -Infinity, 1e30].forEach((v, i) => b.writeFloatLE(v, at + 4000 + i * 400));
   const g = path.join(T, 'crashed.wav'); fs.writeFileSync(g, b);
   const fine = (d) => d.length === w.frames && d.every((v) => Math.abs(v) < 1.01);
+  { const raw = wavBytesSync(g), d = raw.indexOf('data') + 8; let ok = true; for (let o = d; o + 4 <= raw.length; o += 4) if (!(Math.abs(raw.readFloatLE(o)) < 1.01)) ok = false; check('and when played', ok, 'they got through'); }
   check('broken samples are silence when stretched', fine(readChans(g).chans[0]), 'they got through');
   hear(g).then((h) => check('and when measured', fine(h.chs[0]), 'they got through'), (e) => check('and when measured', false, e.message)).then(() => {
     b.writeUInt32LE(0, 24); fs.writeFileSync(g, b); check('0 hz says it can\'t be read', !!read(g).error, 'no error'); done(); }); }

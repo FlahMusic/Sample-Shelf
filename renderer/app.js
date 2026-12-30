@@ -1555,9 +1555,12 @@ $('#convGo').addEventListener('click', async () => {
   conv.busy = null; conv.check = null;
   const s = r && r.stats;
   conv.said = !r || r.type === 'fatal' ? 'that broke, try again' : r.type === 'stopped' ? 'stopped' : (s.full ? 'stopped, the drive is almost full · ' : '') + `${n(s.made)} converted` + (s.had ? ` · ${n(s.had)} were there already` : '') + (s.failed ? ` · ${n(s.failed)} couldn't be read` : '');
+  const said = conv.said;
   if (r && r.type === 'done' && !s.full) conv.paths = [];
   renderConv();
-  setStatus(conv.said);
+  setStatus(said);
+  // stopped early: count what's left, so convert can be pressed again
+  if (conv.paths.length) { await convCheck(); if (conv.paths.length && !conv.busy && !conv.said) { conv.said = said; renderConv(); } }
 });
 window.shelf.on('conv:progress', (m) => {
   if (conv.busy !== 'convert') return;

@@ -148,7 +148,7 @@ dragging loops, stars and jam parts into studio pro · how the stretch and jam s
 - electron-builder ignores `build.files` when `win.files` or `mac.files` only hold `!` lines: it packs the whole project. each system has its full list now, and `test/packed.js` stops a build that holds anything else
 - ffmpeg 8.1 can't open caf files whose packet table comes first and is empty (iphone sounds). 8.0 can. `test/formats.js` checks it
 - the key finder (essentia) on 107 clips of slimehedron's song engine, 12 keys x 9 scales, true key known: root right 101 times, root and major / minor 93. openai's audio model got 9 roots, the same as guessing (2026-12-30)
-- when the app closes, its workers get 'disconnect'. anything that writes files has to clean up there
+- when the app closes, windows kills its workers on the spot, before they can clean up. so the app waits for a running convert first (`before-quit` in main.js). `test/quit.js` closes the real app halfway
 - `spawn` gives a null exit code when a program gets killed: count that as failed
 
 ## changelog
