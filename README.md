@@ -118,7 +118,8 @@ every push gets built and tested on github (the actions tab), the apps are there
 any person or ai should be able to carry on from here without asking flah. rules and the code map are in `CLAUDE.md`. keep this current after every change.
 
 ## where it stands (2026-12-30)
-- version 0.9.0: the galaxy, layers, short settings, three filter buttons, the intro. spec: `docs/specs/galaxy.md`
+- **0.9.0 is on branch `galaxy`, not merged yet** (`main` = 0.8.2, that's also the installer in `dist`). built and pushed, passes on github's mac and android. left to do, in this order: 1. `node test/all.js` once more (two checks in the layers part looked too early on a busy machine, now they wait: if they still fail it's a real bug) 2. the `reviewer` agent, it was cut off before it found anything 3. push to `try-pc` and `try-ios`, look at the results 4. merge, installer, `node sync-mac.js`, push main and the mac branch, delete the `try-*` branches and `galaxy`
+- 0.9.0 is: the galaxy, layers, short settings, three filter buttons, the intro. spec: `docs/specs/galaxy.md`
 - three pages: **list**, **galaxy** (3d, clusters of glowing stars), **stars** (constellations round one sound). one search box with **type / key / bpm** and a dice. player with bpm lock, key lock, transpose, jam and layer. the **layers** box floats over the page. **convert** and the cog top right
 - a frame of the galaxy takes 13 ms with flah's 28,000 sounds on the built-in graphics chip (it was 49 before tiny stars got a cheap version), up to 27 deep inside it
 
@@ -129,6 +130,7 @@ any person or ai should be able to carry on from here without asking flah. rules
 3. a vst3 (idea, needs his yes): start with a bare test plugin that reads the bpm, plays a sound and drags one wav into studio pro
 
 ## what flah decided, don't reopen
+- the github repo stays public (2026-12-30). so no keys, no personal stuff and none of his music in it
 - a scan never copies, moves or converts. no wav copies, no duplicates, no wasted disk space (old versions filled 26 gb)
 - setup: a normal installer with welcome / folder / shortcuts / finish, into program files. first start only asks where the samples are. then three one-line tips on the real buttons, with a tick to skip them (2026-12-30). nothing longer, show don't tell
 - options live behind the cog. no "match my song" or "drag processed": you always drag out what you hear

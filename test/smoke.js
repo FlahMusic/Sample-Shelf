@@ -131,8 +131,8 @@ async function run() {
   const two = await until("jam && jam.parts.size === 2 && [...jam.parts.values()].every((p) => p.level > 0.03)", 25);
   check('two loops layered', two && await ev("jam.bpm === 100 && [...jam.parts.values()].every((p) => Math.abs(p.buf.duration - (p.beats * 60) / 100) < 0.06) && document.querySelectorAll('#jam .part').length === 2"), await ev("jam && JSON.stringify([jam.bpm, [...jam.parts.values()].map((p) => [p.beats, p.buf.duration])])"));
   await shot('layers');
-  await ev("document.querySelector('#jam .part').click()"); await sleep(700);
-  check('a click mutes a layer', await ev("[...jam.parts.values()].filter((p) => p.mute && p.level < 0.02).length === 1"));
+  await ev("document.querySelector('#jam .part').click()");
+  check('a click mutes a layer', await until("[...jam.parts.values()].filter((p) => p.mute && p.level < 0.02).length === 1", 8), await ev("[...jam.parts.values()].map((p) => p.mute + ' ' + p.level.toFixed(3)).join(', ')"));
   await ev("state.prefs.sync = true; state.prefs.syncBpm = 120; lockChanged()");
   check('layers follow the bpm lock', await until("jam && jam.bpm === 120 && !jam.tune && [...jam.parts.values()].every((p) => Math.abs(p.buf.duration - (p.beats * 60) / 120) < 0.06)", 30), await ev('jam && jam.bpm'));
   await ev("state.prefs.sync = false; lockChanged()"); await until('jam && !jam.tune', 30);
@@ -160,7 +160,7 @@ async function run() {
   for (let i = 0; i < 4; i++) { await ev('stopJam(); startJam()'); if (!(await until('jam && jam.parts.size >= 2', 30))) alone++; }
   check('every jam comes together', !alone, `${alone} of 4 stayed alone`);
   j.bpm = await ev('jam.bpm');
-  await ev("play(state.all.find((r) => r.name === 'drum loop 90bpm.wav'), { toggle: false })"); await sleep(500);
+  await ev("play(state.all.find((r) => r.name === 'drum loop 90bpm.wav'), { toggle: false })"); await until("live && live.rec.name === 'drum loop 90bpm.wav'", 15); await sleep(200);
   const over = await ev('live && { rate: live.rate * live.rec.bpm, off: (() => { const t = ctx.currentTime + 0.5, a = (posAt(live, t) * live.rec.bpm / 60) % 1, b = beatAt(jam, t) % 1, d = Math.abs(a - b); return Math.min(d, 1 - d); })() }');
   check('a loop over the layers goes on their beat', over && Math.abs(over.rate - j.bpm) < 0.01 && over.off < 0.03, JSON.stringify(over));
   // pressed again: other loops, what you put in yourself stays
