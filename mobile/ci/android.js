@@ -66,6 +66,8 @@ async function until(js, secs) { for (const t = Date.now(); Date.now() - t < sec
   const beat = setInterval(() => note(sh("adb devices | sed -n 2p; ps -eo rss,pcpu,etime,comm | grep -i qemu; free -m | sed -n 2p").replace(/\s+/g, ' ')), 5000);
   try {
     note('install'); adb('install', '-r', apk);
+    // the emulator's own home screen can freeze and put its popup over the app (2026-12-30)
+    adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1');
     adb('shell', 'mkdir', '-p', '/sdcard/Music/pack');
     const dir = path.join(__dirname, '..', 'test-sounds');
     for (const f of fs.readdirSync(dir)) adb('push', path.join(dir, f), '/sdcard/Music/pack/' + f);
