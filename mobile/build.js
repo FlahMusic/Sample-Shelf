@@ -20,7 +20,6 @@ const bits = { name: 'node bits', setup(b) {
   for (const f of ['keys', 'classify', 'spread']) { fs.mkdirSync(out('lib'), { recursive: true }); fs.copyFileSync(up('lib', f + '.js'), out('lib', f + '.js')); }
   fs.mkdirSync(out('node_modules', 'signalsmith-stretch'), { recursive: true });
   fs.copyFileSync(up('node_modules', 'signalsmith-stretch', 'SignalsmithStretch.js'), out('node_modules', 'signalsmith-stretch', 'SignalsmithStretch.js'));
-  fs.copyFileSync(up('node_modules', 'rubberband-wasm', 'dist', 'rubberband.wasm'), out('renderer', 'rubberband.wasm'));
   fs.copyFileSync(up('THIRD-PARTY.txt'), out('renderer', 'licenses.txt'));
   fs.copyFileSync(here('src', 'phone.css'), out('renderer', 'phone.css'));
 

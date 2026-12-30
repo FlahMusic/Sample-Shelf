@@ -45,6 +45,7 @@ async function turn() {
     run('the rest', electron, ['test/smoke.js', path.join(out, 'rest')], { PART: 'rest' }),
     phone(),
     run('formats', process.execPath, ['test/formats.js']),
+    run('stretch', process.execPath, ['test/stretch.js']),
     ...(fs.existsSync(path.join(root, '.claude')) ? [run('test gate', process.execPath, ['.claude/hooks/test-gate.test.js'])] : []),
   ]);
   if (!keep) fs.rmSync(out, { recursive: true, force: true });

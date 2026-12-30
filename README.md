@@ -42,7 +42,7 @@ your shelf is saved in `%APPDATA%\sample-shelf` (windows). stretched loops you d
 - scan checks first: how many new sounds each folder has. it asks when a folder looks like a program's or holds songs
 
 ## license
-free software, GNU AGPL 3.0 or later (`LICENSE`). what it's built on and those licenses: `THIRD-PARTY.txt`. the stretch engine (rubber band, GPL) and the key detection (essentia, AGPL) need that: if you share the app, share the source with it.
+free software, GNU AGPL 3.0 or later (`LICENSE`). what it's built on and those licenses: `THIRD-PARTY.txt`. the key detection (essentia, AGPL) needs that: if you share the app, share the source with it.
 
 ## can't decode
 .rx2 / .rex / .rcy, .soundx, .ncw — proprietary, ffmpeg can't read them. scan reports how many it skipped. macOS `._` files (metadata that comes along with packs made on a mac) aren't audio and get skipped.
@@ -85,7 +85,7 @@ the bar at the bottom: click the waveform to play from there. drag the name (or 
 
 teal = changed. the small number under it is what it was. a bpm that was detected at half or double: right-click → half / double bpm. a wrong key: double-click it. a wrong sound (a kick filed as fx): right-click → sound. your fixes, stars and tags stay through rescans, also when a file gets moved or renamed. ctrl+z takes back the last change.
 
-how it stretches: it starts right away on a live stretcher (signalsmith), while the full quality version renders in the background (rubber band 3.3, R3 engine; the thin teal line under the waveform). then it switches over by itself, and that render is the exact file you drag. drum loops with only a tempo change get the original attack of every hit back. vocals keep their formants. drag sooner and it goes out once it's done, as long as you keep holding.
+how it stretches: it starts right away on a live stretcher (signalsmith), while the full quality version renders in the background (the same engine looking at more sound at once, and our own resampler for the pitch; the thin teal line under the waveform). then it switches over by itself, and that render is the exact file you drag. drum loops with only a tempo change get the original attack of every hit back. vocals keep their formants. drag sooner and it goes out once it's done, as long as you keep holding.
 
 ## cleanup
 settings → "remove samples outside these folders" drops everything outside your scan folders (unticked ones still count as yours). "clear shelf" wipes everything. select rows + delete removes those. removing only ever deletes the wav copies this app made, never your originals.
@@ -147,6 +147,7 @@ dragging loops, stars and jam parts into studio pro · how the stretch and jam s
 ## what we learned
 - ffmpeg is only gpl because of its extras. built without them it's lgpl, reads every sound the old one did and is 9 mb instead of 83 (2026-12-29)
 - electron-builder ignores `build.files` when `win.files` or `mac.files` only hold `!` lines: it packs the whole project. each system has its full list now, and `test/packed.js` stops a build that holds anything else
+- signalsmith stretch is very clean at tempo and wobbles at pitch. so a transpose is stretched longer or shorter first, then read faster or slower by our own resampler. on a chord moved 3 semitones that leaves -57 db of dirt, rubber band left -47 and signalsmith's own shift -11. it needs a 160 ms look for that, drums get 80. `test/stretch.js` checks it
 - ffmpeg 8.1 can't open caf files whose packet table comes first and is empty (iphone sounds). 8.0 can. `test/formats.js` checks it
 - `spawn` gives a null exit code when a program gets killed: count that as failed
 

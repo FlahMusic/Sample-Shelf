@@ -7,7 +7,7 @@ const { mono } = require('../../lib/hear');
 const { brightOf } = require('../../lib/bright');
 const { melOf, MELS } = require('../../lib/clap');
 const { noteOf, detect } = require('../../lib/listen');
-const { stretchLoop, useWasm } = require('../../lib/stretch');
+const { stretchLoop } = require('../../lib/stretch');
 
 // how it sounds, as 32 numbers. the desktop app's sound model is a 118 mb download, too much for a phone, so these come
 // straight from the spectrum: its shape (16), how each part of it moves (8), how the level falls after the hit (8)
@@ -80,8 +80,7 @@ const jobs = {
       return r;
     }
   },
-  async render({ sound, opts, wasm }) {
-    useWasm(wasm);
+  async render({ sound, opts }) {
     const src = sound.bytes ? (() => { const w = wavOf(sound.bytes); return floats(w, w.frames); })() : sound;
     return { rate: src.rate, chans: await stretchLoop(src.chs, src.rate, opts) };
   },

@@ -887,9 +887,9 @@ function wantProcessed(r) {
   const bpm = rate !== 1 ? targetBpm() : r.bpm;
   const label = [key, bpm ? fmtBpm(bpm) + 'bpm' : ''].filter(Boolean).join(' ');
   // drum hits keep their original attack. breaks often don't say drums in the name, so the detected sound counts too
-  const opts = { rate, semis, formant: !!r._vocal, drums: !semis && (r._drum || ['kick', 'snare', 'hat', 'perc'].includes(r._sound)) };
+  const opts = { rate, semis, formant: !!r._vocal, drums: r._drum || ['kick', 'snare', 'hat', 'perc'].includes(r._sound) };
   // rb3 = the engine, so copies made by an older one don't get reused
-  const sig = `rb3|${rate.toFixed(6)}|${semis}|${opts.formant ? 'f' : ''}${opts.drums ? 'd' : ''}|${r.mtime}`;
+  const sig = `sg1|${rate.toFixed(6)}|${semis}|${opts.formant ? 'f' : ''}${opts.drums ? 'd' : ''}|${r.mtime}`;
   return { opts, sig, label, key: r.id + '|' + sig };
 }
 function processed(r, w) {

@@ -141,7 +141,7 @@ The number of semitones the key lock moves a loop by, from −6 to +5: minor loo
 The major and minor keys that share the same notes, e.g. E minor and G major. They get the same shift.
 
 **Processed copy**:
-A sound rendered with the bpm lock, key lock and transpose applied (rubber band R3), as a 32-bit float wav in the library folder's `_processed`. Rendered in the background when you pick or play the loop. The preview switches to it once it's ready.
+A sound rendered with the bpm lock, key lock and transpose applied (signalsmith stretch + our own resampler), as a 32-bit float wav in the library folder's `_processed`. Rendered in the background when you pick or play the loop. The preview switches to it once it's ready.
 _Avoid_: locked copy, rendered copy
 
 **Key in name**:

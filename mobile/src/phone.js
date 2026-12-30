@@ -207,16 +207,15 @@ function layout(rebuild) {
 }
 
 // ---------- stretched loops: one at a time, the newest ask first ----------
-let maker = null, making = false, asks = [], wasm = null;
+let maker = null, making = false, asks = [];
 async function nextRender() {
   if (making || !asks.length) return;
   making = true;
   const a = asks.pop();
   try {
-    if (!wasm) wasm = new Uint8Array(await (await fetch('rubberband.wasm')).arrayBuffer());
     maker = maker || new Ear();
     const r = files.get(a.id), [sound, move] = await soundFor(r.name, await bytesOf(r));
-    a.ok(await maker.run('render', { sound, opts: a.opts, wasm }, move));
+    a.ok(await maker.run('render', { sound, opts: a.opts }, move));
   } catch (err) { a.no(err); }
   making = false;
   nextRender();

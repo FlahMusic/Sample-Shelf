@@ -67,7 +67,7 @@ electron app (windows 11) that scans flah's sample folders where they are (never
 - `preload.js`: `window.shelf` api
 - `lib/worker.js`: scan / the convert button (ffmpeg) / tags / detect (essentia.js). its own process, starts threads + `lib/model.js` (sound model, gpu or cpu)
 - `lib/ffmpeg.js` + `ffmpeg/`: our own ffmpeg and ffprobe, sound only, no gpl parts. `ffmpeg/build.sh` makes them on github: `git push -f origin <branch>:build-ffmpeg`, they land in the branches `results-ffmpeg-win` / `-mac`
-- `lib/hear.js`: audio for measuring. `lib/decode.js`: any file as wav bytes. `lib/stretch.js`: renders (rubber band)
+- `lib/hear.js`: audio for measuring. `lib/decode.js`: any file as wav bytes. `lib/stretch.js`: renders (signalsmith's engine from `lib/signalsmith.js` for the tempo, our own resampler for the pitch, `keepHits` for drums)
 - `lib/keys.js`, `lib/classify.js`: shared helpers (node + window)
 - `lib/beats.js` (beat model input + onnx), `lib/tempo.js` (bpm from its beats): tempo detection
 - `lib/spread.js`: where every sound sits on the map: islands (type) > bubbles (up to 36 alike) > dots. runs in the window
