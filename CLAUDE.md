@@ -59,13 +59,14 @@ electron app (windows 11) that scans flah's sample folders where they are (never
 ## run
 - `start.bat` (npm install on first run, then downloads electron.exe — electron 44 doesn't fetch it during npm install)
 - dev: `npm start`
-- installer: `npm run dist` (electron-builder, nsis wizard, installs to program files so it needs admin, pages in `build/installer.nsh`, config in package.json `build`) -> `dist\sample shelf Setup <version>.exe`. build it yourself when the app changed, never tell flah to. unsigned. win x64 only: mac/linux/arm binaries of onnxruntime-node and ffprobe-static are left out. ffmpeg, ffprobe, onnxruntime sit in app.asar.unpacked (worker.js `fix`)
+- installer: `npm run dist` (electron-builder, nsis wizard, installs to program files so it needs admin, pages in `build/installer.nsh`, config in package.json `build`) -> `dist\sample shelf Setup <version>.exe`. build it yourself when the app changed, never tell flah to. unsigned. win x64 only: mac/linux/arm binaries of onnxruntime-node and the mac ffmpeg are left out. ffmpeg, ffprobe, onnxruntime sit in app.asar.unpacked
 - db: `%APPDATA%\sample-shelf\shelf.json`
 
 ## layout
 - `main.js`: window, db, ipc, cleanup, drag (`webContents.startDrag`)
 - `preload.js`: `window.shelf` api
-- `lib/worker.js`: scan / the convert button (ffmpeg-static) / tags / detect (essentia.js). its own process, starts threads + `lib/model.js` (sound model, gpu or cpu)
+- `lib/worker.js`: scan / the convert button (ffmpeg) / tags / detect (essentia.js). its own process, starts threads + `lib/model.js` (sound model, gpu or cpu)
+- `lib/ffmpeg.js` + `ffmpeg/`: our own ffmpeg and ffprobe, sound only, no gpl parts. `ffmpeg/build.sh` makes them on github: `git push -f origin <branch>:build-ffmpeg`, they land in the branches `results-ffmpeg-win` / `-mac`
 - `lib/hear.js`: audio for measuring. `lib/decode.js`: any file as wav bytes. `lib/stretch.js`: renders (rubber band)
 - `lib/keys.js`, `lib/classify.js`: shared helpers (node + window)
 - `lib/beats.js` (beat model input + onnx), `lib/tempo.js` (bpm from its beats): tempo detection

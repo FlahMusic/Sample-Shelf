@@ -6,7 +6,7 @@ const esbuild = require('esbuild');
 const up = (...a) => path.join(__dirname, '..', ...a), here = (...a) => path.join(__dirname, ...a), out = (...a) => here('www', ...a);
 const TEST = process.argv.includes('--test');
 
-const NODE_BITS = /^(fs|path|worker_threads|child_process|ffmpeg-static|adm-zip|crypto)$/;
+const NODE_BITS = /^(fs|path|worker_threads|child_process|\.\/ffmpeg|adm-zip|crypto)$/;
 const bits = { name: 'node bits', setup(b) {
   b.onResolve({ filter: NODE_BITS }, () => ({ path: here('src', 'node-bits.js') }));
   // essentia's index also loads its plots and models. only these two are needed

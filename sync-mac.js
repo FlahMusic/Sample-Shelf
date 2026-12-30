@@ -15,7 +15,7 @@ const MAC_ONLY = new Set(['node_modules', 'dist', '.git', '.claude', 'start.comm
 let copied = 0, removed = 0;
 function copyDir(a, b, top) {
   fs.mkdirSync(b, { recursive: true });
-  const names = fs.readdirSync(a).filter((n) => !(top && SKIP.has(n)));
+  const names = fs.readdirSync(a).filter((n) => !(top && SKIP.has(n)) && path.join(a, n) !== path.join(from, 'ffmpeg', 'win'));
   for (const n of names) {
     const sa = path.join(a, n), sb = path.join(b, n);
     if (fs.statSync(sa).isDirectory()) { copyDir(sa, sb, false); continue; }

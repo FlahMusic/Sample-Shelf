@@ -11,6 +11,4 @@ module.exports = {
   promises: {}, spawn: nope, spawnSync: nope,
   // path
   join: (...a) => a.join('/'), extname: (f) => (/\.[^./]+$/.exec(f) || [''])[0],
-  // ffmpeg-static is a path
-  replace: () => '',
 };

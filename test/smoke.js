@@ -18,7 +18,7 @@ for (const s of list) { fs.mkdirSync(P('pack', s.type), { recursive: true }); fs
 fs.writeFileSync(P('pack', 'broken.wav'), 'not audio');
 // something to convert, kept out of the scan's way (skipped folder)
 fs.mkdirSync(P('pack', 'mp3s'));
-require('child_process').spawnSync(String(require('ffmpeg-static')).replace('app.asar', 'app.asar.unpacked'), ['-v', 'error', '-i', P('pack', 'kick', 'kick 1.wav'), P('pack', 'mp3s', 'a.flac')], { windowsHide: true });
+require('child_process').spawnSync(require('../lib/ffmpeg').FFMPEG, ['-v', 'error', '-i', P('pack', 'kick', 'kick 1.wav'), P('pack', 'mp3s', 'a.flac')], { windowsHide: true });
 if (process.env.MODELS) fs.cpSync(process.env.MODELS, P('data', 'models'), { recursive: true });
 // it starts on a damaged shelf file: the copy from the last good start has to take over
 fs.writeFileSync(P('data', 'shelf.json'), '{"roots":["cut of');

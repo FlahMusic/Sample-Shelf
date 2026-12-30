@@ -111,13 +111,12 @@ every push gets built and tested on github (the actions tab), the apps are there
 any person or ai should be able to carry on from here without asking flah. rules and the code map are in `CLAUDE.md`. keep this current after every change.
 
 ## where it stands (2026-12-29)
-- version 0.8.0, on `main`. passes on windows, mac, android and iphone (github's machines). installer: `dist\sample shelf Setup 0.8.0.exe`
+- version 0.8.1, on `main`. passes on windows, mac, android and iphone (github's machines). installer: `dist\sample shelf Setup 0.8.1.exe`
 - three pages: **list**, **map** (islands > bubbles > dots), **stars** (constellations round one sound). one search box with one **filter** button. player with bpm lock, key lock, transpose, hold. **jam** plays loops together. **convert** and the cog top right
 - the last app change was stars + jam by hand + instant transpose in a jam
-- in progress: branch `ffmpeg-swap` (our own small ffmpeg, built by github). see the game plan
 
 ## game plan, in this order
-1. replace the parts that don't allow a closed app, each on its own branch: ffmpeg first, then the stretch. the stretch gets before / after clips, flah picks by ear before it's merged. then key, notes and tempo. the list is under "License sweep" on the team board
+1. replace the parts that don't allow a closed app, each on its own branch. ffmpeg is done (0.8.1), the stretch is next. the stretch gets before / after clips, flah picks by ear before it's merged. then key, notes and tempo. the list is under "License sweep" on the team board
 2. convert: check free disk space before writing, and refuse when the drive would get too full
 3. dead sounds step off the shelf by themselves (needs his yes)
 4. a vst3 (idea, needs his yes): start with a bare test plugin that reads the bpm, plays a sound and drags one wav into studio pro
@@ -147,11 +146,12 @@ dragging loops, stars and jam parts into studio pro · how the stretch and jam s
 
 ## what we learned
 - ffmpeg is only gpl because of its extras. built without them it's lgpl, reads every sound the old one did and is 9 mb instead of 83 (2026-12-29)
-- a build made for ffmpeg 8 needs the raw formats (`f32le`) switched on too, or tests that ask for them fail
+- ffmpeg 8.1 can't open caf files whose packet table comes first and is empty (iphone sounds). 8.0 can. `test/formats.js` checks it
 - `spawn` gives a null exit code when a program gets killed: count that as failed
 
 ## changelog
 newest first. every round up to 0.5.0 in detail: `docs/handoff.md`
+- 0.8.1 (2026-12-29): our own small ffmpeg for windows and mac. same sound, a smaller app
 - 2026-12-29: one command for all tests (`node test/all.js`), a test gate, a spec skill and a reviewer for claude. no change in the app
 - 0.8.0 (2026-12-29): the stars page, jam by hand with mute, transpose heard right away in a jam, one search box with one filter button
 - 0.7.0, 0.7.1 (2026-12-24): jam: your loops play together in one tempo and key

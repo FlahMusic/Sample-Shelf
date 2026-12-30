@@ -23,6 +23,7 @@ jobs:
       - name: test
         run: |
           mkdir -p out
+          node test/formats.js | tee out/formats.txt; test ${PIPESTATUS[0]} = 0
           EACH=5 npx electron test/smoke.js out 2>&1 | grep -v "DevTools\| in, " | tee out/results.txt; exit ${PIPESTATUS[0]}
       - name: build the mac app
         if: ${{ !cancelled() && matrix.name == 'mac' }}
