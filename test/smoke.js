@@ -202,7 +202,7 @@ async function run() {
   check('and stays there once it is rendered', done && moved(n0, n2) === 3 && await ev("[...jam.parts.values()].every((p) => p.by === 0)"), moved(n0, n2));
   check('the drums stay as they are', await ev("[...jam.parts.values()].find((p) => p.kind === 'drums').semis === 0"));
   await ev("state.prefs.transpose = 0; lockChanged()");
-  await until("!jam.tune && [...jam.parts.values()].find((p) => p.kind === 'keys').semis === 0", 20); await sleep(400);
+  await until("!jam.tune && [...jam.parts.values()].find((p) => p.kind === 'keys').semis === 0 && [...jam.parts.values()].every((p) => p.by === 0)", 40); await sleep(1500);
   check('back to 0', moved(n0, await ev(note)) === 0);
   await ev("(() => { window._b = sky.a; skyAround(sky.stars.find((s) => s.r !== sky.a && s.on !== 'on') ? sky.stars.find((s) => s.r !== sky.a && s.on !== 'on').r : sky.stars[1].r); })()"); await sleep(900);
   check('a new sky keeps what is playing', await ev("sky.a !== _b && jam.parts.size === 2 && [...jam.parts.values()].every((p) => sky.stars.some((s) => s.r === p.rec && s.on === 'on'))"));

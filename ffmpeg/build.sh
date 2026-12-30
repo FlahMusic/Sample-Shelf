@@ -2,8 +2,8 @@
 # builds the app's own ffmpeg + ffprobe: sound only, no gpl parts (LGPL-2.1-or-later), nothing from outside linked in.
 # .github/workflows/ffmpeg.yml runs it on a push to the branch build-ffmpeg. bash ffmpeg/build.sh win|mac <out folder>
 set -e
-V=8.1.4
-SHA=8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac
+V=8.0.4 # not 8.1: it can't open caf files whose packet table comes first
+SHA=4ac09a40b68b0d5328c195b264ed92021d821bfc26dfba80c3be25c47aec2e3a
 OS=$1; OUT=$(mkdir -p "$2" && cd "$2" && pwd)
 W=$(mktemp -d); cd "$W"
 curl -sfLO https://ffmpeg.org/releases/ffmpeg-$V.tar.xz
