@@ -41,6 +41,14 @@ function dirt(x, fs) {
   const f = 220, loop = tones([f], 2), [l] = await stretchLoop([loop], SR, { rate: 1.13, semis: 0 }), n = l.length;
   let step = 0; for (let i = 1; i < n; i++) step = Math.max(step, Math.abs(l[i] - l[i - 1]));
   check('no click at the seam', Math.abs(l[0] - l[n - 1]) < step * 1.5, `${Math.abs(l[0] - l[n - 1]).toFixed(4)} where a normal step is ${step.toFixed(4)}`);
+  // a sung note with its vowel at 800 hz, moved up: the note goes up, the vowel stays (or it sounds like a chipmunk)
+  const sung = new Float32Array(SR * 2); { const w = 2 * Math.PI * 800 / SR, q = 0.985; let a = 0, b = 0; for (let i = 0; i < sung.length; i++) { const y = (i % 294 ? 0 : 0.3) + 2 * q * Math.cos(w) * a - q * q * b; b = a; a = y; sung[i] = y; } }
+  const vowel = (x) => { let e = 0, m = 0; for (let f = 150; f < 2400; f += 10) { let c = 0, s = 0; for (let i = 0; i < 8192; i++) { const v = x[20000 + i], p = 2 * Math.PI * f * i / SR; c += v * Math.cos(p); s += v * Math.sin(p); } e += c * c + s * s; m += f * (c * c + s * s); } return m / e; };
+  const was = vowel(sung), kept = vowel((await stretchLoop([sung], SR, { rate: 1, semis: 5, formant: true }))[0]), moved = vowel((await stretchLoop([sung], SR, { rate: 1, semis: 5 }))[0]);
+  check('a voice keeps its vowels', Math.abs(kept - was) < 80 && moved - was > 150, `${was.toFixed(0)} hz, kept ${kept.toFixed(0)}, without it ${moved.toFixed(0)}`);
+  // one place names a render, so the player and the jam share them and nothing old gets reused
+  const page = ['app', 'jam', 'stars'].map((f) => require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', f + '.js'), 'utf8')).join('');
+  check('one name for a render', page.split('renderSig(').length === 3 && !/rb3\|/.test(page), page.split('renderSig(').length - 1);
   const two = await stretchLoop([loop, loop.map((v) => v / 2)], SR, { rate: 0.9, semis: -3, formant: true });
   check('stereo stays in balance', Math.abs(two[1][9000] * 2 - two[0][9000]) < 0.01 && !two.some((d) => d.some(Number.isNaN)), (two[1][9000] / two[0][9000]).toFixed(3));
   const tiny = await stretchLoop([new Float32Array(300).fill(0.1)], SR, { rate: 1.5, semis: 12 });

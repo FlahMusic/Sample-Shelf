@@ -879,6 +879,8 @@ const forDrag = ({ id, sig, label, rate, chans }) => ({ id, sig, label, rate, ch
 // renders stay in memory: the newest 24, or about 6 minutes of sound
 const procCache = new Map(); // key -> { id, sig, label, rate, chans, buf } or a promise of it
 const PROC_KEEP = 24, PROC_SECONDS = 360;
+// names one render. sg1 = the engine: change it when the sound changes, so old files don't get reused. jam.js uses it too
+const renderSig = (r, o) => `sg1|${o.rate.toFixed(6)}|${o.semis}|${o.formant ? 'f' : ''}${o.drums ? 'd' : ''}|${r.mtime}`;
 function wantProcessed(r) {
   if (!r || !r.wav || r.error) return null;
   const rate = rateFor(r), semis = semisFor(r);
@@ -888,8 +890,7 @@ function wantProcessed(r) {
   const label = [key, bpm ? fmtBpm(bpm) + 'bpm' : ''].filter(Boolean).join(' ');
   // drum hits keep their original attack. breaks often don't say drums in the name, so the detected sound counts too
   const opts = { rate, semis, formant: !!r._vocal, drums: r._drum || ['kick', 'snare', 'hat', 'perc'].includes(r._sound) };
-  // rb3 = the engine, so copies made by an older one don't get reused
-  const sig = `sg1|${rate.toFixed(6)}|${semis}|${opts.formant ? 'f' : ''}${opts.drums ? 'd' : ''}|${r.mtime}`;
+  const sig = renderSig(r, opts);
   return { opts, sig, label, key: r.id + '|' + sig };
 }
 function processed(r, w) {

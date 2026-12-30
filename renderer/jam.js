@@ -119,8 +119,8 @@ async function makePart(r, kind, j, any) {
   if (!f) return null;
   const semis = semisIn(f, kind);
   if (f.rate === 1 && !semis) return { kind, rec: r, beats: f.beats, semis, buf: await load(r), out: null };
-  const opts = { rate: f.rate, semis, formant: !!r._vocal, drums: !semis && kind === 'drums' };
-  const sig = `rb3|${f.rate.toFixed(6)}|${semis}|${opts.formant ? 'f' : ''}${opts.drums ? 'd' : ''}|${r.mtime}`;
+  const opts = { rate: f.rate, semis, formant: !!r._vocal, drums: kind === 'drums' };
+  const sig = renderSig(r, opts);
   const key = kind === 'drums' || !j.key || !hasKey(r) ? '' : fmtKey({ key: Keys.PITCHES[(((Keys.pitchClass(j.key.root) + jamShift()) % 12) + 12) % 12], scale: j.key.scale });
   const w = { opts, sig, key: r.id + '|' + sig, label: [key, fmtBpm(j.bpm) + 'bpm'].filter(Boolean).join(' ') };
   j.wants.add(w.key);
