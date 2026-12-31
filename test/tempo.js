@@ -1,5 +1,5 @@
 // songs: the tempo must not land on whole steps of the beat model. made-up beats, no model: node test/tempo.js
-const { tempoOf, FPS } = require('../lib/tempo');
+const { tempoOf, stale, FPS } = require('../lib/tempo');
 let bad = 0;
 // beats of a real song are uneven: some faint, some a step early or late, and other hits in between
 function song(bpm, secs, seed) {
@@ -19,4 +19,13 @@ for (const [bpm, seed] of [[71, 166299], [73, 15838], [73, 110866], [84, 87109],
   if (!ok) bad++;
   console.log(`${ok ? 'ok  ' : 'FAIL'}  ${bpm} bpm: ${got}`);
 }
+const check = (name, ok, more = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name} ${more}`); };
+// a short sound with a tail has too few beats to tune on: 120 has to stay 120, not become 116.5
+const short = [15838, 126704, 221732, 316760, 380112, 475140].map((seed) => tempoOf(...song(120, 5.3, seed), 5.3).bpm);
+check('short sounds keep the tempo the model hears', short.every((x) => x === 120), short.join(' '));
+// what's on the shelf already: only long guesses on a whole step get heard again, not all 17,000
+const was = (bpm, duration, tempo = 'bt3') => stale({ bpm, duration, tempo });
+check('old long guesses on a whole step get heard again', was(142.9, 200) && was(136.4, 200) && was(71.4, 60));
+check('the rest is left alone', !was(142.9, 5) && !was(141.3, 200) && !was(null, 200) && !was(142.9, 200, 'bt4'));
+check('never measured or older gets heard', was(null, 5, null) && was(120, 5, 'bt2'));
 process.exitCode = bad ? 1 : 0;

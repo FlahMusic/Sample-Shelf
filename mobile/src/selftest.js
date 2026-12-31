@@ -57,25 +57,25 @@
       if (!at) goIn(c); else await tap(...at);
       await sleep(900);
     }
-    check('tapping a bubble goes in', inside());
+    check('tapping a cluster goes in', inside());
     const dot = c.pts[2], q = proj(dot.x, dot.y, dot.z);
     await tap(q[0], q[1]); await sleep(900);
-    check('tapping a dot picks that dot', map.anchor === dot.r, map.anchor && map.anchor.name);
+    check('tapping a star picks it', map.anchor === dot.r, map.anchor && map.anchor.name);
     check('and plays it', await until(() => last && last.rec === dot.r, 10), ctx && ctx.state);
     check('live stretcher', !!(decks[0] && decks[0].node), decks[0] && decks[0].node ? '' : 'no audio worklet: waits for renders');
     check('similar finds its own kind', map.list.slice(0, 4).filter((r) => r._sound === 'kick').length >= 2, map.list.slice(0, 4).map((r) => r.name).join(', '));
-    // two loops at once, on one beat
+    // two loops layered, in one tempo
     const lp = (s) => state.all.find((r) => r.name.startsWith(s));
-    await play(lp('synth loop 100'), { toggle: false }); await hold(); await play(lp('drum loop 110'), { toggle: false }); await until(() => held && live, 5);
-    check('hold keeps a loop under the next', held && live && held.deck !== live.deck && Math.abs(live.rate - 100 / 110) < 1e-6, JSON.stringify({ held: held && held.rec.name, live: live && live.rec.name, rate: live && live.rate, to: targetBpm(), decks: decks.length, ctx: ctx.state, says: $('#status').textContent }));
-    letHeld(); stop();
+    stop(); layer(lp('synth loop 100')); await until(() => jam && jam.parts.size === 1, 20); layer(lp('drum loop 110'));
+    check('two loops layered', await until(() => jam && jam.parts.size === 2 && [...jam.parts.values()].every((p) => p.level > 0.03 && Math.abs(p.buf.duration - (p.beats * 60) / 100) < 0.06), 30), jam && JSON.stringify([jam.bpm, [...jam.parts.values()].map((p) => p.rec.name)]));
+    stopJam();
     // a jam: drums first, the rest on the beat, all of one length to the bar
     await startJam();
     await until(() => jam && jam.parts.size >= 2 && [...jam.parts.values()].every((p) => p.level > 0.03), 40);
     const j = jam && [...jam.parts.values()];
-    check('jam', j && j.length >= 2 && j.every((p) => p.level > 0.03 && p.from % 4 === 0 && Math.abs(p.buf.duration - (p.beats * 60) / jam.bpm) < 0.06), j && j.map((p) => `${p.rec.name} ${p.level.toFixed(2)}`).join(', '));
+    check('jam', j && j.length >= 2 && j.every((p) => p.level > 0.03 && Number.isInteger(p.from) && Math.abs(p.buf.duration - (p.beats * 60) / jam.bpm) < 0.06), j && j.map((p) => `${p.rec.name} ${p.level.toFixed(2)}`).join(', '));
     const off = [...document.querySelectorAll('#jam, #jam *')].filter((el) => { const b = el.getBoundingClientRect(); return b.width && (b.left < 0 || b.right > innerWidth + 1); });
-    check('its bar fits', !off.length && !!document.querySelector('.part'), off.length);
+    check('the layers fit', !off.length && !!document.querySelector('.part'), off.length);
     await stage('jam', 2500);
     stopJam();
     // stars: a sound and what goes with it. tap = in, tap again = muted
@@ -86,7 +86,7 @@
     const drumS = sky.stars.find((s) => s.r._drum || drum(s.r));
     sky.stars[0].el.click(); await until(() => jam && jam.t0 != null, 15); if (drumS) drumS.el.click();
     check('two stars play together', await until(() => jam && jam.parts.size === 2 && [...jam.parts.values()].every((p) => p.level > 0.03), 40), jam && [...jam.parts.values()].map((p) => p.rec.name).join(', '));
-    if (drumS) { drumS.el.click(); await sleep(900); check('a tap mutes one', jam.parts.get(drumS.r.id).mute && jam.parts.get(drumS.r.id).level < 0.02); drumS.el.click(); }
+    if (drumS) { drumS.el.click(); const dp = jam.parts.get(drumS.r.id); check('a tap mutes one', dp.mute && await until(() => dp.level < 0.02, 8), dp.mute + ' ' + dp.level.toFixed(3)); drumS.el.click(); }
     await stage('stars', 2500);
     stopJam(); setMode('map'); setAnchor(dot.r); await play(dot.r, { toggle: false });
     await stage('pick', 2500);

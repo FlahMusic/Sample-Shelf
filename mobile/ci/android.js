@@ -82,7 +82,10 @@ async function until(js, secs) { for (const t = Date.now(); Date.now() - t < sec
       const s = screen(), at = (rx) => s.find((n) => rx.test(n.text) && n.on);
       const allow = at(/^allow$/i), use = at(/^use this folder$/i), pack = at(/^pack$/), music = at(/^music$/i);
       if (i < 4 || i % 6 === 0) { shot('picker-' + i); note('picker: ' + s.map((n) => n.text).join(' | ').slice(0, 300)); }
-      if (allow) tap(allow);
+      // it froze before that setting was in: its popup sits over the picker. one about our own app stays, that's a real fail
+      const hung = s.find((n) => /responding|keeps stopping/i.test(n.text)), shut = at(/^close app$/i);
+      if (hung && shut && !/sample.?shelf/i.test(hung.text)) { note('closed: ' + hung.text); tap(shut); }
+      else if (allow) tap(allow);
       else if (inside && use) tap(use);
       else if (pack && !inside) { tap(pack); inside = true; }
       else if (music && !inside) tap(music);

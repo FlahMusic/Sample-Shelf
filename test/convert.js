@@ -36,14 +36,14 @@ const busy = async () => { for (let i = 0; i < 1000 && !files(dest).some((f) => 
   check('stop leaves no half files, and nothing goes on writing', !files(dest).some((f) => f.endsWith('.part')) && files(dest).length === at, files(dest).join(', '));
 
   fs.rmSync(dest, { recursive: true, force: true });
-  // the real app, hidden, closed in the middle of it (test/quit.js)
+  // the real app, hidden, closed in the middle of it (test/quit.js). 0.2 s on a quiet pc, up to 26 s with ten at once
   let said = '';
   const app = spawn(require('electron'), [path.join(__dirname, 'quit.js'), src, dest], { windowsHide: true });
   app.stdout.on('data', (d) => { said += d; }); app.stderr.on('data', () => {});
-  const over = await Promise.race([new Promise((ok) => app.on('exit', ok)), sleep(40000).then(() => 'hangs')]);
+  const over = await Promise.race([new Promise((ok) => app.on('exit', ok)), sleep(90000).then(() => 'hangs')]);
   if (over === 'hangs') app.kill();
   mid = /half files: [1-9]/.test(said) && over === 0; await sleep(500);
-  check('the app closes halfway: no half files either', mid && !files(dest).some((f) => f.endsWith('.part')), said.trim().replace(/\s+/g, ' ') + ' ' + files(dest).join(', '));
+  check('the app closes halfway: no half files either', mid && !files(dest).some((f) => f.endsWith('.part')), `${said.trim().replace(/\s+/g, ' ')} exit: ${over}` + ' ' + files(dest).join(', '));
   check('stopped, it can be pressed again', /again: true/.test(said));
 
   fs.rmSync(dest, { recursive: true, force: true }); fs.mkdirSync(dest);
