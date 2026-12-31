@@ -15,7 +15,8 @@ The first start installs packages and downloads Electron (a few minutes, needs i
 - first start asks where your samples are: add a folder (or drop one on the window) → **scan**. does the map fill with stars while it scans?
 - click rows: do they play? drag one into Logic / Ableton / Finder. does it land?
 - drag the **bpm lock** number, pick a **key lock**, drag **transpose**, then drag a loop out: is it in the new tempo and key?
-- **map** view: do the dots show? click an island, then a bubble, then a dot: does it go in and play? two-finger drag (or option + drag) turns it, scroll zooms
+- **galaxy** view: do the stars show? click a cluster, then a star: does it fly in and play? drag turns it, two-finger drag moves it, scroll zooms
+- drag a loop to the bottom left: does the layers box show up and take it?
 - cmd-click picks more than one (where windows uses ctrl)
 - **convert** (top right) → drop a folder in, press convert: do .aif files land in the folder shown (`~/Music/converted`), and do they play and drag into Logic? mp3s and flacs on the shelf should play and drag as they are
 - is the teal line up top filling during a scan?

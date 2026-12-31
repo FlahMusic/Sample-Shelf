@@ -79,12 +79,12 @@ _Avoid_: hit, shot
 Playing every sample at about the same loudness while previewing. It never changes the file or what gets dragged out.
 _Avoid_: normalise
 
-**Hold**:
-Keeping one loop going while you play others over it, at its tempo and on its beat.
-_Avoid_: pin, layer
+**Layers**:
+Loops playing together in one tempo and key, in the see-through box. You drag them in, × takes one out, a click mutes one.
+_Avoid_: hold, tracks, mixer
 
 **Jam**:
-Loops from the shelf playing together in one tempo and key. It picks one per part (drums, bass, keys, vocal), or you pick them on the stars page. Any part can be muted.
+The button that fills the layers with loops that fit: drums, bass, keys, a vocal. Pressed again it swaps the ones it picked.
 _Avoid_: mix, song, arrangement
 
 **Favourite**:
@@ -147,32 +147,32 @@ _Avoid_: locked copy, rendered copy
 **Key in name**:
 A sample whose key (or note) is stated. The filter of the same name shows only them.
 
-## The map
+## The galaxy
 
-**Map**:
-The 3d view where every shown sample is a dot, in a bubble with samples like it. The other view is the list.
+**Galaxy**:
+The 3d view where every shown sample is a star. Round = its sound type, up = bright, out = calm. The other views are the list and the stars page. (Still `map` in code.)
 
-**Island**:
-All the samples of one sound type (kick, bass, keys...) on the map, in one colour. One-shots sit on the left, loops on the right.
-_Avoid_: cluster, group
+**Arm**:
+All the samples of one sound type (kick, bass, keys...) in the galaxy, in one colour, with its name at the end. (`isles` in code.)
+_Avoid_: island, group
 
-**Bubble**:
-Up to 36 samples on an island that belong together: close in sound, how high they are, key and bpm. Click one to go in.
-_Avoid_: cell, cluster
+**Cluster**:
+Up to 36 samples in an arm that belong together: close in sound, how high they are, key and bpm. Click one to fly in. (`cells` in code.)
+_Avoid_: bubble, cell
 
 **High / low**:
 How high a sample sounds: the centre of its spectrum (spectral centroid). Two loops about as high as each other clash, so they rank lower in matches.
 _Avoid_: brightness, pitch (that's a note)
 
 **Anchor**:
-The sample the side list is built around: the dot last clicked.
+The sample the side list is built around: the star last clicked.
 _Avoid_: seed, centre
 
 **Picks**:
-The anchor, plus any dots shift-clicked with it.
+The anchor, plus any stars shift-clicked with it.
 
 **Match**:
-How well a sample goes with the picks, 0 to 1. Similar tab: by sound, close to all of them. Matches tab: by key and bpm. On the map it's the only thing brightness shows; with nothing picked every dot is evenly lit.
+How well a sample goes with the picks, 0 to 1. Similar tab: by sound, close to all of them. Matches tab: by key and bpm. With something picked it's what brightness shows in the galaxy.
 
 **Similar**:
 The samples that sound most like the anchor, nearest first. Lines go from the anchor to them, the closest brightest.
@@ -196,7 +196,7 @@ _Avoid_: solo, star chart, web
 One constellation on the stars page: a few sounds of one type, joined by lines, in that type's colour.
 
 **Sweep**:
-Dragging across dots so each one plays as the pointer reaches it.
+Dragging across stars so each one plays as the pointer reaches it.
 
 **History**:
 The samples played so far, in order, to step back and forward through.
@@ -217,7 +217,10 @@ _Avoid_: whole shelf, reset
 ## First run
 
 **Start screen**:
-Shown while there are no scan folders: add folders (or drop them on the window), scan. Nothing else.
+Shown while there are no scan folders: add folders (or drop them on the window), scan, a tick to skip the intro.
+
+**Intro**:
+Three one-line tips next to the real buttons, once. Settings → show the intro brings it back.
 _Avoid_: guide, tutorial, onboarding
 
 **Progress bar**:

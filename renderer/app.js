@@ -2,7 +2,7 @@
 const $ = (s) => document.querySelector(s);
 const PITCH_IDX = Object.fromEntries(Keys.PITCHES.map((p, i) => [p, i]));
 // the map's sound colours
-const COLORS = { kick: '#ff6b5e', snare: '#ffa63f', hat: '#ffe45c', perc: '#9be04a', bass: '#a98bff', keys: '#3fc1ff', vocal: '#ff78c8', fx: '#c3d6e2', loop: '#5fdc84', none: '#8fb0c4' };
+const COLORS = { kick: '#ff6b5e', snare: '#ffa63f', hat: '#ffe45c', perc: '#9be04a', bass: '#a98bff', keys: '#3fc1ff', vocal: '#ff78c8', fx: '#45ddc0', loop: '#5fdc84', none: '#8fb0c4' };
 const HOT = '#7cf0d8';
 // what waveforms are drawn in: seafoam to ice blue to violet, left to right
 const shine = (g, w) => { const s = g.createLinearGradient(0, 0, w, 0); s.addColorStop(0, '#5fdcc3'); s.addColorStop(0.55, '#55aee6'); s.addColorStop(1, '#9c8af2'); return s; };
@@ -31,20 +31,20 @@ const state = {
   scanning: false,
   settings: { roots: [], hidden: [], libDir: null },
   scanRoot: null, // folder the scan is in right now
-  prefs: { autoplay: true, sync: false, syncBpm: 120, lockKey: false, lockRoot: 'A', lockScale: 'minor', view: 'list', volume: 0.8, even: true, tree: true, transpose: 0 },
-  filt: { loop: true, oneshot: true, fav: false, named: false, keys: new Set(), sounds: new Set(), bpmMin: null, bpmMax: null, dirs: new Set() },
+  prefs: { autoplay: true, sync: false, syncBpm: 120, lockKey: false, lockRoot: 'A', lockScale: 'minor', view: 'map', volume: 0.8, even: true, tree: true, transpose: 0 },
+  filt: { loop: true, oneshot: true, drums: false, fav: false, named: false, near: false, keys: new Set(), sounds: new Set(), bpmMin: null, bpmMax: null, dirs: new Set() },
   setups: {},
   treeOpen: new Set(),
   treeSig: '',
 };
 
 // ---------- audio engine (signalsmith stretch) ----------
-// three stretch nodes ("decks"). each play goes to an idle one so the old one can fade out with no gap, and one can be held
+// two stretch nodes ("decks"). each play goes to the idle one so the old one can fade out with no gap
 let ctx = null;
 let decks = [];
 let lead = 0; // how far ahead to schedule so the node's latency is covered
 let live = null; // { deck, rec, t0, input0, rate, dur, loop, timer }
-let held = null; // a loop that keeps going while you try others over it (the hold button). same shape as live
+
 let master = null; // volume
 let last = null; // { rec, buf, peaks } of the last sound played, for the waveform
 let playToken = 0;
@@ -63,7 +63,7 @@ function engine() {
     master.connect(ctx.destination);
     // load the worklet from the package file instead of its default blob: url, so the csp stays 'self'
     SignalsmithStretch.moduleUrl = new URL('../node_modules/signalsmith-stretch/SignalsmithStretch.js', location.href).href;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 2; i++) {
       const node = ctx.audioWorklet ? await SignalsmithStretch(ctx) : null; // some phones don't have it: play() waits for the render then
       if (node) await node.configure({ blockMs: BLOCK_MS });
       const gain = ctx.createGain();
@@ -136,19 +136,14 @@ function startDeck(r, buf, keepPos, at) {
   // nothing to stretch or shift: play the file as is. no stretcher colour, and it starts sooner
   const plain = rate === 1 && semis === 0;
   const hq = plain ? null : readyRender(r);
-  const t0 = ctx.currentTime + (plain || hq ? 0.02 : lead);
+  let t0 = ctx.currentTime + (plain || hq ? 0.02 : lead);
   const loop = r._kind === 'loop';
+  // every sound starts at its beginning. over layers a loop waits for their next beat, so it's in time
   let input0 = 0;
   if (at != null) input0 = Math.max(0, Math.min(at, buf.duration - 0.01));
   else if (keepPos && live) input0 = posAt(live, t0);
-  // in-time swap: at one tempo, the next loop picks up on the beat the held one (or the last one) is on
-  else if (loop && r.bpm && targetBpm() && (held || jamClock() || (live && live.loop)) && (held || jamClock() || live).rec.bpm) {
-    // a jam that's about to start is a little before its first beat
-    const on = held || live, beats = !held && jamClock() ? beatAt(jam, t0) : posAt(on, t0) * on.rec.bpm / 60;
-    const newBeats = buf.duration * r.bpm / 60;
-    input0 = (((beats % newBeats) + newBeats) % newBeats) * 60 / r.bpm;
-  }
-  const deck = decks.find((d) => !(live && live.deck === d) && !(held && held.deck === d));
+  else if (loop && r.bpm && jamClock()) t0 = timeOf(jam, Math.max(0, Math.ceil(beatAt(jam, t0) - 0.02)));
+  const deck = decks.find((d) => !(live && live.deck === d));
   if (live) fadeOut(live, t0);
   live = voice(r, buf, deck, t0, input0, keepPos ? FADE : 0.004); // same sound carrying on: a real crossfade
   if (!last || last.buf !== buf) last = { rec: r, buf, peaks: null };
@@ -186,43 +181,10 @@ function voice(r, buf, deck, t0, input0, fade) {
   return { deck, src, buf, rec: r, t0, input0, rate, semis, dur: buf.duration, loop };
 }
 
-// ---------- hold: this loop keeps going, the next sounds play over it, loops at its tempo and on its beat ----------
-async function hold() {
-  if (held) { letHeld(); return; }
-  const r = current();
-  if (!r || r._kind !== 'loop') { setStatus('play a loop first'); return; }
-  if (!live) await play(r, { toggle: false });
-  if (!live || !live.loop || held) return;
-  held = live; live = null;
-  stop();
-  heldChanged();
-}
-function letHeld() {
-  if (!held) return;
-  fadeOut(held, ctx.currentTime); held = null;
-  idleLater(); heldChanged();
-}
-function heldChanged() {
-  $('#hold').classList.toggle('on', !!held);
-  $('#hold').title = held ? `holding ${held.rec.name}. click = let go (h)` : 'keep this loop going under the next ones (h)';
-  render(); retime(); knobs();
-  if (state.mode === 'map' && map.anchor) relist();
-}
-// a lock moved, or its render is ready: the held loop carries on from the same spot
-function retimeHeld(ready) {
-  if (!held || (!ready && rateFor(held.rec) === held.rate && semisFor(held.rec) === held.semis)) return;
-  const deck = decks.find((d) => d !== held.deck && !(live && live.deck === d));
-  const r = held.rec, t0 = ctx.currentTime + (readyRender(r) || (rateFor(r) === 1 && !semisFor(r)) ? 0.02 : lead), at = posAt(held, t0);
-  if (!deck.node && !readyRender(r) && wantProcessed(r)) { processed(r, wantProcessed(r)).then((got) => { if (got) retimeHeld(); }, () => {}); return; }
-  fadeOut(held, t0);
-  held = voice(r, held.buf, deck, t0, at, FADE);
-}
-$('#hold').addEventListener('click', hold);
-
 // nothing playing for a while: suspend so the two stretch nodes stop using cpu
 function idleLater() {
   clearTimeout(idleTimer);
-  idleTimer = setTimeout(() => { if (!live && !held && !jam && ctx) ctx.suspend(); }, 5000);
+  idleTimer = setTimeout(() => { if (!live && !jam && ctx) ctx.suspend(); }, 5000);
 }
 
 // ---------- formatting ----------
@@ -298,9 +260,14 @@ function buildFilter() {
   if (f.loop !== f.oneshot) { const want = f.loop ? 'loop' : 'oneshot'; tests.push((r) => r._kind === want); }
   if (f.fav) tests.push((r) => r.fav);
   if (f.named) tests.push((r) => r.key && !guessed(r));
+  if (f.drums) tests.push((r) => (r._drum || DRUMS.has(r._sound)) && !(r.duration > 60)); // whole songs aren't drums
   if (f.sounds.size) tests.push((r) => f.sounds.has(r._sound));
   if (f.dirs.size) { const dirs = [...f.dirs]; tests.push((r) => dirs.some((d) => r._pl.startsWith(d))); }
-  if (f.keys.size) tests.push((r) => hasKey(r) && (f.keys.has(keyId(r.key, r.scale)) || (!r.scale && [...f.keys].some((k) => k.startsWith(r.key + '|')))));
+  if (f.keys.size) {
+    // keys that fit too: the relative one is in already, this adds the ones a fifth away
+    const want = [...f.keys].map((k) => k.split('|')), fits = (r, [root, scale]) => { const d = Keys.lockShift(r.key, r.scale || scale, root, scale); return d === 0 || Math.abs(wrap12(d)) === 5; };
+    tests.push((r) => hasKey(r) && (f.keys.has(keyId(r.key, r.scale)) || (!r.scale && want.some(([root]) => root === r.key)) || (f.near && want.some((w) => fits(r, w)))));
+  }
   if (f.bpmMin != null) tests.push((r) => r.bpm != null && r.bpm >= f.bpmMin);
   if (f.bpmMax != null) tests.push((r) => r.bpm != null && r.bpm <= f.bpmMax);
 
@@ -406,7 +373,7 @@ function refilter() {
   $('#spacer').style.height = state.view.length * ROW + 'px';
   renderEmpty();
   const fl = state.filt;
-  $('#clearFilters').hidden = !(fl.loop !== fl.oneshot || fl.fav || fl.named || fl.keys.size || fl.sounds.size || fl.bpmMin != null || fl.bpmMax != null || fl.dirs.size || $('#q').value.trim());
+  $('#clearFilters').hidden = !(fl.loop !== fl.oneshot || fl.drums || fl.fav || fl.named || fl.keys.size || fl.sounds.size || fl.bpmMin != null || fl.bpmMax != null || fl.dirs.size || $('#q').value.trim());
   render();
   renderTree();
   if (state.mode === 'map') mapRefilter();
@@ -653,17 +620,18 @@ function loudness(buf) {
 $('#even').addEventListener('change', (e) => {
   state.prefs.even = e.target.checked;
   savePrefs();
-  for (const p of [live, held]) if (p) p.deck.gain.gain.setTargetAtTime(evenGain(p.buf), ctx.currentTime, 0.03);
+  if (live) live.deck.gain.gain.setTargetAtTime(evenGain(live.buf), ctx.currentTime, 0.03);
 });
 
 // ---------- random: play one from what's shown ----------
 function playRandom() {
-  if (!state.view.length) return;
-  const i = Math.floor(Math.random() * state.view.length);
-  const r = state.view[i];
+  const l = [];
+  state.view.forEach((r, i) => { if (r.wav && !r.error && !r._gone) l.push(i); }); // a broken or missing one would be silence
+  if (!l.length) return;
+  const i = l[Math.floor(Math.random() * l.length)], r = state.view[i];
   select(i);
   if (state.mode === 'map') { map.anchor = r; map.step = -1; centerOn(r); relist(); }
-  else if (state.mode === 'stars') { skyAround(r); if (!jam) starPlay(r); return; }
+  else if (state.mode === 'stars') skyAround(r); // it plays by itself there too: a click on its star layers it
   else scrollTo(i);
   play(r, { toggle: false });
 }
@@ -689,8 +657,8 @@ function select(i, e) {
   render();
 }
 
-// the tempo loops play at: the bpm lock's, else the held loop's, else the jam's
-const targetBpm = () => (state.prefs.sync ? state.prefs.syncBpm : held ? held.rec.bpm || null : jamClock() ? jam.bpm : null);
+// the tempo loops play at: the bpm lock's, else the layers'
+const targetBpm = () => (state.prefs.sync ? state.prefs.syncBpm : jamClock() ? jam.bpm : null);
 function rateFor(r) {
   const to = targetBpm();
   if (!to || r._kind !== 'loop' || !r.bpm) return 1;
@@ -744,14 +712,14 @@ function nowText(r) {
 function stop() {
   playToken++;
   if (live) { fadeOut(live, ctx.currentTime); live = null; idleLater(); }
-  state.playingId = null; $('#pp').textContent = jam ? '■' : '▶'; document.body.classList.toggle('playing', !!jam); render(); drawWave();
+  state.playingId = null; const on = !!(jam && !jam.hush); $('#pp').textContent = on ? '■' : '▶'; document.body.classList.toggle('playing', on); render(); drawWave();
   if (state.mode === 'map') renderSide();
 }
 // at: seconds into the file to start from (seek, or 0 = from the top, no in-time swap)
 async function play(r, { toggle = true, at = null } = {}) {
   if (!r || !r.wav || r.error) return;
   if (toggle && state.playingId === r.id) { stop(); return; }
-  if (held && held.rec === r) { stop(); nowText(r); return; } // it's going already
+
   const token = ++playToken;
   state.playingId = r.id;
   $('#pp').textContent = '■'; document.body.classList.add('playing');
@@ -852,6 +820,7 @@ window.addEventListener('mouseup', () => { mouseDown = false; }, true);
 let dragNo = 0, dragKeys = [];
 async function dragOut(recs) {
   const no = ++dragNo;
+  if (!PHONE) carry(recs);
   const ok = recs.filter((r) => r && r.wav && !r.error && !r._gone);
   if (!ok.length) { if (recs.some((r) => r && r._gone)) setStatus("the file isn't there any more"); return; }
   const wants = ok.map((r) => wantProcessed(r));
@@ -871,7 +840,7 @@ async function dragOut(recs) {
     if (!mouseDown && !PHONE) { setStatus('ready. drag it again'); return; }
     setStatus('');
   }
-  stop(); letHeld(); if (!PHONE) stopJam();
+  stop();
   mouseDown = false; // windows takes the mouse from here, the mouseup never comes back
   window.shelf.drag(files);
 }
@@ -935,7 +904,7 @@ function queueProcessed() {
   showProc();
   if (!(targetBpm() || state.prefs.lockKey || state.prefs.transpose)) return;
   procTimer = setTimeout(() => {
-    const ids = [state.playingId, ...[...state.sel].filter((id) => !(jam && jam.sky && jam.parts.has(id))).slice(0, 12)];
+    const ids = [state.playingId, ...[...state.sel].filter((id) => !(jam && jam.parts.has(id))).slice(0, 12)];
     const todo = [...new Set(ids)].map((id) => state.byId.get(id)).map((r) => [r, wantProcessed(r)]).filter(([, w]) => w);
     window.shelf.renderKeep([...todo.map(([, w]) => w.key), ...dragKeys, ...jamWants()]);
     // the newest ask renders first, so the most wanted one goes last
@@ -948,7 +917,7 @@ function queueProcessed() {
 }
 // its render is ready while it plays on the live stretcher: carry on in the render from the same spot
 function useRender(r, w) {
-  if (held && !held.src && held.rec === r && readyRender(r)) retimeHeld(true);
+
   if (!live || live.src || live.rec !== r) return;
   const now = wantProcessed(r);
   if (now && now.key === w.key) startDeck(r, live.buf, true);
@@ -1092,25 +1061,46 @@ list.addEventListener('mousedown', async (e) => {
   await edit([state.view[i].id], { removeTag: e.target.textContent });
 }, true);
 
-// ---------- filter bar ----------
+// ---------- what's shown: type, key and bpm, each with its own little menu ----------
+const LOOP_SOUNDS = ['perc', 'bass', 'keys', 'vocal', 'fx']; // drum loops hardly ever say more than "drums"
+const kindNow = () => { const f = state.filt; return f.drums ? 'drums' : f.loop === f.oneshot ? 'all' : f.loop ? 'loop' : 'oneshot'; };
 $('#kindSeg').addEventListener('click', (e) => {
+  const v = e.target.dataset.v, f = state.filt;
+  if (!v) return;
+  f.drums = v === 'drums'; f.loop = v !== 'oneshot'; f.oneshot = v === 'all' || v === 'oneshot' || v === 'drums';
+  // what doesn't go with it is let go of: no melodies in drums, no keys on them
+  if (f.drums) { for (const s of f.sounds) if (!DRUMS.has(s)) f.sounds.delete(s); f.keys.clear(); f.named = false; showControls(); }
+  refilter();
+});
+$('#drumSeg').addEventListener('click', (e) => {
   const v = e.target.dataset.v;
   if (!v) return;
   state.filt.loop = v !== 'oneshot'; state.filt.oneshot = v !== 'loop';
   refilter();
 });
-// each filter's button says what's picked in it
+// each button says what's picked in it
 function filterTint() {
-  const f = state.filt;
-  const kind = f.loop === f.oneshot ? 'all' : f.loop ? 'loop' : 'oneshot';
+  const f = state.filt, kind = kindNow(), part = f.loop === f.oneshot ? 'all' : f.loop ? 'loop' : 'oneshot';
   document.querySelectorAll('#kindSeg button').forEach((b) => b.classList.toggle('on', b.dataset.v === kind));
-  const put = (id, on, text) => { $(id).classList.toggle('on', on); if (text) $(id).textContent = text; };
-  put('#fFav', f.fav);
-  // the filter button says what's picked
-  const says = [kind === 'loop' ? 'loops' : kind === 'oneshot' ? 'one-shots' : '', f.fav ? '★' : '', [...f.sounds].join(' '), [...f.keys].map((k) => keyLabel(...k.split('|'))).join(' '), f.bpmMin != null && f.bpmMax != null ? `${f.bpmMin}–${f.bpmMax}` : f.bpmMin != null ? `${f.bpmMin}+` : f.bpmMax != null ? `up to ${f.bpmMax}` : '', f.named ? 'sure keys' : ''].filter(Boolean).join(' · ');
-  $('#filterBtn').classList.toggle('on', !!says); $('#filterBtn span').textContent = says || 'filter';
+  document.querySelectorAll('#drumSeg button').forEach((b) => b.classList.toggle('on', b.dataset.v === part));
+  $('#drumSeg').hidden = !f.drums;
+  document.querySelectorAll('#soundGrid button').forEach((b) => { b.hidden = f.drums ? !DRUMS.has(b.dataset.s) : kind === 'loop' && !LOOP_SOUNDS.includes(b.dataset.s) && !f.sounds.has(b.dataset.s); });
+  $('#fFav').classList.toggle('on', f.fav);
+  const put = (id, name, says) => { $(id).classList.toggle('on', !!says); $(id).textContent = says || name; };
+  put('#typeBtn', 'type', [f.fav ? '★' : '', f.sounds.size ? [...f.sounds].join(' ') : f.drums ? 'drums' : '', part === 'loop' ? 'loops' : part === 'oneshot' ? (f.drums ? 'hits' : 'one-shots') : ''].filter(Boolean).join(' '));
+  put('#keyBtn', 'key', [[...f.keys].map((k) => keyLabel(...k.split('|'))).join(' ') + (f.keys.size && f.near ? ' +' : ''), f.named ? 'in name' : ''].filter(Boolean).join(' '));
+  put('#bpmBtn', 'bpm', f.bpmMin != null && f.bpmMax != null ? (f.bpmMin === f.bpmMax ? String(f.bpmMin) : f.bpmMin + '–' + f.bpmMax) : f.bpmMin != null ? f.bpmMin + '+' : f.bpmMax != null ? '–' + f.bpmMax : '');
+  $('#keyBtn').hidden = f.drums;
+  document.querySelectorAll('#bpmSteps button').forEach((b) => b.classList.toggle('on', +b.dataset.a === f.bpmMin && +b.dataset.b === f.bpmMax));
 }
-$('#filterBtn').addEventListener('click', (e) => { e.stopPropagation(); togglePop($('#filterPop'), $('#filterBtn')); });
+for (const [btn, pop] of [['#typeBtn', '#typePop'], ['#keyBtn', '#keyPop'], ['#bpmBtn', '#bpmPop']]) $(btn).addEventListener('click', (e) => { e.stopPropagation(); togglePop($(pop), $(btn)); });
+for (const [a, b] of [[60, 80], [80, 100], [100, 120], [120, 130], [130, 150], [150, 180]]) {
+  const el = document.createElement('button');
+  el.textContent = a + '–' + b; el.dataset.a = a; el.dataset.b = b;
+  el.addEventListener('click', () => { const f = state.filt, on = f.bpmMin === a && f.bpmMax === b; f.bpmMin = on ? null : a; f.bpmMax = on ? null : b; showControls(); refilter(); });
+  $('#bpmSteps').append(el);
+}
+$('#fNear').addEventListener('change', (e) => { state.filt.near = e.target.checked; refilter(); });
 function readBpm(el) { const v = parseFloat(el.value); return v > 0 ? v : null; }
 let bTimer;
 for (const id of ['#bpmMin', '#bpmMax']) {
@@ -1139,7 +1129,7 @@ function syncKeys() {
   grid.querySelectorAll('button').forEach((b) => b.classList.toggle('on', state.filt.keys.has(b.dataset.k)));
 }
 
-// sound picker: kick, snare, hat... as many as you want. the map's legend picks the same ones
+// sound picker: kick, snare, hat... as many as you want
 const sgrid = $('#soundGrid');
 for (const snd of SOUND_NAMES) {
   const b = document.createElement('button');
@@ -1156,7 +1146,6 @@ function toggleSound(snd) {
 function syncSounds() {
   const f = state.filt.sounds;
   sgrid.querySelectorAll('button').forEach((b) => b.classList.toggle('on', f.has(b.dataset.s)));
-  document.querySelectorAll('#legend span[data-s]').forEach((el) => el.classList.toggle('on', f.has(el.dataset.s)));
 }
 
 function togglePop(pop, btn) {
@@ -1184,7 +1173,7 @@ function openSettings(on = true) {
 }
 $('#cog').addEventListener('click', () => openSettings($('#settings').hidden));
 document.addEventListener('mousedown', (e) => {
-  if (!e.target.closest('.pop') && !e.target.closest('#filterBtn, #kKey, #convBtn')) document.querySelectorAll('.pop').forEach((p) => { p.hidden = true; });
+  if (!e.target.closest('.pop') && !e.target.closest('.pick, #kKey, #convBtn')) document.querySelectorAll('.pop').forEach((p) => { p.hidden = true; });
   if (!e.target.closest('#settings, #cog, .pop') && !$('#settings').hidden) openSettings(false);
 });
 
@@ -1264,7 +1253,7 @@ dragNumber($('#kPitch'), {
 });
 // bpm or key lock changed: the playing loop follows without restarting
 function retime() {
-  retimeHeld(); retuneJam();
+  retuneJam();
   const r = state.playingId && state.byId.get(state.playingId);
   queueProcessed();
   if (r) nowText(r); // may still be loading; startDeck picks up the new settings then
@@ -1588,7 +1577,7 @@ function snapshot(name) {
     name,
     hidden: state.prefs.showAll ? [] : [...state.settings.hidden],
     dirs: [...f.dirs],
-    filt: { loop: f.loop, oneshot: f.oneshot, fav: f.fav, named: f.named, keys: [...f.keys], sounds: [...f.sounds], bpmMin: f.bpmMin, bpmMax: f.bpmMax },
+    filt: { loop: f.loop, oneshot: f.oneshot, drums: f.drums, near: f.near, fav: f.fav, named: f.named, keys: [...f.keys], sounds: [...f.sounds], bpmMin: f.bpmMin, bpmMax: f.bpmMax },
     q: $('#q').value,
     lock: { sync: p.sync, syncBpm: p.syncBpm, lockKey: p.lockKey, lockRoot: p.lockRoot, lockScale: p.lockScale, transpose: p.transpose || 0 },
   };
@@ -1599,7 +1588,7 @@ function snapshot(name) {
 // filters, search box and lock controls show what's in state
 function showControls() {
   const f = state.filt;
-  $('#fNamed').checked = f.named;
+  $('#fNamed').checked = f.named; $('#fNear').checked = f.near;
   $('#bpmMin').value = f.bpmMin ?? ''; $('#bpmMax').value = f.bpmMax ?? '';
   syncKeys(); syncSounds();
   knobs();
@@ -1608,14 +1597,14 @@ async function loadSetup(st) {
   state.prefs.setup = st ? st.name : null;
   const f = state.filt;
   if (st) {
-    Object.assign(f, { ...st.filt, keys: new Set(st.filt.keys), sounds: new Set(st.filt.sounds), dirs: new Set(st.dirs) });
+    Object.assign(f, { drums: false, near: false, ...st.filt, keys: new Set(st.filt.keys), sounds: new Set(st.filt.sounds), dirs: new Set(st.dirs) });
     $('#q').value = st.q || '';
     Object.assign(state.prefs, st.lock);
     setShowAll(false); // a setup's own folders count
     applySettings(await window.shelf.setHidden(st.hidden));
   } else {
     // home: the ticked folders as they are, nothing picked or filtered. the locks stay as they are
-    Object.assign(f, { loop: true, oneshot: true, fav: false, named: false, bpmMin: null, bpmMax: null, keys: new Set(), sounds: new Set(), dirs: new Set() });
+    Object.assign(f, { loop: true, oneshot: true, drums: false, near: false, fav: false, named: false, bpmMin: null, bpmMax: null, keys: new Set(), sounds: new Set(), dirs: new Set() });
     $('#q').value = '';
   }
   for (const d of f.dirs) state.treeOpen.add(d);
@@ -1681,7 +1670,7 @@ document.addEventListener('keydown', (e) => {
     if (document.activeElement === $('#q') && $('#q').value) { $('#q').value = ''; refilter(); return; }
     if (typing) { document.activeElement.blur(); return; }
     if (!$('#settings').hidden) { openSettings(false); return; }
-    if (!open.length) { if (live) stop(); else if (held) letHeld(); else stopJam(); }
+    if (!open.length) { if (live) stop(); else stopJam(); }
     return;
   }
   // tabbed onto a button or a tick: space and enter press it
@@ -1705,11 +1694,10 @@ document.addEventListener('keydown', (e) => {
   if (typing) { if (e.key === 'Enter') document.activeElement.blur(); return; }
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); walk(e.key === 'ArrowLeft' ? -1 : 1); return; }
   if (e.key === ' ') { e.preventDefault(); if (state.mode === 'stars' || (jam && !state.playingId)) $('#pp').click(); else play(state.view[state.cursor] || current()); }
-  else if (e.key.toLowerCase() === 's' && !addKey(e) && !e.altKey) { e.preventDefault(); if (state.mode !== 'stars') goStars(); }
   else if (e.key === 'Enter') { e.preventDefault(); play(state.view[state.cursor], { toggle: false, at: 0 }); }
-  else if (e.key.toLowerCase() === 'h' && !addKey(e)) { e.preventDefault(); hold(); }
-  else if (e.key.toLowerCase() === 'j' && !addKey(e)) { e.preventDefault(); toggleJam(); }
-  else if (e.key.toLowerCase() === 't') { e.preventDefault(); openTagger(); }
+  else if (e.key.toLowerCase() === 'l' && !addKey(e)) { e.preventDefault(); layer(current()); }
+
+
   else if (e.key.toLowerCase() === 'f' && !addKey(e)) { e.preventDefault(); favSelected(); }
   // a mac's delete key is backspace
   else if (e.key === 'Delete' || (MAC && e.key === 'Backspace')) { e.preventDefault(); removeSelected(); }
@@ -1947,15 +1935,67 @@ function renderStart() {
 }
 $('#startAdd').addEventListener('click', async () => { applySettings(await window.shelf.addRoot()); renderStart(); });
 $('#startClose').addEventListener('click', () => { $('#start').hidden = true; });
-$('#startGo').addEventListener('click', (e) => { e.stopPropagation(); $('#start').hidden = true; refilter(); if (!state.scanning && !checking) toggleScan(); });
+$('#startGo').addEventListener('click', async (e) => {
+  e.stopPropagation();
+  $('#start').hidden = true; refilter();
+  if ($('#startSkip').checked) { state.prefs.toured = true; savePrefs(); }
+  if (!state.scanning && !checking) await toggleScan();
+  // the scan may ask something first: the intro waits for the answer
+  while (!$('#scanPop').hidden) await new Promise((ok) => setTimeout(ok, 200));
+  if (!state.prefs.toured && $('#start').hidden) tour();
+});
+
+// ---------- the intro: three short tips, each next to the thing itself ----------
+const TIPS = [
+  { at: () => $('#mapWrap'), mid: true, say: PHONE ? 'every star is a sound. drag to turn, pinch to zoom, tap to play' : 'every star is a sound. drag to turn, scroll to zoom, click to play' },
+  { at: () => $('#picks'), say: PHONE ? 'pick a type, a key or a bpm' : 'pick a type, a key or a bpm. the dice plays a random one' },
+  { at: () => $('#jamBtn'), say: PHONE ? 'the stack button by the bpm layers a loop. jam does it for you' : 'drag loops out to layer them. jam does it for you' },
+];
+let tip3 = 0;
+function tour(i = 0) {
+  document.querySelectorAll('.pop').forEach((p) => { p.hidden = true; });
+  openSettings(false);
+  const box = $('#tour'), it = TIPS[i];
+  document.querySelectorAll('.lit').forEach((el) => el.classList.remove('lit'));
+  if (!it) { box.hidden = true; state.prefs.toured = true; savePrefs(); return; }
+  tip3 = i;
+  if (!i) { setMode('map'); state.prefs.view = 'map'; }
+  if (PHONE && i === 2) document.body.classList.add('picked'); // its player only shows once something's picked
+  box.hidden = false;
+  box.querySelector('p').textContent = it.say;
+  $('#tourDots').textContent = i + 1 + ' / ' + TIPS.length;
+  $('#tourNext').textContent = i === TIPS.length - 1 ? 'done' : 'next';
+  const el = it.at(), r = el.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
+  if (!it.mid) el.classList.add('lit');
+  const x = r.left + r.width / 2 - w / 2, y = it.mid ? r.bottom - h - 28 : r.bottom + 14 + h < innerHeight ? r.bottom + 14 : r.top - h - 14;
+  box.style.left = Math.max(10, Math.min(innerWidth - w - 10, x)) + 'px'; box.style.top = Math.max(10, y) + 'px';
+}
+$('#tourNext').addEventListener('click', () => tour(tip3 + 1));
+$('#tourSkip').addEventListener('click', () => tour(TIPS.length));
+$('#showIntro').addEventListener('click', () => tour());
+window.addEventListener('resize', () => { if (!$('#tour').hidden) tour(tip3); });
 // folders dropped anywhere on the window get added. with the convert panel open (or on its button) they get converted,
 // and so do loose files
 let ownDrag = false; // a row dragged out of here isn't a folder coming in
 window.addEventListener('dragstart', () => { ownDrag = true; });
-window.addEventListener('mousedown', () => { ownDrag = false; });
+window.addEventListener('mousedown', () => { ownDrag = false; letGoOf(); });
+// what's being dragged, for the layers box: it shows up while a loop is on its way
+let carried = null, outT = 0;
+function carry(recs) { const l = recs.filter((r) => r && r._kind === 'loop'); if (!l.length) return; carried = l; document.body.classList.add('carrying'); showJam(); }
+function letGoOf() { if (!carried) return; carried = null; document.body.classList.remove('carrying'); $('#jam').classList.remove('over'); showJam(); }
+const overLayers = (e) => !!(e.target.closest && e.target.closest('#jam'));
+function dropOnLayers() { const l = carried || []; letGoOf(); dragNo++; if ($('#status').textContent.startsWith('rendering')) setStatus(''); for (const r of l.slice(0, 6)) if (!(jam && jam.parts.has(r.id))) layer(r); }
+// let go before it left as a file (it was still rendering): the same thing
+window.addEventListener('mouseup', (e) => { if (!carried) return; if (overLayers(e)) dropOnLayers(); else letGoOf(); });
+window.addEventListener('mousemove', (e) => { if (!carried) return; if (!e.buttons) letGoOf(); else $('#jam').classList.toggle('over', overLayers(e)); });
+window.addEventListener('dragover', (e) => { clearTimeout(outT); $('#jam').classList.toggle('over', !!carried && overLayers(e)); });
+// out of the window with it: it's going to the daw, so nothing here plays over that
+window.addEventListener('dragleave', (e) => { if (ownDrag && !e.relatedTarget && (e.clientX <= 0 || e.clientY <= 0 || e.clientX >= innerWidth || e.clientY >= innerHeight)) { clearTimeout(outT); outT = setTimeout(() => { hushJam(true); letGoOf(); }, 150); } });
 window.addEventListener('dragover', (e) => { e.preventDefault(); });
 window.addEventListener('drop', async (e) => {
   e.preventDefault();
+  if (carried && overLayers(e)) { dropOnLayers(); return; }
+  letGoOf();
   if (ownDrag || !e.dataTransfer.files.length) return;
   const files = [...e.dataTransfer.files], paths = window.shelf.pathsOf(files); // read now: the drop is gone after an await
   const toConv = () => { if ($('#convPop').hidden) openConv(); convAdd(paths); };
@@ -2054,7 +2094,7 @@ if (PHONE) {
   share.addEventListener('click', () => { const r = current(); if (r) dragOut([r]); });
   const knobRow = document.createElement('div');
   knobRow.id = 'knobs';
-  knobRow.append($('#hold'), $('#kBpm'), $('#kKey'), $('#kPitch'));
+  knobRow.append($('#layer'), $('#kBpm'), $('#kKey'), $('#kPitch'));
   $('#player').append(knobRow, share);
   $('header').append($('#jamBtn'));
   const x = document.createElement('button');
@@ -2100,6 +2140,7 @@ if (PHONE) {
   syncKeys();
   syncSounds();
   refilter();
-  setMode(['map', 'stars'].includes(state.prefs.view) ? state.prefs.view : 'list');
+  setMode(['list', 'stars'].includes(state.prefs.view) ? state.prefs.view : 'map');
   if (!state.settings.roots.length && !state.all.length) openStart();
+  else if (!state.prefs.toured && state.all.length) tour();
 })();
