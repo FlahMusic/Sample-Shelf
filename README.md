@@ -127,12 +127,13 @@ any person or ai should be able to carry on from here without asking flah. rules
 ## where I stopped
 2026-12-31, claude, branch `main`.
 - **done**: 0.9.1 is out: `song-tempo` is merged, after finding that it made short sounds worse (see "what we learned")
-- **next step**: key, notes and tempo without essentia (game plan 1), on its own branch, starting with a spec. it doesn't need his answers
+- **next step**: game plan 0 (updates), then key, notes and tempo without essentia (game plan 1), on its own branch, starting with a spec. it doesn't need his answers
 - **waiting on flah**: closing the other tabs so the project folders can move into `C:\flah plugins` (this session does that move: paths to `C:\flah-team`, `C:\jungle jim` and `C:\generator plugin` change then) · does the galaxy look right · dragging one layer into studio pro: the rest goes quiet but stays, right? · should one-shots also wait for the next beat over layers (now only loops do) · stretch A or B (`Music\stretch test`) · `mix-peaks` clips (`Music\mix pass\Sample Shelf`) · dead sounds stepping off by themselves (yes or no)
 - **traps**: `stretch-swap` and `mix-peaks` are from before the galaxy: merge `main` into them first. one full test run at a time. E: is read only. his tracks never go to openai: the ears (`C:\flah-team\kit\listen`, about $2 of $10 used) only get sounds the app makes from made-up loops
 - **mix pass**: noizyboi, Jungle Jim's and Slimehedron's website still owe results. then flah gets one plain list per project: what changed, which clips to listen to
 
 ## game plan, in this order
+0. small one first, own branch: electron 44.9.3 -> newest 44 (44.13.4 on 2026-12-31) and `npm audit fix` (never `--force`), here and in `mobile/`. `semver` is the only package with a known hole that ships, the rest are build tools. then all tests and an installer
 1. replace the parts that don't allow a closed app, each on its own branch. ffmpeg is done (0.8.1). the stretch is finished on branch `stretch-swap` and waits for flah's ears (clips in `Music\stretch test`, A now, B new). then key, notes and tempo. the list is under "License sweep" on the team board
    the next version also gets, if flah picks it by ear, branch `mix-peaks` (convert turns down mp3s louder than full scale, clips in `Music\mix pass\Sample Shelf`). `mix-peaks` is only on his pc until he picks
 2. dead sounds step off the shelf by themselves (needs his yes)

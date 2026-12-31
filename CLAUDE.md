@@ -2,7 +2,7 @@
 
 electron app (windows 11) that scans flah's sample folders where they are (never copies), sorts by bpm/key/type, previews, and drags wavs into his daw (fender studio pro 8, formerly studio one).
 
-**start here: read `README.md`, from "for whoever works on this next" down: where it stands, the game plan, what flah decided, known problems, the changelog.** then the team board (last section), your saved memory and `git log -8`. don't ask flah anything you can find there. keep the README current after every change.
+**start here: read `README.md`, from "for whoever works on this next" down: where it stands, the game plan, what flah decided, known problems, the changelog.** then the team's updates (last section), your saved memory and `git log -8`. don't ask flah anything you can find there. keep the README current after every change.
 
 ## how flah wants you to work
 - ask before assuming intent, architecture or requirements. the "ask flah" parts in the handoff were answered 2026-11-02.
@@ -78,4 +78,4 @@ electron app (windows 11) that scans flah's sample folders where they are (never
 - `docs/`: `glossary.md` (the app's words), `handoff.md` (history). new notes go here, not in the main folder
 
 ## Team board
-Team board: read C:\flah-team\TEAM.md at the start of each pass. Before building something, check Reusable pieces and reuse it. At the end of each pass, add what you built that others could use, any tutorial worth sharing, replies to messages addressed to this project, and your open problems. Keep entries short and dated. Don't depend on tools another app installed; use the project's own maintained dependencies.
+Team board: read all of `C:\flah-team\UPDATES.md` at the start of each pass (short: news, security holes, updates, messages) and do its package check when yours is due. At the end add your own one-liners there. `C:\flah-team\TEAM.md` is long: search it, don't read it whole. Before building something, search its "Reusable pieces" and reuse; add there what others could use. Don't depend on tools another app installed; use the project's own maintained dependencies.
