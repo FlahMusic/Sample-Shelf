@@ -128,7 +128,7 @@ any person or ai should be able to carry on from here without asking flah. rules
 2026-12-31, claude, branch `main`.
 - **done**: 0.9.1 is out: `song-tempo` is merged, after finding that it made short sounds worse (see "what we learned")
 - **next step**: key, notes and tempo without essentia (game plan 1), on its own branch, starting with a spec. it doesn't need his answers
-- **waiting on flah**: does the galaxy look right · dragging one layer into studio pro: the rest goes quiet but stays, right? · should one-shots also wait for the next beat over layers (now only loops do) · stretch A or B (`Music\stretch test`) · `mix-peaks` clips (`Music\mix pass\Sample Shelf`) · dead sounds stepping off by themselves (yes or no)
+- **waiting on flah**: closing the other tabs so the project folders can move into `C:\flah plugins` (this session does that move: paths to `C:\flah-team`, `C:\jungle jim` and `C:\generator plugin` change then) · does the galaxy look right · dragging one layer into studio pro: the rest goes quiet but stays, right? · should one-shots also wait for the next beat over layers (now only loops do) · stretch A or B (`Music\stretch test`) · `mix-peaks` clips (`Music\mix pass\Sample Shelf`) · dead sounds stepping off by themselves (yes or no)
 - **traps**: `stretch-swap` and `mix-peaks` are from before the galaxy: merge `main` into them first. one full test run at a time. E: is read only. his tracks never go to openai: the ears (`C:\flah-team\kit\listen`, about $2 of $10 used) only get sounds the app makes from made-up loops
 - **mix pass**: noizyboi, Jungle Jim's and Slimehedron's website still owe results. then flah gets one plain list per project: what changed, which clips to listen to
 
