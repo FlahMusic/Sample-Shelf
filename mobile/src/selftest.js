@@ -86,7 +86,7 @@
     const drumS = sky.stars.find((s) => s.r._drum || drum(s.r));
     sky.stars[0].el.click(); await until(() => jam && jam.t0 != null, 15); if (drumS) drumS.el.click();
     check('two stars play together', await until(() => jam && jam.parts.size === 2 && [...jam.parts.values()].every((p) => p.level > 0.03), 40), jam && [...jam.parts.values()].map((p) => p.rec.name).join(', '));
-    if (drumS) { drumS.el.click(); await sleep(900); check('a tap mutes one', jam.parts.get(drumS.r.id).mute && jam.parts.get(drumS.r.id).level < 0.02); drumS.el.click(); }
+    if (drumS) { drumS.el.click(); const dp = jam.parts.get(drumS.r.id); check('a tap mutes one', dp.mute && await until(() => dp.level < 0.02, 8), dp.mute + ' ' + dp.level.toFixed(3)); drumS.el.click(); }
     await stage('stars', 2500);
     stopJam(); setMode('map'); setAnchor(dot.r); await play(dot.r, { toggle: false });
     await stage('pick', 2500);
