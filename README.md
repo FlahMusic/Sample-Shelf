@@ -166,6 +166,8 @@ any person or ai should be able to carry on from here without asking flah. rules
 dragging loops, stars and layers into studio pro · how the stretch and jam sound · a real mac, android or iphone · iphone's folder picker
 
 ## what we learned
+- the mac branch's 0.9.0 commit really held 0.8.2 (fixed with 0.9.1). after pushing it, check `git show origin/Mac-Sample-Shelf:package.json` and `git diff main origin/Mac-Sample-Shelf -- lib renderer main.js`
+- github sometimes has no mac free and cancels a run before it starts, without results. push again
 - while a file is being deleted, windows answers EPERM to anyone who opens it, not "exists" or "gone". two test runs right after each other tripped on that, and a lock that can't be read isn't a dead one (`turn` in `test/all.js`)
 - fine-tuning a tempo needs about 10 s of sound. on 240 named loops cut at odd lengths, exact hits under 8 s went from 220 to 82 with it, from 10 s on it only helps. the first check used whole named loops, and those never reach that code: check that a test really goes through what changed (2026-12-31)
 - `hear` only reads the first 30 s, so its length isn't the file's length. feeding that to `tempoOf` made nearly every song 128
