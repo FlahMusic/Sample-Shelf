@@ -29,13 +29,17 @@ const run = (name, exe, args, more) => new Promise((done) => {
 // one run at a time: they'd share mobile/www
 const lock = path.join(os.tmpdir(), 'shelf-all.lock');
 async function turn() {
-  for (;;) {
-    try { fs.writeFileSync(lock, String(process.pid), { flag: 'wx' }); break; } catch (e) { if (e.code !== 'EEXIST') throw e; }
-    let alive = true;
-    try { process.kill(+fs.readFileSync(lock, 'utf8') || -1, 0); } catch { alive = false; }
-    if (!alive) fs.rmSync(lock, { force: true }); else await new Promise((ok) => setTimeout(ok, 1000));
+  const free = () => { try { fs.rmSync(lock, { force: true }); } catch { /* windows is still busy with it: the next look gets it */ } };
+  for (let odd = 0; ;) {
+    let who = 0;
+    // windows says EPERM, not EEXIST, while the run before this one is just deleting it
+    try { fs.writeFileSync(lock, String(process.pid), { flag: 'wx' }); break; } catch (e) { if (!['EEXIST', 'EPERM', 'EBUSY'].includes(e.code) || odd > 30) throw e; }
+    try { who = +fs.readFileSync(lock, 'utf8') || 0; } catch { /* gone or busy: look again */ }
+    // no number in it: somebody is just writing or deleting it. still none after 30 looks: a leftover
+    if (who) { odd = 0; try { process.kill(who, 0); } catch { free(); continue; } } else if (++odd === 30) free();
+    await new Promise((ok) => setTimeout(ok, 1000));
   }
-  process.on('exit', () => fs.rmSync(lock, { force: true }));
+  process.on('exit', free);
 }
 (async () => {
   await turn();
