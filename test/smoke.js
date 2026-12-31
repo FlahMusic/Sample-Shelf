@@ -208,9 +208,17 @@ async function run() {
   check('stars keep their distance', await ev('(() => { let m = 9; for (const c of map.cells) for (const a of c.pts) for (const b of c.pts) if (a !== b) m = Math.min(m, Math.hypot(a.cx - b.cx, a.cy - b.cy, a.cz - b.cz)); return m > 0.17; })()'));
   check('it has depth', await ev('(() => { const s = (f) => { const v = map.pts.map(f), m = v.reduce((a, b) => a + b) / v.length; return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length); }; return Math.min(s((p) => p.cx), s((p) => p.cy) * 2, s((p) => p.cz)) > 0.4; })()'));
   // the side panel is open here, so the map is narrower than it was: nothing may be cut off
+  // the shelf file is in use for a moment (a virus scanner): nothing breaks and it's saved a bit later
+  const ren = fs.renameSync, db = P('data', 'shelf.json'), held = Date.now() + 1500; let refused = 0;
+  fs.renameSync = (a, b) => { if (path.resolve(String(b)) === path.resolve(db) && Date.now() < held) { refused++; throw Object.assign(new Error('EPERM: operation not permitted, rename'), { code: 'EPERM' }); } return ren(a, b); };
+  const kept = await ev("window.shelf.setOut({ format: 'wav', depth: 24 })").then(() => true, (e) => e.message);
+  for (let i = 0; i < 40 && !(refused && JSON.parse(fs.readFileSync(db, 'utf8')).out?.depth === 24); i++) await sleep(200);
+  fs.renameSync = ren;
+  check('a locked shelf file gets saved a bit later', kept === true && refused > 5 && JSON.parse(fs.readFileSync(db, 'utf8')).out?.depth === 24, `${kept} ${refused}`);
   // left alone it starts to turn by itself, without a touch first
   const y0 = await ev("(() => { window._a = map.anchor; map.anchor = map.hover = null; touched = 0; setMode('list'); setMode('map'); map.anchor = null; return map.cam.yaw; })()"); await sleep(10500);
-  check('left alone it turns slowly', await ev(`Math.abs(map.cam.yaw - ${y0}) > 0.005`), await ev('JSON.stringify({ yaw: map.cam.yaw, since: performance.now() - touched, still: still.matches, hover: !!map.hover, anchor: !!map.anchor })'));
+  // with "reduce motion" on in the system (github's windows has it) it has to hold still instead
+  check('left alone it turns slowly', await ev(`still.matches ? map.cam.yaw === ${y0} : Math.abs(map.cam.yaw - ${y0}) > 0.005`), await ev('JSON.stringify({ yaw: map.cam.yaw, since: performance.now() - touched, still: still.matches, hover: !!map.hover, anchor: !!map.anchor })'));
   await ev('touchMap(); setAnchor(_a)'); await sleep(1200);
   check('all of it is on screen', await ev('map.anchor && map.cells.every((c) => { const q = proj(c.x, c.y, c.z), R = (pxScale * c.R) / q[2]; return q[0] - R > -4 && q[0] + R < VW + 4 && q[1] > 0 && q[1] < VH; })'), await ev('VW + " x " + VH'));
   await shot('map');
@@ -291,8 +299,10 @@ async function run() {
   // a muted one stays too, and the dice still plays with layers going
   await ev("mutePart([...jam.parts.keys()][0], true); skyAround(_b)"); await sleep(600);
   check('a muted layer stays when the sky changes', await ev('jam && jam.parts.size === 2 && partsOf(jam).filter((p) => p.mute).length === 1'), await ev(STUCK));
-  await ev('playRandom()'); const r1 = await until('live && live.rec === sky.a', 15); await ev('playRandom()');
+  await ev('state.filt.oneshot = false; refilter(); playRandom()'); const r1 = await until('live && live.rec === sky.a', 15); await ev('playRandom()');
   check('every roll of the dice plays', r1 && await until('live && live.rec === sky.a && state.playingId === sky.a.id', 15) && await ev('jam.parts.size === 2'), await ev(STUCK));
+  await ev('state.filt.oneshot = true; refilter()');
+  check('the dice skips broken and missing files', await ev("(() => { const was = state.view, real = play, got = []; stop(); play = async (r) => { got.push(r.name); }; state.view = [{ ...was[0], id: 'x1', name: 'broken', error: 'x' }, { ...was[0], id: 'x2', name: 'gone', _gone: true }, was[1]]; const m = state.mode; state.mode = 'list'; for (let i = 0; i < 40; i++) playRandom(); state.mode = m; state.view = was; play = real; refilter(); return got.length === 40 && got.every((n) => n === was[1].name); })()"));
   await key('Escape'); await key('Escape');
   check('and it all stops', await ev('!jam && !live'));
   await ev("$('#jamBtn').click()");

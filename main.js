@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const { wavPeaks, parseWav } = require('./lib/peaks');
 const { change, keep, edited } = require('./lib/patch');
 const { wavBytes } = require('./lib/decode');
+const { swap, isLocked } = require('./lib/swap');
 const { VERSION: ANA, MODEL } = require('./lib/clap');
 const { MODEL: BEATS } = require('./lib/beats');
 const { VERSION: TEMPO } = require('./lib/tempo');
@@ -98,14 +99,18 @@ function rereadBpm() {
     else { r.bpm = null; r.bpmSrc = null; r.redetect = true; }
   }
 }
-let lastSave = Date.now();
+let lastSave = Date.now(), quitting = false;
 function save(now) {
   clearTimeout(saveTimer);
-  const write = () => {
+  const write = (again = 0) => {
     lastSave = Date.now();
     const tmp = DB_FILE + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(db));
-    fs.renameSync(tmp, DB_FILE);
+    // still in use after a moment (a virus scanner reading it): the old one is fine, it goes again in 2 s
+    try { swap(tmp, DB_FILE); } catch (err) {
+      if (!isLocked(err) || quitting || again > 20) throw err;
+      clearTimeout(saveTimer); saveTimer = setTimeout(write, 2000, again + 1);
+    }
   };
   // during a long scan records never stop coming, so also write at least every 30s
   if (now || Date.now() - lastSave > 30000) write(); else saveTimer = setTimeout(write, 1500);
@@ -231,7 +236,7 @@ ipcMain.handle('set-out', (_e, o) => {
 });
 ipcMain.handle('open-lib', () => { fs.mkdirSync(libOf(), { recursive: true }); shell.openPath(libOf()); return true; });
 ipcMain.handle('open-folder', (_e, p) => (db.roots.includes(p) ? shell.openPath(p) : false));
-ipcMain.handle('set-prefs', (_e, prefs) => { db.prefs = { ...db.prefs, ...prefs }; fs.writeFileSync(PREFS_FILE + '.tmp', JSON.stringify(db.prefs)); fs.renameSync(PREFS_FILE + '.tmp', PREFS_FILE); return db.prefs; });
+ipcMain.handle('set-prefs', (_e, prefs) => { db.prefs = { ...db.prefs, ...prefs }; fs.writeFileSync(PREFS_FILE + '.tmp', JSON.stringify(db.prefs)); swap(PREFS_FILE + '.tmp', PREFS_FILE); return db.prefs; });
 
 ipcMain.handle('add-root', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'add a folder to scan', properties: ['openDirectory', 'multiSelections'] });
@@ -339,7 +344,7 @@ async function download(m, onPct) {
     }
     await new Promise((r, j) => out.end((e) => (e ? j(e) : r())));
     if (hash.digest('hex') !== m.sha256) throw new Error('download came out wrong');
-    fs.renameSync(part, fileOf(m));
+    swap(part, fileOf(m));
     return null;
   } catch (err) {
     fs.rmSync(part, { force: true });
@@ -760,7 +765,7 @@ function writeProcessed({ id, sig, label, rate, chans }) {
   for (let i = 0; i < frames; i++) for (let c = 0; c < ch; c++) data[i * ch + c] = chans[c][i];
   fs.mkdirSync(path.dirname(f), { recursive: true });
   fs.writeFileSync(f + '.tmp', floatWav(rate, ch, data));
-  fs.renameSync(f + '.tmp', f);
+  swap(f + '.tmp', f);
   return f;
 }
 
@@ -822,5 +827,6 @@ app.on('window-all-closed', () => app.quit());
 app.on('before-quit', (e) => {
   // windows ends the worker with the app, so a convert gets to clear its half files first (5 seconds at most)
   if (converter && converter.step === 'convert') { e.preventDefault(); converter.ended.then(() => app.quit()); converter.stopped(); return; }
+  quitting = true;
   stopTempo(); for (const w of renderers) w.th.terminate(); if (worker) worker.terminate(); if (converter) converter.stopped(); if (mapper) mapper.terminate(); if (setupMapper) setupMapper.terminate(); save(true);
 });

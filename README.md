@@ -165,6 +165,7 @@ any person or ai should be able to carry on from here without asking flah. rules
 dragging loops, stars and layers into studio pro · how the stretch and jam sound · a real mac, android or iphone · iphone's folder picker
 
 ## what we learned
+- windows can lock a file right after it's written (virus scanner, indexer), then renaming it fails. use `swap` in `lib/swap.js` for that, never a bare rename
 - the tests never layered a loop while it was already playing, so it played twice and nobody noticed. test the way it gets used: listen first, then layer
 - the layers box covered stars in 23 of 25 full skies. its corner stays free now
 - one test run on 2026-12-30 had three checks waiting on a render for 25 to 40 s, in two windows at once. never came back in 6 runs after, also not with four at once. a render takes 0.6 s, 2.8 s with every core swamped, and the pc didn't sleep. cause unknown. found while looking: a render dropped from the queue made its layer vanish, now it's asked for again. if it happens again the check prints what it's waiting for
@@ -180,7 +181,7 @@ dragging loops, stars and layers into studio pro · how the stretch and jam soun
 
 ## changelog
 newest first, each line says which ai made it from 0.9.0 on (before that: claude). every round up to 0.5.0 in detail: `docs/handoff.md`
-- 0.9.0 (2026-12-30, claude): the map is a 3d galaxy again with glowing stars, over a nebula instead of the grass. layers replace hold and the old jam: drag loops in, × out. type, key and bpm each got a button, drums got their own filter, the dice sits next to the search. short settings, five keys. an intro of three tips you can skip. every sound starts at its beginning, also with the bpm lock on. dragging a layer into the daw keeps the others (quiet, a click brings them back)
+- 0.9.0 (2026-12-30, claude): the map is a 3d galaxy again with glowing stars, over a nebula instead of the grass. layers replace hold and the old jam: drag loops in, × out. type, key and bpm each got a button, drums got their own filter, the dice sits next to the search. short settings, five keys. an intro of three tips you can skip. every sound starts at its beginning, also with the bpm lock on. dragging a layer into the daw keeps the others (quiet, a click brings them back). a virus scanner holding the shelf file for a moment no longer stops a scan
 - 0.8.2 (2026-12-30): convert always leaves 1 gb free on the drive, and stopping it or closing the app halfway leaves no half files behind. a wav with broken samples in it (a crashed plugin) no longer kills the whole stretched loop or plays them. file names like `KickDrum`, `ClosedHH`, `808 Kick`, `Synth Bass` and `Loop_128_BPM` get read right (393 sounds on flah's shelf), and "I Am ..." isn't A minor anymore
 - 0.8.1 (2026-12-29): our own small ffmpeg for windows and mac. same sound, a smaller app
 - 2026-12-29: one command for all tests (`node test/all.js`), a test gate, a spec skill and a reviewer for claude. no change in the app

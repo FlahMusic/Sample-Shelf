@@ -625,9 +625,10 @@ $('#even').addEventListener('change', (e) => {
 
 // ---------- random: play one from what's shown ----------
 function playRandom() {
-  if (!state.view.length) return;
-  const i = Math.floor(Math.random() * state.view.length);
-  const r = state.view[i];
+  const l = [];
+  state.view.forEach((r, i) => { if (r.wav && !r.error && !r._gone) l.push(i); }); // a broken or missing one would be silence
+  if (!l.length) return;
+  const i = l[Math.floor(Math.random() * l.length)], r = state.view[i];
   select(i);
   if (state.mode === 'map') { map.anchor = r; map.step = -1; centerOn(r); relist(); }
   else if (state.mode === 'stars') skyAround(r); // it plays by itself there too: a click on its star layers it
