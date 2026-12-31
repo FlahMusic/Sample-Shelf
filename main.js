@@ -370,7 +370,7 @@ function tempoJobs() {
   for (const r of Object.values(db.files)) {
     if (r.error || !r.wav || !stale(r) || !guessedTempo(r) || r.acidOneShot || r.kindUser === 'oneshot' || !(r.duration >= 2)) continue;
     const said = statedKind(r);
-    if (said === 'oneshot') continue;
+    if (said === 'oneshot' || !fs.existsSync(r.wav)) continue;
     jobs.push({ id: r.id, wav: r.wav, duration: r.duration, phrase: said !== 'loop' && r.kindUser !== 'loop', rec: { name: r.name, folder: r.folder, ext: r.ext, duration: r.duration, bpm: r.bpm, bpmSrc: r.bpmSrc, acidOneShot: r.acidOneShot, kindUser: r.kindUser, key: r.key, scale: r.scale, keySrc: r.keySrc } });
   }
   return jobs;

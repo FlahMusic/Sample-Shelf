@@ -117,23 +117,24 @@ every push gets built and tested on github (the actions tab), the apps are there
 # for whoever works on this next
 any person or ai should be able to carry on from here without asking flah. rules and the code map are in `CLAUDE.md`. keep this current after every change.
 
-## where it stands (2026-12-30)
-- `main` and the installer in `dist` = 0.9.0. nothing half done on it
+## where it stands (2026-12-31)
+- `main` and the installer in `dist` = 0.9.1. nothing half done on it
+- 0.9.1 is: better tempos for songs
 - 0.9.0 is: the galaxy, layers, short settings, three filter buttons, the intro. spec: `docs/specs/galaxy.md`
 - three pages: **list**, **galaxy** (3d, clusters of glowing stars), **stars** (constellations round one sound). one search box with **type / key / bpm** and a dice. player with bpm lock, key lock, transpose, jam and layer. the **layers** box floats over the page. **convert** and the cog top right
 - a frame of the galaxy takes 13 ms with flah's 28,000 sounds on the built-in graphics chip (it was 49 before tiny stars got a cheap version), up to 27 deep inside it
 
 ## where I stopped
-2026-12-30, claude, branch `main`.
-- **done**: 0.9.0 is out: the galaxy, layers, filters, intro, and the eleven bugs the `reviewer` agent found in it, each with a test where one can run here
-- **next step**: branch `song-tempo` (the game plan below): bring it up to date with `main`, test, release
+2026-12-31, claude, branch `main`.
+- **done**: 0.9.1 is out: `song-tempo` is merged, after finding that it made short sounds worse (see "what we learned")
+- **next step**: key, notes and tempo without essentia (game plan 1), on its own branch, starting with a spec. it doesn't need his answers
 - **waiting on flah**: does the galaxy look right · dragging one layer into studio pro: the rest goes quiet but stays, right? · should one-shots also wait for the next beat over layers (now only loops do) · stretch A or B (`Music\stretch test`) · `mix-peaks` clips (`Music\mix pass\Sample Shelf`) · dead sounds stepping off by themselves (yes or no)
-- **traps**: `song-tempo`, `stretch-swap` and `mix-peaks` are from before the galaxy, `song-tempo` first. one full test run at a time. E: is read only. his tracks never go to openai: the ears (`C:\flah-team\kit\listen`, about $2 of $10 used) only get sounds the app makes from made-up loops
+- **traps**: `stretch-swap` and `mix-peaks` are from before the galaxy: merge `main` into them first. one full test run at a time. E: is read only. his tracks never go to openai: the ears (`C:\flah-team\kit\listen`, about $2 of $10 used) only get sounds the app makes from made-up loops
 - **mix pass**: noizyboi, Jungle Jim's and Slimehedron's website still owe results. then flah gets one plain list per project: what changed, which clips to listen to
 
 ## game plan, in this order
 1. replace the parts that don't allow a closed app, each on its own branch. ffmpeg is done (0.8.1). the stretch is finished on branch `stretch-swap` and waits for flah's ears (clips in `Music\stretch test`, A now, B new). then key, notes and tempo. the list is under "License sweep" on the team board
-   the next version also gets branch `song-tempo` (tempo of songs, 21 of 33 right instead of 12, loops the same) and, if flah picks it by ear, `mix-peaks` (convert turns down mp3s louder than full scale, clips in `Music\mix pass\Sample Shelf`). `mix-peaks` is only on his pc until he picks
+   the next version also gets, if flah picks it by ear, branch `mix-peaks` (convert turns down mp3s louder than full scale, clips in `Music\mix pass\Sample Shelf`). `mix-peaks` is only on his pc until he picks
 2. dead sounds step off the shelf by themselves (needs his yes)
 3. a vst3 (idea, needs his yes): start with a bare test plugin that reads the bpm, plays a sound and drags one wav into studio pro
 
@@ -165,6 +166,9 @@ any person or ai should be able to carry on from here without asking flah. rules
 dragging loops, stars and layers into studio pro · how the stretch and jam sound · a real mac, android or iphone · iphone's folder picker
 
 ## what we learned
+- fine-tuning a tempo needs about 10 s of sound. on 240 named loops cut at odd lengths, exact hits under 8 s went from 220 to 82 with it, from 10 s on it only helps. the first check used whole named loops, and those never reach that code: check that a test really goes through what changed (2026-12-31)
+- `hear` only reads the first 30 s, so its length isn't the file's length. feeding that to `tempoOf` made nearly every song 128
+- a file that isn't there must never be marked as measured: with a drive unplugged its old numbers would stay for good
 - windows can lock a file right after it's written (virus scanner, indexer), then renaming it fails. use `swap` in `lib/swap.js` for that, never a bare rename
 - the tests never layered a loop while it was already playing, so it played twice and nobody noticed. test the way it gets used: listen first, then layer
 - the layers box covered stars in 23 of 25 full skies. its corner stays free now
@@ -181,6 +185,7 @@ dragging loops, stars and layers into studio pro · how the stretch and jam soun
 
 ## changelog
 newest first, each line says which ai made it from 0.9.0 on (before that: claude). every round up to 0.5.0 in detail: `docs/handoff.md`
+- 0.9.1 (2026-12-31, claude): songs and long loops get a better tempo: 24 of 41 of flah's songs right, was 13. short sounds stay the same. the ones on the shelf that were off get heard again by themselves (95 on flah's, half a minute). a sound on an unplugged drive waits for its turn instead of being skipped for good
 - 0.9.0 (2026-12-30, claude): the map is a 3d galaxy again with glowing stars, over a nebula instead of the grass. layers replace hold and the old jam: drag loops in, × out. type, key and bpm each got a button, drums got their own filter, the dice sits next to the search. short settings, five keys. an intro of three tips you can skip. every sound starts at its beginning, also with the bpm lock on. dragging a layer into the daw keeps the others (quiet, a click brings them back). a virus scanner holding the shelf file for a moment no longer stops a scan
 - 0.8.2 (2026-12-30): convert always leaves 1 gb free on the drive, and stopping it or closing the app halfway leaves no half files behind. a wav with broken samples in it (a crashed plugin) no longer kills the whole stretched loop or plays them. file names like `KickDrum`, `ClosedHH`, `808 Kick`, `Synth Bass` and `Loop_128_BPM` get read right (393 sounds on flah's shelf), and "I Am ..." isn't A minor anymore
 - 0.8.1 (2026-12-29): our own small ffmpeg for windows and mac. same sound, a smaller app

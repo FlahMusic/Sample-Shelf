@@ -26,6 +26,21 @@ check('short sounds keep the tempo the model hears', short.every((x) => x === 12
 // what's on the shelf already: only long guesses on a whole step get heard again, not all 17,000
 const was = (bpm, duration, tempo = 'bt3') => stale({ bpm, duration, tempo });
 check('old long guesses on a whole step get heard again', was(142.9, 200) && was(136.4, 200) && was(71.4, 60));
+check('10 s is where it starts', was(142.9, 10) && !was(142.9, 9.99));
 check('the rest is left alone', !was(142.9, 5) && !was(141.3, 200) && !was(null, 200) && !was(142.9, 200, 'bt4'));
 check('never measured or older gets heard', was(null, 5, null) && was(120, 5, 'bt2'));
-process.exitCode = bad ? 1 : 0;
+// a sound on a drive that isn't plugged in must not count as heard, or its wrong tempo stays for good
+const fs = require('fs'), os = require('os'), path = require('path');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shelf-tempo-')), broken = path.join(dir, 'broken.wav');
+fs.writeFileSync(broken, 'not a sound');
+const job = (id, wav) => ({ id, wav, duration: 200, phrase: false, rec: { name: 'x.wav', folder: '', duration: 200 } });
+const w = require('child_process').fork(path.join(__dirname, '../lib/worker.js'), { windowsHide: true, silent: true }), got = {};
+const over = (why) => {
+  clearTimeout(late); w.kill(); fs.rmSync(dir, { recursive: true, force: true });
+  check('a missing file stays unmarked', !!got.gone && !got.gone.tempo, why);
+  check("a broken file is marked, so it isn't tried at every start", !!got.broken && !!got.broken.tempo && !!got.broken.tempoError);
+  process.exitCode = bad ? 1 : 0;
+};
+const late = setTimeout(over, 30000, 'no answer');
+w.on('message', (m) => { if (m.type === 'patch') got[m.id] = m.patch; else if (m.type === 'done' || m.type === 'fatal') over(m.error); });
+w.send({ type: 'tempo', jobs: [job('gone', path.join(dir, 'gone.wav')), job('broken', broken)], beats: 'none' });
