@@ -118,7 +118,7 @@ every push gets built and tested on github (the actions tab), the apps are there
 any person or ai should be able to carry on from here without asking flah. rules and the code map are in `CLAUDE.md`. keep this current after every change.
 
 ## where it stands (2027-01-01)
-- `main` = 0.9.1. 0.9.2 is finished on branch `updates-0.9.2` and not merged yet, see below. `dist` holds both installers
+- `main` and the installer in `dist` = 0.9.2. nothing half done on it
 - 0.9.2 is: electron and package updates, nothing else changed
 - 0.9.1 is: better tempos for songs
 - 0.9.0 is: the galaxy, layers, short settings, three filter buttons, the intro. spec: `docs/specs/galaxy.md`
@@ -126,10 +126,9 @@ any person or ai should be able to carry on from here without asking flah. rules
 - a frame of the galaxy takes 13 ms with flah's 28,000 sounds on the built-in graphics chip (it was 49 before tiny stars got a cheap version), up to 27 deep inside it
 
 ## where I stopped
-2027-01-01, claude, branch `updates-0.9.2`.
-- **not merged yet**: 0.9.2 (electron and package updates, no app code changed). it passed every test here at 14:40 and on github's windows, mac and android. after that the full run failed twice on this pc while a game and two other sessions' builds were using it (see "what we learned"). left to do: look at `results-ios` for 5af13ca, one full `node test/all.js` on a quiet pc, then merge, push, `node sync-mac.js`, push the mac branch, delete the 0.9.1 installer and the try branches, and change these lines
-- **done**: the spec for our own key, note and onset finder is written: `docs/specs/own-ears.md`
-- **next step**: merge 0.9.2, then in a clean session, `build docs/specs/own-ears.md` (game plan 1), on its own branch. measure essentia on his named sounds first, that's the bar. it doesn't need his answers
+2027-01-01, claude, branch `main`.
+- **done**: 0.9.2 is out (updates): all tests good here, on github's windows, mac, android and iphone. the spec for our own key, note and onset finder is written: `docs/specs/own-ears.md`
+- **next step**: in a clean session, `build docs/specs/own-ears.md` (game plan 1), on its own branch. measure essentia on his named sounds first, that's the bar. it doesn't need his answers
 - **waiting on flah**: closing the other tabs so the project folders can move into `C:\flah plugins` (this session does that move: paths to `C:\flah-team`, `C:\jungle jim` and `C:\generator plugin` change then) · does the galaxy look right · dragging one layer into studio pro: the rest goes quiet but stays, right? · should one-shots also wait for the next beat over layers (now only loops do) · stretch A or B (`Music\stretch test`) · `mix-peaks` clips (`Music\mix pass\Sample Shelf`) · dead sounds stepping off by themselves (yes or no)
 - **traps**: `stretch-swap` and `mix-peaks` are from before the galaxy: merge `main` into them first. one full test run at a time. E: is read only. his tracks never go to openai: the ears (`C:\flah-team\kit\listen`, about $2 of $10 used) only get sounds the app makes from made-up loops
 - **mix pass**: noizyboi, Jungle Jim's and Slimehedron's website still owe results. then flah gets one plain list per project: what changed, which clips to listen to
@@ -169,7 +168,7 @@ any person or ai should be able to carry on from here without asking flah. rules
 dragging loops, stars and layers into studio pro · how the stretch and jam sound · a real mac, android or iphone · iphone's folder picker
 
 ## what we learned
-- look for a running game before testing (2027-01-01). with path of exile 2 open a render takes 1.7 s instead of 0.6, and three test windows next to it had layers waiting 25 s for one and failing 3 checks. the same part alone, game still on: all 31 good. it looks like the unexplained waiting of 2026-12-30 below, but why it gets that long isn't known. the same crowding pushed the galaxy layout from 0.2 s over its 1.5 s limit. so: no build or other tests while the full run or the gate is going. 15 minutes later, with the game holding the graphics card at 100%, a rust build and another project's tests going, a scan of 36 sounds took over 290 s and 14 checks failed on time. ruled out: the update itself (same code: all good in 2 minutes before the crowd, and on github)
+- look for a running game before testing (2027-01-01). with path of exile 2 open a render takes 1.7 s instead of 0.6, and three test windows next to it had layers waiting 25 s for one and failing 3 checks. the same part alone, game still on: all 31 good. it looks like the unexplained waiting of 2026-12-30 below, but why it gets that long isn't known. the same crowding pushed the galaxy layout from 0.2 s over its 1.5 s limit. so: no build or other tests while the full run or the gate is going. 15 minutes later, with the game holding the graphics card at 100%, a rust build and another project's tests going, a scan of 36 sounds took over 290 s and 14 checks failed on time. ruled out: the update itself (same code: all good in 2 minutes before the crowd, on github, and again in 164 s at 15:38). in one of those runs "the app closes halfway" in `test/convert.js` hung, never again after: if it hangs on a quiet pc it's a real bug
 - the mac branch's 0.9.0 commit really held 0.8.2 (fixed with 0.9.1). after pushing it, check `git show origin/Mac-Sample-Shelf:package.json` and `git diff main origin/Mac-Sample-Shelf -- lib renderer main.js`
 - github sometimes has no mac free and cancels a run before it starts, without results. push again
 - while a file is being deleted, windows answers EPERM to anyone who opens it, not "exists" or "gone". two test runs right after each other tripped on that, and a lock that can't be read isn't a dead one (`turn` in `test/all.js`)
