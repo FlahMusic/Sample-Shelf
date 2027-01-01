@@ -1,0 +1,34 @@
+ok    opens · 412 x 842
+ok    starts by asking for a folder
+ok    scan finds every sound · 37 in 17 s · 
+ok    a broken file is only marked
+ok    mp3 and flac · 0.90, 0.90
+ok    loop tempos · 10
+ok    rows show
+ok    everything measured is on the map · kick 5, snare 5, hat 5, perc 5, keys 12, bass 5
+ok    tapping a cluster goes in
+ok    tapping a star picks it · kick 3.wav
+ok    and plays it · running
+ok    live stretcher
+ok    similar finds its own kind · kick 2.wav, kick 4.wav, kick 5.wav, kick 1.wav
+ok    two loops layered · [100,["synth loop 100bpm Em.wav","drum loop 110bpm.wav"]]
+ok    jam · drum loop 95bpm.wav 0.50, synth loop 100bpm Em.wav 0.36
+ok    the layers fit · 0
+ok    stars · {"n":6,"lap":false,"out":false,"w":396.19049072265625,"h":520.7857055664062}
+ok    two stars play together · synth loop 105bpm Fm.wav, drum loop 105bpm.wav
+ok    a tap mutes one · true 0.010
+ok    stretch makes the right length · 4.80 s to 3.84 s
+ok    the shelf is saved · 38
+ok    nothing hangs off the screen
+ok    a frame is quick · 0.6 ms
+ok    no errors on the page
+all good
+
+ok    real app asks for a folder
+ok    a folder from android's own picker · /pack
+ok    scans it where it is · 38 in, 1 broken
+ok    still there after a restart · 38
+ok    closed early, the map still gets finished
+ok    plays from the folder after a restart
+ok    and it isn't silent · 0.4095563590526581
+ok    share opens the share sheet · topResumedActivity=ActivityRecord{a8a7a2b u0 com.android.intentresolver/.ChooserActivityLauncher t9}
