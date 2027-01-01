@@ -38,6 +38,7 @@ electron app (windows 11) that scans flah's sample folders where they are (never
 - **test gate**: `.claude/hooks/test-gate.js` runs the tests whenever you finish, and sends you back while they fail. never weaken a test or the gate to get through
 - **two misses, then restart**: if the same fix fails twice, stop. write what you learned in the README under "what we learned" (what was tried, what really happens, what's ruled out), then have Flah start a fresh session with a better prompt that you write for them
 - **fresh eyes**: before a change counts as done, hand the `reviewer` agent the spec, a file with the diff and the test output. fix what it finds
+- **while a game runs** (Flah, 2027-01-01): tests may run, don't wait for the game. only hold off on heavy work that would make the pc lag: graphics card work like renders, gpu tests and big video jobs. do that once the game is closed
 - the gate runs `node test/all.js`: both app halves + the phone app, about a minute. after an edit run it yourself, don't wait for the gate
 
 ## mac copy
