@@ -168,6 +168,7 @@ any person or ai should be able to carry on from here without asking flah. rules
 dragging loops, stars and layers into studio pro · how the stretch and jam sound · a real mac, android or iphone · iphone's folder picker
 
 ## what we learned
+- look for a running game before testing (2027-01-01). with path of exile 2 open a render takes 1.7 s instead of 0.6, and three test windows next to it had layers waiting 25 s for one and failing 3 checks. the same part alone, game still on: all 31 good. it looks like the unexplained waiting of 2026-12-30 below, but why it gets that long isn't known. the same crowding pushed the galaxy layout from 0.2 s over its 1.5 s limit. so: no build or other tests while the full run or the gate is going
 - the mac branch's 0.9.0 commit really held 0.8.2 (fixed with 0.9.1). after pushing it, check `git show origin/Mac-Sample-Shelf:package.json` and `git diff main origin/Mac-Sample-Shelf -- lib renderer main.js`
 - github sometimes has no mac free and cancels a run before it starts, without results. push again
 - while a file is being deleted, windows answers EPERM to anyone who opens it, not "exists" or "gone". two test runs right after each other tripped on that, and a lock that can't be read isn't a dead one (`turn` in `test/all.js`)
