@@ -1,0 +1,25 @@
+ok    opens · 402 x 874
+ok    starts by asking for a folder
+ok    scan finds every sound · 37 in 6 s · 
+ok    a broken file is only marked
+ok    mp3 and flac · 0.90, 0.94
+ok    loop tempos · 10
+ok    rows show
+ok    everything measured is on the map · kick 5, snare 5, hat 5, perc 5, keys 12, bass 5
+ok    tapping a cluster goes in
+ok    tapping a star picks it · kick 3.wav
+ok    and plays it · running
+ok    live stretcher
+ok    similar finds its own kind · kick 2.wav, kick 4.wav, kick 5.wav, kick 1.wav
+ok    two loops layered · [100,["synth loop 100bpm Em.wav","drum loop 110bpm.wav"]]
+ok    jam · drum loop 95bpm.wav 0.76, synth loop 100bpm Em.wav 0.39
+ok    the layers fit · 0
+ok    stars · {"n":6,"lap":false,"out":false,"w":386,"h":457}
+ok    two stars play together · synth loop 105bpm Fm.wav, drum loop 105bpm.wav
+ok    a tap mutes one · true 0.017
+ok    stretch makes the right length · 4.80 s to 3.84 s
+ok    the shelf is saved · 38
+ok    nothing hangs off the screen
+ok    a frame is quick · 1.0 ms
+ok    no errors on the page
+all good

@@ -1,0 +1,62 @@
+2027-01-01 20:40:06.800 App[22714:66740] DiskCookieStorage changing policy from 2 to 0, cookie file: file:///Users/runner/Library/Developer/CoreSimulator/Devices/8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F/data/Containers/Data/Application/764829D4-1D48-4241-BA5C-5FCD38FA1A73/Library/Cookies/com.flahmusic.sampleshelf.binarycookies
+⚡️  Loading app at capacitor://localhost...
+⚡️  WebView loaded
+⚡️  [log] - ok    opens · 402 x 874
+⚡️  WebView loaded
+⚡️  [log] - ok    starts by asking for a folder
+⚡️  [log] - STAGE start
+⚡️  [log] - NOW 5 s opening · 0 heard, scanning false, map null
+⚡️  [log] - NOW 10 s opening · 0 heard, scanning false, map null
+⚡️  [log] - NOW 15 s opening · 0 heard, scanning false, map null
+⚡️  [log] - NOW 20 s scanning · 15 heard, scanning true, map null
+⚡️  [log] - ok    scan finds every sound · 37 in 6 s · 
+⚡️  [log] - ok    a broken file is only marked
+⚡️  [log] - ok    mp3 and flac · 0.90, 0.94
+⚡️  [log] - ok    loop tempos · 10
+⚡️  [log] - STAGE list
+⚡️  [log] - NOW 25 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - NOW 30 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - NOW 35 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - ok    rows show
+⚡️  [log] - STAGE map
+⚡️  [log] - NOW 40 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - NOW 45 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - NOW 50 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - ok    everything measured is on the map · kick 5, snare 5, hat 5, perc 5, keys 12, bass 5
+⚡️  [log] - NOW 55 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - ok    tapping a cluster goes in
+⚡️  [log] - ok    tapping a star picks it · kick 3.wav
+⚡️  [log] - ok    and plays it · running
+⚡️  [log] - ok    live stretcher
+⚡️  [log] - ok    similar finds its own kind · kick 2.wav, kick 4.wav, kick 5.wav, kick 1.wav
+⚡️  [log] - ok    two loops layered · [100,["synth loop 100bpm Em.wav","drum loop 110bpm.wav"]]
+⚡️  [log] - NOW 60 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - ok    jam · drum loop 95bpm.wav 0.76, synth loop 100bpm Em.wav 0.39
+⚡️  [log] - ok    the layers fit · 0
+⚡️  [log] - STAGE jam
+⚡️  [log] - NOW 65 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - NOW 70 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - NOW 75 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - ok    stars · {"n":6,"lap":false,"out":false,"w":386,"h":457}
+⚡️  [log] - NOW 80 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - ok    two stars play together · synth loop 105bpm Fm.wav, drum loop 105bpm.wav
+⚡️  [log] - ok    a tap mutes one · true 0.017
+⚡️  [log] - STAGE stars
+⚡️  [log] - NOW 85 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - NOW 90 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - NOW 95 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - STAGE pick
+⚡️  [log] - NOW 100 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - NOW 105 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - NOW 110 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - ok    stretch makes the right length · 4.80 s to 3.84 s
+⚡️  [log] - ok    the shelf is saved · 38
+⚡️  [log] - ok    nothing hangs off the screen
+⚡️  [log] - ok    a frame is quick · 1.0 ms
+⚡️  [log] - STAGE settings
+⚡️  [log] - NOW 115 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - NOW 120 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - NOW 125 s scanning · 38 heard, scanning false, map null
+⚡️  [log] - ok    no errors on the page
+⚡️  [log] - SELFTEST {"agent":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148","secs":128,"bad":0,"results":[{"name":"opens","ok":true,"more":"402 x 874"},{"name":"starts by asking for a folder","ok":true,"more":""},{"name":"scan finds every sound","ok":true,"more":"37 in 6 s · "},{"name":"a broken file is only marked","ok":true,"more":""},{"name":"mp3 and flac","ok":true,"more":"0.90, 0.94"},{"name":"loop tempos","ok":true,"more":"1
+⚡️  [log] - STAGE done
