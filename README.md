@@ -117,24 +117,24 @@ every push gets built and tested on github (the actions tab), the apps are there
 # for whoever works on this next
 any person or ai should be able to carry on from here without asking flah. rules and the code map are in `CLAUDE.md`. keep this current after every change.
 
-## where it stands (2026-12-31)
-- `main` and the installer in `dist` = 0.9.1. nothing half done on it
+## where it stands (2027-01-01)
+- `main` and the installer in `dist` = 0.9.2. nothing half done on it
+- 0.9.2 is: electron and package updates, nothing else changed
 - 0.9.1 is: better tempos for songs
 - 0.9.0 is: the galaxy, layers, short settings, three filter buttons, the intro. spec: `docs/specs/galaxy.md`
 - three pages: **list**, **galaxy** (3d, clusters of glowing stars), **stars** (constellations round one sound). one search box with **type / key / bpm** and a dice. player with bpm lock, key lock, transpose, jam and layer. the **layers** box floats over the page. **convert** and the cog top right
 - a frame of the galaxy takes 13 ms with flah's 28,000 sounds on the built-in graphics chip (it was 49 before tiny stars got a cheap version), up to 27 deep inside it
 
 ## where I stopped
-2026-12-31, claude, branch `main`.
-- **done**: 0.9.1 is out: `song-tempo` is merged, after finding that it made short sounds worse (see "what we learned")
-- **next step**: game plan 0 (updates), then key, notes and tempo without essentia (game plan 1), on its own branch, starting with a spec. it doesn't need his answers
+2027-01-01, claude, branch `main`.
+- **done**: 0.9.2 is out (updates). the spec for our own key, note and onset finder is written: `docs/specs/own-ears.md`
+- **next step**: in a clean session, `build docs/specs/own-ears.md` (game plan 1), on its own branch. measure essentia on his named sounds first, that's the bar. it doesn't need his answers
 - **waiting on flah**: closing the other tabs so the project folders can move into `C:\flah plugins` (this session does that move: paths to `C:\flah-team`, `C:\jungle jim` and `C:\generator plugin` change then) · does the galaxy look right · dragging one layer into studio pro: the rest goes quiet but stays, right? · should one-shots also wait for the next beat over layers (now only loops do) · stretch A or B (`Music\stretch test`) · `mix-peaks` clips (`Music\mix pass\Sample Shelf`) · dead sounds stepping off by themselves (yes or no)
 - **traps**: `stretch-swap` and `mix-peaks` are from before the galaxy: merge `main` into them first. one full test run at a time. E: is read only. his tracks never go to openai: the ears (`C:\flah-team\kit\listen`, about $2 of $10 used) only get sounds the app makes from made-up loops
 - **mix pass**: noizyboi, Jungle Jim's and Slimehedron's website still owe results. then flah gets one plain list per project: what changed, which clips to listen to
 
 ## game plan, in this order
-0. small one first, own branch: electron 44.9.3 -> newest 44 (44.13.4 on 2026-12-31) and `npm audit fix` (never `--force`), here and in `mobile/`. `semver` is the only package with a known hole that ships, the rest are build tools. then all tests and an installer
-1. replace the parts that don't allow a closed app, each on its own branch. ffmpeg is done (0.8.1). the stretch is finished on branch `stretch-swap` and waits for flah's ears (clips in `Music\stretch test`, A now, B new). then key, notes and tempo. the list is under "License sweep" on the team board
+1. replace the parts that don't allow a closed app, each on its own branch. ffmpeg is done (0.8.1). the stretch is finished on branch `stretch-swap` and waits for flah's ears (clips in `Music\stretch test`, A now, B new). then key, notes and onsets (`docs/specs/own-ears.md`), then the tempo on phones and the backup tempo on the pc, and only then can essentia go. the list is under "License sweep" on the team board
    the next version also gets, if flah picks it by ear, branch `mix-peaks` (convert turns down mp3s louder than full scale, clips in `Music\mix pass\Sample Shelf`). `mix-peaks` is only on his pc until he picks
 2. dead sounds step off the shelf by themselves (needs his yes)
 3. a vst3 (idea, needs his yes): start with a bare test plugin that reads the bpm, plays a sound and drags one wav into studio pro
@@ -157,6 +157,7 @@ any person or ai should be able to carry on from here without asking flah. rules
 - beatboxing search was tried and dropped: it found real kicks 2% of the time
 
 ## known problems
+- `npm audit` still names electron-builder's own tools (`tar`, `minimatch`, and the `semver` inside app-builder-lib). they only run while building and aren't in the app. electron-builder 26 asks for `tar` 7 and the fix is only in 8, so don't force it: look again when electron-builder 27 is out of alpha (2027-01-01)
 - android test screenshots show faint leftovers of the player behind the page while a jam plays. could be the emulator, nobody has checked a real phone
 - phones match similar sounds worse than pc (no sound model there), and drum loops can land under keys
 - about 18% of the sounds without a type in their name get the wrong one; some detected keys are wrong too
@@ -189,6 +190,7 @@ dragging loops, stars and layers into studio pro · how the stretch and jam soun
 
 ## changelog
 newest first, each line says which ai made it from 0.9.0 on (before that: claude). every round up to 0.5.0 in detail: `docs/handoff.md`
+- 0.9.2 (2027-01-01, claude): electron 44.13.4 and security updates (`semver` in the app, the rest in build tools and the phone app's tools). nothing else changed
 - 0.9.1 (2026-12-31, claude): songs and long loops get a better tempo: 24 of 41 of flah's songs right, was 13. short sounds stay the same. the ones on the shelf that were off get heard again by themselves (95 on flah's, half a minute). a sound on an unplugged drive waits for its turn instead of being skipped for good
 - 0.9.0 (2026-12-30, claude): the map is a 3d galaxy again with glowing stars, over a nebula instead of the grass. layers replace hold and the old jam: drag loops in, × out. type, key and bpm each got a button, drums got their own filter, the dice sits next to the search. short settings, five keys. an intro of three tips you can skip. every sound starts at its beginning, also with the bpm lock on. dragging a layer into the daw keeps the others (quiet, a click brings them back). a virus scanner holding the shelf file for a moment no longer stops a scan
 - 0.8.2 (2026-12-30): convert always leaves 1 gb free on the drive, and stopping it or closing the app halfway leaves no half files behind. a wav with broken samples in it (a crashed plugin) no longer kills the whole stretched loop or plays them. file names like `KickDrum`, `ClosedHH`, `808 Kick`, `Synth Bass` and `Loop_128_BPM` get read right (393 sounds on flah's shelf), and "I Am ..." isn't A minor anymore
