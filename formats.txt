@@ -1,0 +1,22 @@
+ok    ffmpeg is the lgpl one
+ok    ffprobe is the lgpl one
+ok    reads .mp3
+ok    reads .flac
+ok    reads .ac3
+ok    reads .m4a
+ok    reads .mp2
+ok    reads .ogg
+ok    reads .opus
+ok    reads .tta
+ok    reads .wma
+ok    reads .wv
+ok    reads 24-bit wav
+ok    reads 32-bit float wav
+ok    reads aiff
+ok    reads flac
+ok    reads caf with an empty packet table
+ok    and when played
+ok    broken samples are silence when stretched
+ok    a broken file says so
+ok    and when measured
+ok    0 hz says it can't be read

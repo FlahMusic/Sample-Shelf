@@ -1,0 +1,13 @@
+ok    1: everything has a place · 1 clusters, R 1.2, H 0.3, 1 ms
+ok    1: stars keep their distance · 9.000
+ok    1: no cluster in another · 0
+ok    40: everything has a place · 15 clusters, R 3.5, H 1.1, 4 ms
+ok    40: stars keep their distance · 0.222
+ok    40: no cluster in another · 0
+ok    28000: everything has a place · 1146 clusters, R 24.7, H 7.4, 190 ms
+ok    28000: stars keep their distance · 0.214
+ok    28000: no cluster in another · 0
+ok    really 3d
+ok    up is bright · 0.87
+ok    out is calm · 0.82
+ok    quick enough · 189 ms

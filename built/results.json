@@ -1,0 +1,461 @@
+{
+ "platform": "darwin arm64",
+ "bad": 0,
+ "results": [
+  {
+   "name": "opens",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "a damaged shelf comes back from its copy",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "scan finds every sound",
+   "ok": true,
+   "more": "36 in 27 s"
+  },
+  {
+   "name": "a broken file is only marked",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "scan writes no audio",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "sounds told apart",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "loop tempos",
+   "ok": true,
+   "more": "10"
+  },
+  {
+   "name": "search",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "arrows start at the first result",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "hidden sounds let go of",
+   "ok": true,
+   "more": "0"
+  },
+  {
+   "name": "back to the last one played",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "the next one is ready",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "clear also clears the search",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "a cell you type in stays",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "and keeps what you typed",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "undo",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "no made-up keys on drum loops",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "a slow file still plays when the last sound ends",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "arrow keys start each sound at its beginning",
+   "ok": true,
+   "more": "[0,0,0,0]"
+  },
+  {
+   "name": "drums, and only their loops",
+   "ok": true,
+   "more": "{\"n\":20,\"ok\":true,\"kinds\":2,\"key\":true,\"says\":\"drums\",\"clear\":true}"
+  },
+  {
+   "name": "and back to everything",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "a bpm range",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "two loops layered",
+   "ok": true,
+   "more": "{\"parts\":[\"drum loop 110bpm.wav 0.53\",\"synth loop 100bpm Em.wav 0.36\"],\"asks\":0,\"wants\":[],\"tune\":null,\"renders\":[\"d3b367a6ea4fed7c|rb3|0.990476| done\",\"9fedbfb859e2308a|rb3|0.945455| done\",\"9fedbfb859e2308a|rb3|0.909091| done\"],\"failed\":[],\"ctx\":\"running\",\"says\":\"undone\"}"
+  },
+  {
+   "name": "a click mutes a layer",
+   "ok": true,
+   "more": "undefined 0.320, true 0.017"
+  },
+  {
+   "name": "layers follow the bpm lock",
+   "ok": true,
+   "more": "{\"parts\":[\"drum loop 110bpm.wav 0.00\",\"synth loop 100bpm Em.wav 0.00\"],\"asks\":0,\"wants\":[],\"tune\":null,\"renders\":[\"d3b367a6ea4fed7c|rb3|0.990476| done\",\"9fedbfb859e2308a|rb3|0.945455| done\",\"9fedbfb859e2308a|rb3|0.909091| done\",\"f54633a397bbca1b|rb3|1.200000| done\",\"9fedbfb859e2308a|rb3|1.090909| done\"],\"failed\":[],\"ctx\":\"running\",\"says\":\"undone\"}"
+  },
+  {
+   "name": "a dropped render is asked for again",
+   "ok": true,
+   "more": "{\"parts\":[\"drum loop 110bpm.wav 0.00\",\"synth loop 100bpm Em.wav 0.00\"],\"asks\":0,\"wants\":[],\"tune\":null,\"renders\":[\"d3b367a6ea4fed7c|rb3|0.990476| done\",\"9fedbfb859e2308a|rb3|0.945455| done\",\"9fedbfb859e2308a|rb3|0.909091| done\",\"f54633a397bbca1b|rb3|1.200000| done\",\"9fedbfb859e2308a|rb3|1.090909| done\",\"9fedbfb859e2308a|rb3|1.018182| done\",\"f54633a397bbca1b|rb3|1.120000| done\"],\"failed\":[],\"ctx\":\"running\",\"says\":\"undone\"}"
+  },
+  {
+   "name": "× takes one out",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "the last one out closes the box",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "the box shows up for a loop on its way",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "dropping a loop layers it",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "letting go elsewhere does nothing",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "a one-shot on its way shows no empty box",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "layering what you hear stops the preview",
+   "ok": true,
+   "more": "{\"parts\":[\"drum loop 110bpm.wav 0.00\",\"synth loop 100bpm Em.wav 0.00\"],\"asks\":0,\"wants\":[],\"tune\":null,\"renders\":[\"d3b367a6ea4fed7c|rb3|0.990476| done\",\"9fedbfb859e2308a|rb3|0.945455| done\",\"9fedbfb859e2308a|rb3|0.909091| done\",\"f54633a397bbca1b|rb3|1.200000| done\",\"9fedbfb859e2308a|rb3|1.090909| done\",\"9fedbfb859e2308a|rb3|1.018182| done\",\"f54633a397bbca1b|rb3|1.120000| done\"],\"failed\":[],\"ctx\":\"running\",\"says\":\"undone\"}"
+  },
+  {
+   "name": "out to the daw: quiet, the layers stay",
+   "ok": true,
+   "more": "{\"parts\":[\"drum loop 110bpm.wav 0.00\",\"synth loop 100bpm Em.wav 0.06\"],\"asks\":0,\"wants\":[],\"tune\":null,\"renders\":[\"d3b367a6ea4fed7c|rb3|0.990476| done\",\"9fedbfb859e2308a|rb3|0.945455| done\",\"9fedbfb859e2308a|rb3|0.909091| done\",\"f54633a397bbca1b|rb3|1.200000| done\",\"9fedbfb859e2308a|rb3|1.090909| done\",\"9fedbfb859e2308a|rb3|1.018182| done\",\"f54633a397bbca1b|rb3|1.120000| done\"],\"failed\":[],\"ctx\":\"running\",\"says\":\"undone\"}"
+  },
+  {
+   "name": "and ▶ brings them back",
+   "ok": true,
+   "more": "{\"parts\":[\"drum loop 110bpm.wav 0.15\",\"synth loop 100bpm Em.wav 0.16\"],\"asks\":0,\"wants\":[],\"tune\":null,\"renders\":[\"d3b367a6ea4fed7c|rb3|0.990476| done\",\"9fedbfb859e2308a|rb3|0.945455| done\",\"9fedbfb859e2308a|rb3|0.909091| done\",\"f54633a397bbca1b|rb3|1.200000| done\",\"9fedbfb859e2308a|rb3|1.090909| done\",\"9fedbfb859e2308a|rb3|1.018182| done\",\"f54633a397bbca1b|rb3|1.120000| done\"],\"failed\":[],\"ctx\":\"running\",\"says\":\"undone\"}"
+  },
+  {
+   "name": "called off, nothing left: the box goes",
+   "ok": true,
+   "more": "no layers: undone"
+  },
+  {
+   "name": "your loop first: jam goes along with it",
+   "ok": true,
+   "more": "{\"parts\":[\"drum loop 100bpm.wav 0.00\",\"synth loop 100bpm Em.wav 0.05\"],\"asks\":0,\"wants\":[],\"tune\":null,\"renders\":[\"d3b367a6ea4fed7c|rb3|0.990476| done\",\"9fedbfb859e2308a|rb3|0.945455| done\",\"9fedbfb859e2308a|rb3|0.909091| done\",\"f54633a397bbca1b|rb3|1.200000| done\",\"9fedbfb859e2308a|rb3|1.090909| done\",\"9fedbfb859e2308a|rb3|1.018182| done\",\"f54633a397bbca1b|rb3|1.120000| done\"],\"failed\":[],\"ctx\":\"running\",\"says\":\"undone\"}"
+  },
+  {
+   "name": "jam again also swaps when some kinds never fit",
+   "ok": true,
+   "more": "[[\"drums\",\"bass\",\"keys\",\"vocal\"],[\"drums\",\"keys\"],[\"bass\",\"vocal\"]]"
+  },
+  {
+   "name": "jam",
+   "ok": true,
+   "more": "{\"bpm\":110,\"key\":{\"root\":\"G\",\"scale\":\"minor\"},\"parts\":[{\"k\":\"drums\",\"n\":\"drum loop 110bpm.wav\",\"beats\":8,\"secs\":4.363625,\"from\":0},{\"k\":\"keys\",\"n\":\"synth loop 110bpm Gm.wav\",\"beats\":8,\"secs\":4.363625,\"from\":4}],\"chips\":2}"
+  },
+  {
+   "name": "jam makes a sound",
+   "ok": true,
+   "more": "drums 0.37, keys 0.30"
+  },
+  {
+   "name": "every jam comes together",
+   "ok": true,
+   "more": "0 of 4 stayed alone"
+  },
+  {
+   "name": "a loop over the layers goes on their beat",
+   "ok": true,
+   "more": "{\"rate\":100,\"off\":2.2898349882893854e-15}"
+  },
+  {
+   "name": "jam again keeps what you put in",
+   "ok": true,
+   "more": "{\"was\":[\"0b01ef0970c5958a\"],\"now\":[\"drum loop 100bpm.wav\",\"synth loop 100bpm Em.wav\"]}"
+  },
+  {
+   "name": "and right as a jam starts",
+   "ok": true,
+   "more": "2.4424906541753444e-15"
+  },
+  {
+   "name": "and it stops",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "everything measured is on the map",
+   "ok": true,
+   "more": "kick 5, snare 5, hat 5, perc 5, keys 10, bass 5"
+  },
+  {
+   "name": "stars keep their distance",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "it has depth",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "a locked shelf file gets saved a bit later",
+   "ok": true,
+   "more": "true 7"
+  },
+  {
+   "name": "left alone it turns slowly",
+   "ok": true,
+   "more": "{\"yaw\":0,\"since\":10508.299999999988,\"still\":true,\"hover\":false,\"anchor\":false}"
+  },
+  {
+   "name": "all of it is on screen",
+   "ok": true,
+   "more": "883 x 712"
+  },
+  {
+   "name": "clicking a cluster goes in",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "clicking a star picks it",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "and plays it",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "similar finds its own kind",
+   "ok": true,
+   "more": "kick 3.wav, kick 1.wav, kick 2.wav, kick 5.wav, bass G.wav"
+  },
+  {
+   "name": "a pitched sound isn't like a drum",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "dragging turns the galaxy",
+   "ok": true,
+   "more": "[{\"yaw\":0,\"pitch\":0.56,\"dist\":1.2582003188930964},{\"yaw\":-0.72,\"pitch\":0.8000000000000002,\"dist\":1.2582003188930964}]"
+  },
+  {
+   "name": "and it holds still after",
+   "ok": true,
+   "more": "{\"d\":0,\"since\":788.0999999999767,\"drag\":false,\"anim\":false,\"glide\":false}"
+  },
+  {
+   "name": "the map survives a graphics reset",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "clicking space lets go",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "recentre",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "matches",
+   "ok": true,
+   "more": "drum loop 110bpm.wav, drum loop 105bpm.wav, synth loop 105bpm Fm.wav"
+  },
+  {
+   "name": "stars: what goes with a loop, lined up in figures",
+   "ok": true,
+   "more": "{\"mode\":\"stars\",\"n\":6,\"me\":\"synth loop 105bpm Fm.wav\",\"types\":[\"keys\",\"perc\"],\"loops\":true,\"info\":true,\"lines\":4,\"figs\":2}"
+  },
+  {
+   "name": "no label on another, none cut off",
+   "ok": true,
+   "more": "{\"lap\":false,\"out\":false}"
+  },
+  {
+   "name": "a click on a star starts it",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "another one joins on the beat",
+   "ok": true,
+   "more": "[[\"synth loop 105bpm Fm.wav\",0,0.4],[\"drum loop 105bpm.wav\",1,0.72]]"
+  },
+  {
+   "name": "the layers box covers no star",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "a click again mutes it",
+   "ok": true,
+   "more": "keys 0.261, drums 0.001"
+  },
+  {
+   "name": "and once more brings it back",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "transpose moves a jam right away",
+   "ok": true,
+   "more": "3"
+  },
+  {
+   "name": "and stays there once it is rendered",
+   "ok": true,
+   "more": "3 {\"parts\":[\"drum loop 105bpm.wav 0.14\",\"synth loop 105bpm Fm.wav 0.10\"],\"asks\":0,\"wants\":[],\"tune\":null,\"renders\":[\"d3b367a6ea4fed7c|rb3|0.990476| done\",\"9fedbfb859e2308a|rb3|0.945455| done\",\"9fedbfb859e2308a|rb3|0.909091| done\",\"f54633a397bbca1b|rb3|1.200000| done\",\"9fedbfb859e2308a|rb3|1.090909| done\",\"9fedbfb859e2308a|rb3|1.018182| done\",\"f54633a397bbca1b|rb3|1.120000| done\",\"0b01ef0970c5958a|rb3|0.909091| done\",\"d3b367a6ea4fed7c|rb3|0.952381| done\",\"f54633a397bbca1b|rb3|1.000000| done\",\"f54633a397bbca1b|rb3|0.950000| done\",\"f54633a397bbca1b|rb3|1.050000| done\",\"0b01ef0970c5958a|rb3|0.954545| done\",\"a8a20bafd2f2ae80|rb3|1.050000| done\",\"9fedbfb859e2308a|rb3|0.954545| done\",\"21fa0081ea100387|rb3|1.000000| done\"],\"failed\":[],\"ctx\":\"running\",\"says\":\"undone\"}"
+  },
+  {
+   "name": "the drums stay as they are",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "back to 0",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "a new sky keeps what is playing",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "a muted layer stays when the sky changes",
+   "ok": true,
+   "more": "{\"parts\":[\"drum loop 105bpm.wav 0.17\",\"synth loop 105bpm Fm.wav 0.01\"],\"asks\":0,\"wants\":[\"41394c29d75a556d|rb3|1.166667|5||1798832841075.7842\"],\"tune\":null,\"renders\":[\"d3b367a6ea4fed7c|rb3|0.990476| done\",\"9fedbfb859e2308a|rb3|0.945455| done\",\"9fedbfb859e2308a|rb3|0.909091| done\",\"f54633a397bbca1b|rb3|1.200000| done\",\"9fedbfb859e2308a|rb3|1.090909| done\",\"9fedbfb859e2308a|rb3|1.018182| done\",\"f54633a397bbca1b|rb3|1.120000| done\",\"0b01ef0970c5958a|rb3|0.909091| done\",\"d3b367a6ea4fed7c|rb3|0.952381| done\",\"f54633a397bbca1b|rb3|1.000000| done\",\"f54633a397bbca1b|rb3|0.950000| done\",\"f54633a397bbca1b|rb3|1.050000| done\",\"0b01ef0970c5958a|rb3|0.954545| done\",\"a8a20bafd2f2ae80|rb3|1.050000| done\",\"9fedbfb859e2308a|rb3|0.954545| done\",\"21fa0081ea100387|rb3|1.000000| done\",\"9abaea2f6c24d6ae|rb3|1.105263| done\",\"823ef76e2a145def|rb3|1.166667| done\",\"41394c29d75a556d|rb3|1.166667| waiting\"],\"failed\":[],\"ctx\":\"running\",\"says\":\"undone\"}"
+  },
+  {
+   "name": "every roll of the dice plays",
+   "ok": true,
+   "more": "{\"parts\":[\"drum loop 105bpm.wav 0.09\",\"synth loop 105bpm Fm.wav 0.00\"],\"asks\":0,\"wants\":[\"41394c29d75a556d|rb3|1.166667|5||1798832841075.7842\",\"93e1ec59b811253b|rb3|1.105263|3||1798832841078.002\"],\"tune\":null,\"renders\":[\"d3b367a6ea4fed7c|rb3|0.990476| done\",\"9fedbfb859e2308a|rb3|0.945455| done\",\"9fedbfb859e2308a|rb3|0.909091| done\",\"f54633a397bbca1b|rb3|1.200000| done\",\"9fedbfb859e2308a|rb3|1.090909| done\",\"9fedbfb859e2308a|rb3|1.018182| done\",\"f54633a397bbca1b|rb3|1.120000| done\",\"0b01ef0970c5958a|rb3|0.909091| done\",\"d3b367a6ea4fed7c|rb3|0.952381| done\",\"f54633a397bbca1b|rb3|1.000000| done\",\"f54633a397bbca1b|rb3|0.950000| done\",\"f54633a397bbca1b|rb3|1.050000| done\",\"0b01ef0970c5958a|rb3|0.954545| done\",\"a8a20bafd2f2ae80|rb3|1.050000| done\",\"9fedbfb859e2308a|rb3|0.954545| done\",\"21fa0081ea100387|rb3|1.000000| done\",\"9abaea2f6c24d6ae|rb3|1.105263| done\",\"823ef76e2a145def|rb3|1.166667| done\",\"41394c29d75a556d|rb3|1.166667| waiting\",\"93e1ec59b811253b|rb3|1.105263| waiting\"],\"failed\":[],\"ctx\":\"running\",\"says\":\"undone\"}"
+  },
+  {
+   "name": "the dice skips broken and missing files",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "and it all stops",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "jam picks from the stars",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "stars for a one-shot",
+   "ok": true,
+   "more": "{\"lap\":false,\"out\":false}"
+  },
+  {
+   "name": "the intro has three tips and ends",
+   "ok": true,
+   "more": "[true,true,true]"
+  },
+  {
+   "name": "the intro waits for the scan question",
+   "ok": true,
+   "more": "true"
+  },
+  {
+   "name": "a frame of stars is quick",
+   "ok": true,
+   "more": "0.1 ms"
+  },
+  {
+   "name": "stretch makes the right length",
+   "ok": true,
+   "more": "4.80 s to 3.84 s"
+  },
+  {
+   "name": "convert runs only when asked",
+   "ok": true,
+   "more": "{\"type\":\"done\",\"stats\":{\"made\":1,\"had\":0,\"failed\":0},\"free\":100663500800}"
+  },
+  {
+   "name": "a frame is quick",
+   "ok": true,
+   "more": "0.1 ms"
+  },
+  {
+   "name": "a type you set",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "stays when the file gets renamed",
+   "ok": true,
+   "more": "{\"in\":true,\"sound\":\"fx\",\"scanning\":false,\"gone\":1}"
+  },
+  {
+   "name": "a missing file steps aside",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "settings are kept",
+   "ok": true,
+   "more": ""
+  },
+  {
+   "name": "no errors on the page",
+   "ok": true,
+   "more": ""
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+ok    71 bpm: 141.9
+ok    73 bpm: 146.1
+ok    73 bpm: 146
+ok    84 bpm: 84.1
+ok    99 bpm: 99
+ok    117 bpm: 117.1
+ok    135 bpm: 135.1
+ok    146 bpm: 146.2
+ok    short sounds keep the tempo the model hears 120 120 120 120 120 120
+ok    old long guesses on a whole step get heard again 
+ok    10 s is where it starts 
+ok    the rest is left alone 
+ok    never measured or older gets heard 
+ok    a missing file stays unmarked 
+ok    a broken file is marked, so it isn't tried at every start 

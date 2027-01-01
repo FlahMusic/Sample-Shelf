@@ -1,0 +1,7 @@
+ok    stop: caught it halfway, and it says so stopped
+ok    stop leaves no half files, and nothing goes on writing 
+ok    the app closes halfway: no half files either again: true half files: 2 exit: 0 
+ok    stopped, it can be pressed again 
+ok    it stops before the drive is full 2 made
+ok    what is there already needs no more room 115 mb
+ok    the next run finishes the rest {"made":10,"had":2,"failed":0}

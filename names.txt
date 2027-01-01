@@ -1,0 +1,28 @@
+ok    tempo of Loop_128_BPM: 128
+ok    tempo of Loop_BPM_128: 128
+ok    tempo of loop 128bpm: 128
+ok    tempo of loop-bpm-128: 128
+ok    tempo of beat 87.5 bpm: 87.5
+ok    tempo of take_12_bpmless: null
+ok    key of I Am Here: null
+ok    key of Lead Am: A
+ok    key of Pad_F#m: F#
+ok    key of Here I_Am_Am: A
+ok    sound of KiK: kick
+ok    sound of KIck: kick
+ok    sound of XFBassPluck: bass
+ok    sound of KickDrum: kick
+ok    sound of Kickdrum: kick
+ok    sound of Snaredrum: snare
+ok    sound of ClosedHH: hat
+ok    sound of VocalChop: vocal
+ok    sound of GuitarLoop: keys
+ok    sound of SubBass_C: bass
+ok    sound of 808 Kick: kick
+ok    sound of 808 Clap: snare
+ok    sound of 808 C: bass
+ok    sound of Synth Bass: bass
+ok    sound of Synth Lead: keys
+ok    sound of Bass Drum: kick
+ok    sound of Bass Loop: bass
+ok    drum of KickDrum: true

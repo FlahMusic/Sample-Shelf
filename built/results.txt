@@ -1,0 +1,92 @@
+ok    opens
+ok    a damaged shelf comes back from its copy
+ok    scan finds every sound · 36 in 27 s
+ok    a broken file is only marked
+ok    scan writes no audio
+ok    sounds told apart
+ok    loop tempos · 10
+ok    search
+ok    arrows start at the first result
+ok    hidden sounds let go of · 0
+ok    back to the last one played
+ok    the next one is ready
+ok    clear also clears the search
+ok    a cell you type in stays
+ok    and keeps what you typed
+ok    undo
+ok    no made-up keys on drum loops
+ok    a slow file still plays when the last sound ends
+ok    arrow keys start each sound at its beginning · [0,0,0,0]
+ok    drums, and only their loops · {"n":20,"ok":true,"kinds":2,"key":true,"says":"drums","clear":true}
+ok    and back to everything
+ok    a bpm range
+ok    two loops layered · {"parts":["drum loop 110bpm.wav 0.53","synth loop 100bpm Em.wav 0.36"],"asks":0,"wants":[],"tune":null,"renders":["d3b367a6ea4fed7c|rb3|0.990476| done","9fedbfb859e2308a|rb3|0.945455| done","9fedbfb859e2308a|rb3|0.909091| done"],"failed":[],"ctx":"running","says":"undone"}
+ok    a click mutes a layer · undefined 0.320, true 0.017
+ok    layers follow the bpm lock · {"parts":["drum loop 110bpm.wav 0.00","synth loop 100bpm Em.wav 0.00"],"asks":0,"wants":[],"tune":null,"renders":["d3b367a6ea4fed7c|rb3|0.990476| done","9fedbfb859e2308a|rb3|0.945455| done","9fedbfb859e2308a|rb3|0.909091| done","f54633a397bbca1b|rb3|1.200000| done","9fedbfb859e2308a|rb3|1.090909| done"],"failed":[],"ctx":"running","says":"undone"}
+ok    a dropped render is asked for again · {"parts":["drum loop 110bpm.wav 0.00","synth loop 100bpm Em.wav 0.00"],"asks":0,"wants":[],"tune":null,"renders":["d3b367a6ea4fed7c|rb3|0.990476| done","9fedbfb859e2308a|rb3|0.945455| done","9fedbfb859e2308a|rb3|0.909091| done","f54633a397bbca1b|rb3|1.200000| done","9fedbfb859e2308a|rb3|1.090909| done","9fedbfb859e2308a|rb3|1.018182| done","f54633a397bbca1b|rb3|1.120000| done"],"failed":[],"ctx":"running","says":"undone"}
+ok    × takes one out
+ok    the last one out closes the box
+ok    the box shows up for a loop on its way
+ok    dropping a loop layers it
+ok    letting go elsewhere does nothing
+ok    a one-shot on its way shows no empty box
+ok    layering what you hear stops the preview · {"parts":["drum loop 110bpm.wav 0.00","synth loop 100bpm Em.wav 0.00"],"asks":0,"wants":[],"tune":null,"renders":["d3b367a6ea4fed7c|rb3|0.990476| done","9fedbfb859e2308a|rb3|0.945455| done","9fedbfb859e2308a|rb3|0.909091| done","f54633a397bbca1b|rb3|1.200000| done","9fedbfb859e2308a|rb3|1.090909| done","9fedbfb859e2308a|rb3|1.018182| done","f54633a397bbca1b|rb3|1.120000| done"],"failed":[],"ctx":"running","says":"undone"}
+ok    out to the daw: quiet, the layers stay · {"parts":["drum loop 110bpm.wav 0.00","synth loop 100bpm Em.wav 0.06"],"asks":0,"wants":[],"tune":null,"renders":["d3b367a6ea4fed7c|rb3|0.990476| done","9fedbfb859e2308a|rb3|0.945455| done","9fedbfb859e2308a|rb3|0.909091| done","f54633a397bbca1b|rb3|1.200000| done","9fedbfb859e2308a|rb3|1.090909| done","9fedbfb859e2308a|rb3|1.018182| done","f54633a397bbca1b|rb3|1.120000| done"],"failed":[],"ctx":"running","says":"undone"}
+ok    and ▶ brings them back · {"parts":["drum loop 110bpm.wav 0.15","synth loop 100bpm Em.wav 0.16"],"asks":0,"wants":[],"tune":null,"renders":["d3b367a6ea4fed7c|rb3|0.990476| done","9fedbfb859e2308a|rb3|0.945455| done","9fedbfb859e2308a|rb3|0.909091| done","f54633a397bbca1b|rb3|1.200000| done","9fedbfb859e2308a|rb3|1.090909| done","9fedbfb859e2308a|rb3|1.018182| done","f54633a397bbca1b|rb3|1.120000| done"],"failed":[],"ctx":"running","says":"undone"}
+ok    called off, nothing left: the box goes · no layers: undone
+ok    your loop first: jam goes along with it · {"parts":["drum loop 100bpm.wav 0.00","synth loop 100bpm Em.wav 0.05"],"asks":0,"wants":[],"tune":null,"renders":["d3b367a6ea4fed7c|rb3|0.990476| done","9fedbfb859e2308a|rb3|0.945455| done","9fedbfb859e2308a|rb3|0.909091| done","f54633a397bbca1b|rb3|1.200000| done","9fedbfb859e2308a|rb3|1.090909| done","9fedbfb859e2308a|rb3|1.018182| done","f54633a397bbca1b|rb3|1.120000| done"],"failed":[],"ctx":"running","says":"undone"}
+ok    jam again also swaps when some kinds never fit · [["drums","bass","keys","vocal"],["drums","keys"],["bass","vocal"]]
+ok    jam · {"bpm":110,"key":{"root":"G","scale":"minor"},"parts":[{"k":"drums","n":"drum loop 110bpm.wav","beats":8,"secs":4.363625,"from":0},{"k":"keys","n":"synth loop 110bpm Gm.wav","beats":8,"secs":4.363625,"from":4}],"chips":2}
+ok    jam makes a sound · drums 0.37, keys 0.30
+ok    every jam comes together · 0 of 4 stayed alone
+ok    a loop over the layers goes on their beat · {"rate":100,"off":2.2898349882893854e-15}
+ok    jam again keeps what you put in · {"was":["0b01ef0970c5958a"],"now":["drum loop 100bpm.wav","synth loop 100bpm Em.wav"]}
+ok    and right as a jam starts · 2.4424906541753444e-15
+ok    and it stops
+ok    everything measured is on the map · kick 5, snare 5, hat 5, perc 5, keys 10, bass 5
+ok    stars keep their distance
+ok    it has depth
+ok    a locked shelf file gets saved a bit later · true 7
+ok    left alone it turns slowly · {"yaw":0,"since":10508.299999999988,"still":true,"hover":false,"anchor":false}
+ok    all of it is on screen · 883 x 712
+ok    clicking a cluster goes in
+ok    clicking a star picks it
+ok    and plays it
+ok    similar finds its own kind · kick 3.wav, kick 1.wav, kick 2.wav, kick 5.wav, bass G.wav
+ok    a pitched sound isn't like a drum
+ok    dragging turns the galaxy · [{"yaw":0,"pitch":0.56,"dist":1.2582003188930964},{"yaw":-0.72,"pitch":0.8000000000000002,"dist":1.2582003188930964}]
+ok    and it holds still after · {"d":0,"since":788.0999999999767,"drag":false,"anim":false,"glide":false}
+ok    the map survives a graphics reset
+ok    clicking space lets go
+ok    recentre
+ok    matches · drum loop 110bpm.wav, drum loop 105bpm.wav, synth loop 105bpm Fm.wav
+ok    stars: what goes with a loop, lined up in figures · {"mode":"stars","n":6,"me":"synth loop 105bpm Fm.wav","types":["keys","perc"],"loops":true,"info":true,"lines":4,"figs":2}
+ok    no label on another, none cut off · {"lap":false,"out":false}
+ok    a click on a star starts it
+ok    another one joins on the beat · [["synth loop 105bpm Fm.wav",0,0.4],["drum loop 105bpm.wav",1,0.72]]
+ok    the layers box covers no star
+ok    a click again mutes it · keys 0.261, drums 0.001
+ok    and once more brings it back
+ok    transpose moves a jam right away · 3
+ok    and stays there once it is rendered · 3 {"parts":["drum loop 105bpm.wav 0.14","synth loop 105bpm Fm.wav 0.10"],"asks":0,"wants":[],"tune":null,"renders":["d3b367a6ea4fed7c|rb3|0.990476| done","9fedbfb859e2308a|rb3|0.945455| done","9fedbfb859e2308a|rb3|0.909091| done","f54633a397bbca1b|rb3|1.200000| done","9fedbfb859e2308a|rb3|1.090909| done","9fedbfb859e2308a|rb3|1.018182| done","f54633a397bbca1b|rb3|1.120000| done","0b01ef0970c5958a|rb3|0.909091| done","d3b367a6ea4fed7c|rb3|0.952381| done","f54633a397bbca1b|rb3|1.000000| done","f54633a397bbca1b|rb3|0.950000| done","f54633a397bbca1b|rb3|1.050000| done","0b01ef0970c5958a|rb3|0.954545| done","a8a20bafd2f2ae80|rb3|1.050000| done","9fedbfb859e2308a|rb3|0.954545| done","21fa0081ea100387|rb3|1.000000| done"],"failed":[],"ctx":"running","says":"undone"}
+ok    the drums stay as they are
+ok    back to 0
+ok    a new sky keeps what is playing
+ok    a muted layer stays when the sky changes · {"parts":["drum loop 105bpm.wav 0.17","synth loop 105bpm Fm.wav 0.01"],"asks":0,"wants":["41394c29d75a556d|rb3|1.166667|5||1798832841075.7842"],"tune":null,"renders":["d3b367a6ea4fed7c|rb3|0.990476| done","9fedbfb859e2308a|rb3|0.945455| done","9fedbfb859e2308a|rb3|0.909091| done","f54633a397bbca1b|rb3|1.200000| done","9fedbfb859e2308a|rb3|1.090909| done","9fedbfb859e2308a|rb3|1.018182| done","f54633a397bbca1b|rb3|1.120000| done","0b01ef0970c5958a|rb3|0.909091| done","d3b367a6ea4fed7c|rb3|0.952381| done","f54633a397bbca1b|rb3|1.000000| done","f54633a397bbca1b|rb3|0.950000| done","f54633a397bbca1b|rb3|1.050000| done","0b01ef0970c5958a|rb3|0.954545| done","a8a20bafd2f2ae80|rb3|1.050000| done","9fedbfb859e2308a|rb3|0.954545| done","21fa0081ea100387|rb3|1.000000| done","9abaea2f6c24d6ae|rb3|1.105263| done","823ef76e2a145def|rb3|1.166667| done","41394c29d75a556d|rb3|1.166667| waiting"],"failed":[],"ctx":"running","says":"undone"}
+ok    every roll of the dice plays · {"parts":["drum loop 105bpm.wav 0.09","synth loop 105bpm Fm.wav 0.00"],"asks":0,"wants":["41394c29d75a556d|rb3|1.166667|5||1798832841075.7842","93e1ec59b811253b|rb3|1.105263|3||1798832841078.002"],"tune":null,"renders":["d3b367a6ea4fed7c|rb3|0.990476| done","9fedbfb859e2308a|rb3|0.945455| done","9fedbfb859e2308a|rb3|0.909091| done","f54633a397bbca1b|rb3|1.200000| done","9fedbfb859e2308a|rb3|1.090909| done","9fedbfb859e2308a|rb3|1.018182| done","f54633a397bbca1b|rb3|1.120000| done","0b01ef0970c5958a|rb3|0.909091| done","d3b367a6ea4fed7c|rb3|0.952381| done","f54633a397bbca1b|rb3|1.000000| done","f54633a397bbca1b|rb3|0.950000| done","f54633a397bbca1b|rb3|1.050000| done","0b01ef0970c5958a|rb3|0.954545| done","a8a20bafd2f2ae80|rb3|1.050000| done","9fedbfb859e2308a|rb3|0.954545| done","21fa0081ea100387|rb3|1.000000| done","9abaea2f6c24d6ae|rb3|1.105263| done","823ef76e2a145def|rb3|1.166667| done","41394c29d75a556d|rb3|1.166667| waiting","93e1ec59b811253b|rb3|1.105263| waiting"],"failed":[],"ctx":"running","says":"undone"}
+ok    the dice skips broken and missing files
+ok    and it all stops
+ok    jam picks from the stars
+ok    stars for a one-shot · {"lap":false,"out":false}
+ok    the intro has three tips and ends · [true,true,true]
+ok    the intro waits for the scan question · true
+ok    a frame of stars is quick · 0.1 ms
+ok    stretch makes the right length · 4.80 s to 3.84 s
+ok    convert runs only when asked · {"type":"done","stats":{"made":1,"had":0,"failed":0},"free":100663500800}
+ok    a frame is quick · 0.1 ms
+ok    a type you set
+ok    stays when the file gets renamed · {"in":true,"sound":"fx","scanning":false,"gone":1}
+ok    a missing file steps aside
+ok    settings are kept
+ok    no errors on the page
+all good
